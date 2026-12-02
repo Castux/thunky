@@ -49,7 +49,7 @@ constructed type, functions are pure, and evaluation is lazy throughout.
 ## 2. Running a program
 
 ```sh
-thunky <path>
+thunky <path> [input]
 ```
 
 Loads the file at `<path>`, loads any modules it imports, resolves and lowers
@@ -58,6 +58,11 @@ prints via `peek`, `show`, `write`, or `bwrite` appears on standard output. A
 lexical, syntactic, or name-resolution error is reported with a located diagnostic
 and the program does not run; a run-time error is reported with a source location
 and a reduction trace.
+
+The optional `[input]` is a file that `stdin` and `bstdin` read from instead of
+the process's standard input (byte-exact, so it works the same on every shell;
+PowerShell has no `<` redirection). Without it they read standard input. More
+than one input file is a command-line error (exit `2`); an unreadable one exits `1`.
 
 Diagnostics go to **standard error**, so a program's output can be redirected on
 its own: `thunky prog.þ > out.txt` puts only what the program printed in the

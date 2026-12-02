@@ -55,10 +55,12 @@ go build -o thunky .
 ## Usage
 
 ```sh
-thunky <path>
+thunky <path> [input]
 ```
 
-Runs the program at `<path>` on the G-machine. Modules are searched for first
+Runs the program at `<path>` on the G-machine. If `[input]` is given, `stdin` and
+`bstdin` read from that file instead of standard input (handy in PowerShell, which
+has no `<`). Modules are searched for first
 beside the program, then in the current directory (`name.th` or `name.þ`), then
 in the embedded standard library — so a program can be shipped with its helper
 modules and run by path from anywhere. Errors are reported with source

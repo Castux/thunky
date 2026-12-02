@@ -15,6 +15,12 @@ var (
 	bstdinStream Value
 )
 
+// SetStdin makes r the source of stdin and bstdin instead of the process's standard
+// input. It must be called before either stream is first forced.
+func SetStdin(r io.Reader) {
+	stdinReader = bufio.NewReader(r)
+}
+
 func getStdinReader() *bufio.Reader {
 	if stdinReader == nil {
 		stdinReader = bufio.NewReader(os.Stdin)

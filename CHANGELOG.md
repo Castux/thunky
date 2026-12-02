@@ -5,6 +5,13 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [1.1.0] — 2026-12-02
+
+### Added
+
+- `thunky <path> [input]`: an optional input file that `stdin` and `bstdin` read
+  from instead of standard input.
+
 ## [1.0.1] — 2026-12-02
 
 ### Fixed

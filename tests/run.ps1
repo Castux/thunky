@@ -7,7 +7,8 @@
 # pre-rewrite tree-walking interpreter (the frozen oracle).
 #
 # A sibling <name>.in, if present, is fed as standard input (raw bytes, so the
-# invalid-UTF-8 case works). Output is captured as raw bytes (via the process
+# invalid-UTF-8 case works). It is also passed as the
+# input-file argument (stdin closed); both runs must match. Output is captured as raw bytes (via the process
 # BaseStream) so no console encoding mangles it. Paths are passed forward-slash,
 # repo-root-relative, matching the portable golden files.
 #
@@ -50,10 +51,11 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'build failed'; exit 1 }
 # Invoke-MF runs the binary, feeding inFile as raw stdin, and returns the combined
 # stdout+stderr as a byte array plus the exit code. Reading the raw BaseStream
 # avoids any console-encoding transformation.
-function Invoke-MF([string]$relPath, [string]$inFile) {
+function Invoke-MF([string]$relPath, [string]$inFile, [string]$argFile = '') {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $bin
     $psi.Arguments = "`"$relPath`""
+    if ($argFile) { $psi.Arguments += " `"$argFile`"" }
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -136,6 +138,15 @@ $cases | ForEach-Object {
         $expected = [System.IO.File]::ReadAllBytes($expectedFile)
         if (-not (Bytes-Equal $r.Bytes $expected) -or ($r.Code -ne $expectedExit)) {
             $reasons += "golden(exit $($r.Code), expected $expectedExit)"
+        }
+    }
+
+    # A case with an input is also run with it as the input-file argument (stdin
+    # closed): output and exit code must match the piped run.
+    if ((Test-Path $inFile) -and $reasons.Count -eq 0) {
+        $a = Invoke-MF $rel '' ($rel.Substring(0, $rel.Length - 1) + 'in')
+        if (-not (Bytes-Equal $a.Bytes $expected) -or ($a.Code -ne $expectedExit)) {
+            $reasons += "input-arg(exit $($a.Code), expected $expectedExit)"
         }
     }
 

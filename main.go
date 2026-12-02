@@ -14,6 +14,7 @@ import (
 	"github.com/Castux/thunky/internal/core"
 	"github.com/Castux/thunky/internal/source"
 	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/internal/value"
 )
 
 func LoadProgram(path string) *syntax.Program {
@@ -128,9 +129,10 @@ func (d dumpFlags) any() bool { return d.ast || d.core || d.bytecode }
 const usage = `thunky — the Thunky (Þunky) compiler and runtime
 
 Usage:
-  thunky [flags] <path>
+  thunky [flags] <path> [input]
 
-Runs the program at <path> on the G-machine. Modules are searched for beside
+Runs the program at <path> on the G-machine. If [input] is given, stdin and
+bstdin read from that file instead of standard input. Modules are searched for beside
 the program, then in the working directory (name.th or name.þ), then in the
 standard library embedded in this binary.
 
@@ -153,9 +155,8 @@ Documentation: %s#readme
 func main() {
 	defer catchInternalError()
 
-	var path string
+	var paths []string
 	var dump dumpFlags
-	paths := 0
 	for _, arg := range os.Args[1:] {
 		switch {
 		case arg == "--dump-ast":
@@ -176,24 +177,34 @@ func main() {
 			fmt.Fprintf(os.Stderr, "thunky: unknown flag %s (try --help)\n", arg)
 			os.Exit(exitUsage)
 		default:
-			path = arg
-			paths++
+			paths = append(paths, arg)
 		}
 	}
 
-	if path == "" {
+	if len(paths) == 0 {
 		fmt.Fprintf(os.Stderr, usage, repoURL)
 		os.Exit(exitUsage)
 	}
 	// Silently running the last of several paths is a good way to run the
 	// wrong program.
-	if paths > 1 {
-		fmt.Fprintln(os.Stderr, "thunky: expected one program, got several (try --help)")
+	if len(paths) > 2 {
+		fmt.Fprintln(os.Stderr, "thunky: expected a program and at most one input file (try --help)")
 		os.Exit(exitUsage)
 	}
+	path := paths[0]
 	if dump.toFile && !dump.any() {
 		fmt.Fprintln(os.Stderr, "thunky: --to-file needs a dump flag to write (try --help)")
 		os.Exit(exitUsage)
+	}
+
+	if len(paths) == 2 {
+		input, err := os.Open(paths[1])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "thunky: cannot open input file: %v\n", err)
+			os.Exit(exitError)
+		}
+		defer input.Close()
+		value.SetStdin(input)
 	}
 
 	setModuleDirs(path)

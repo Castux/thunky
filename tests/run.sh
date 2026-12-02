@@ -9,7 +9,8 @@
 # files were produced by the pre-rewrite tree-walking interpreter (the frozen
 # oracle) and are the authority the engine must reproduce byte-for-byte.
 #
-# A sibling <name>.in, if present, is fed as standard input (raw bytes).
+# A sibling <name>.in, if present, is fed as standard input (raw bytes), and again
+# as the program's input-file argument; both runs must match the golden output.
 #
 # These are distinct from the in-language standard-library unit tests in
 # examples/core_tests.þ.
@@ -84,6 +85,16 @@ while IFS= read -r mf; do
 		reasons="$reasons golden(no .expected — run --bless)"
 	elif ! cmp -s "$tmp" "$base.expected" || [ "$code" != "$expected_exit" ]; then
 		reasons="$reasons golden(exit $code != expected $expected_exit or output differs)"
+	fi
+
+	# A case with an input is also run with the input as a file argument (stdin
+	# closed): the output and exit code must be identical to the piped run.
+	if [ -f "$base.in" ] && [ -z "$reasons" ]; then
+		"$BIN" "$mf" "$base.in" </dev/null >"$tmp" 2>&1
+		code=$?
+		if ! cmp -s "$tmp" "$base.expected" || [ "$code" != "$expected_exit" ]; then
+			reasons="$reasons input-arg(exit $code != expected $expected_exit or output differs)"
+		fi
 	fi
 
 	if [ -z "$reasons" ]; then

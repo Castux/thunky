@@ -43,7 +43,7 @@ tests/run.sh --bless [category]    # rewrites <name>.expected / <name>.exit
 
 ```text
 tests/cases/<category>/<name>.þ          one test program
-tests/cases/<category>/<name>.in         optional: fed to that program as stdin
+tests/cases/<category>/<name>.in         optional: fed to that program as stdin, and as its input-file argument
 tests/cases/<category>/<name>.expected   golden combined stdout+stderr
 tests/cases/<category>/<name>.exit       golden exit code (only when non-zero)
 ```
