@@ -16,15 +16,17 @@ const repoURL = "https://github.com/Castux/thunky"
 //
 //	go build -trimpath -ldflags "-X main.version=v1.0.0" .
 //
-// Left as "dev", it means a build from a working tree; versionString then falls
-// back to the VCS stamp the Go toolchain records, so even an unstamped
-// `go install` reports the commit it came from.
+// Left as "dev", versionString falls back to what the Go toolchain records: the
+// module version (`go install github.com/Castux/thunky@v1.0.0`, or the
+// pseudo-version of a checkout build), else the VCS commit of a working tree.
 var version = "dev"
 
 func versionString() string {
 	v := version
 	if v == "dev" {
-		if revision, modified := vcsStamp(); revision != "" {
+		if mv := moduleVersion(); mv != "" {
+			v = mv
+		} else if revision, modified := vcsStamp(); revision != "" {
 			v = "dev-" + revision
 			if modified {
 				v += "-dirty"
@@ -32,6 +34,16 @@ func versionString() string {
 		}
 	}
 	return fmt.Sprintf("thunky %s (%s/%s, %s)", v, runtime.GOOS, runtime.GOARCH, runtime.Version())
+}
+
+// moduleVersion is the main module version the toolchain embeds: a tag when
+// installed with `go install pkg@version`, a pseudo-version for checkout builds
+// (Go 1.24+). Empty when unknown or "(devel)".
+func moduleVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return ""
 }
 
 // vcsStamp reads the commit the Go toolchain embeds when building from a

@@ -5,6 +5,13 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [1.0.1] — 2026-12-02
+
+### Fixed
+
+- `thunky --version` reports the module version (e.g. `v1.0.0`) when installed with
+  `go install github.com/Castux/thunky@v1.0.0`; it used to print `dev`.
+
 ## [1.0.0] — 2026-08-17
 
 First public release.
