@@ -231,8 +231,8 @@ replaceAllWith = f -> repl -> s ->
 -- ltString a b: 1 when b sorts strictly before a, comparing code point by code
 -- point. A string sorts before any string that extends it, so "ab" < "abc".
 ltString = a -> b -> [a, b] > {
-	[[], _]           -> 0,          -- a exhausted: b equals a or extends it, so b is not before a
-	[_, []]           -> 1,          -- b exhausted first: b is a proper prefix of a, so b is before a
+	[[], _]           -> false,      -- a exhausted: b equals a or extends it, so b is not before a
+	[_, []]           -> true,       -- b exhausted first: b is a proper prefix of a, so b is before a
 	[[ha,ta],[hb,tb]] -> if (eq ha hb)
 		(ltString ta tb)             -- same code point: compare the rest
 		(lte ha hb)                  -- they differ, so hb <= ha means hb < ha

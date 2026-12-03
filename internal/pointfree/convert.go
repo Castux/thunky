@@ -14,7 +14,7 @@ import (
 var reserved = map[string]bool{
 	"id": true, "const": true, "flip": true, "compose": true, "ap": true,
 	"fork": true, "on": true, "fix": true, "curry": true, "uncurry": true,
-	"first": true, "second": true, "dup": true, "applyTo": true,
+	"first": true, "second": true, "pair": true, "dup": true, "applyTo": true,
 	"cons": true, "some": true,
 	"add": true, "mul": true, "eq": true, "neq": true, "equal": true,
 	"lt": true, "gt": true, "lte": true, "gte": true, "map": true,
@@ -25,7 +25,7 @@ var reserved = map[string]bool{
 var coreCombinators = map[string]bool{
 	"id": true, "const": true, "flip": true, "compose": true, "ap": true,
 	"fork": true, "on": true, "fix": true, "curry": true, "uncurry": true,
-	"first": true, "second": true, "dup": true, "applyTo": true,
+	"first": true, "second": true, "pair": true, "dup": true, "applyTo": true,
 }
 
 type converter struct {

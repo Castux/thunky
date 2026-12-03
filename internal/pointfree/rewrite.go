@@ -272,6 +272,10 @@ func rule(head Term, args []Term) (Term, bool) {
 		}
 
 	case "curry":
+		// curry id x y = [x, y], so curry id = pair
+		if n >= 1 && isComb(args[0], "id") {
+			return apps(comb("pair"), args[1:]...), true
+		}
 		// curry (uncurry f) = f
 		if n >= 1 {
 			if f, ok := match(args[0], "uncurry", 1); ok {
@@ -296,8 +300,8 @@ func rule(head Term, args []Term) (Term, bool) {
 			}
 		}
 
-	case "cons":
-		// cons a b = [a, b], back to the literal abstraction took apart
+	case "pair", "cons":
+		// pair a b = cons a b = [a, b], back to the literal abstraction took apart
 		if n == 2 {
 			return Tuple{[]Term{args[0], args[1]}}, true
 		}

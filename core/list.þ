@@ -11,12 +11,12 @@ singleton = x -> [x;],       -- a one-element list
 
 -- isList x: 1 if x is a proper list, else 0
 isList = {
-	[] -> 1,
+	[] -> true,
 	[x,xs] -> isList xs,
-	n -> 0
+	n -> false
 },
 
-isEmpty = { [] -> 1, l -> 0 }, -- 1 if list is empty, else 0
+isEmpty = { [] -> true, l -> false }, -- 1 if list is empty, else 0
 
 -- length l: number of elements in list l.
 -- Left as a direct recursion rather than `foldlStrict (n -> _ -> succ n) 0`:
@@ -276,8 +276,8 @@ product  = foldlStrict mul 1, -- product of a list of numbers
 -- These two stay lazy and right-associative on purpose: `or` and `and` short-
 -- circuit, so anyMatch/allMatch stop at the first decisive element and work on
 -- infinite lists. A strict fold would always walk the whole list.
-orList   = foldr or 0,  -- logical OR over a list of booleans
-andList  = foldr and 1, -- logical AND over a list of booleans
+orList   = foldr or false,  -- logical OR over a list of booleans
+andList  = foldr and true, -- logical AND over a list of booleans
 
 anyMatch  = f -> l -> orList (map f l),       -- 1 if f returns 1 for any element
 allMatch  = f -> l -> andList (map f l),       -- 1 if f returns 1 for all elements
@@ -295,7 +295,7 @@ zipWith = f -> {
 	}
 },
 
-zip = zipWith cons, -- zip two lists into a list of 2-tuples
+zip = zipWith pair, -- zip two lists into a list of 2-tuples
 
 -- zipWith3 f a b c: combine three lists using function f element-wise
 zipWith3 = f -> {

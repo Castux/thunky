@@ -34,16 +34,18 @@ runTests [
 	assert "core.curry" (core.curry (x -> first x) 1 2) 1;
 	assert "core.uncurry" (core.uncurry (x -> y -> add x y) [10, 20]) 30;
 	assert "core.const" (core.const 7 100) 7;
+	assert "core.pair" (core.pair 1 2) [1, 2];
+	assert "core.pair-first-second" (core.pair (core.first [3, 4]) (core.second [3, 4])) [3, 4];
 	assert "core.first" (core.first [1, 2]) 1;
 	assert "core.second" (core.second [1, 2]) 2;
-	assert "core.if-true" (core.if 1 10 20) 10;
-	assert "core.if-false" (core.if 0 10 20) 20;
-	assert "core.and-1-1" (core.and 1 1) 1;
-	assert "core.and-1-0" (core.and 1 0) 0;
-	assert "core.or-1-0" (core.or 1 0) 1;
-	assert "core.or-0-0" (core.or 0 0) 0;
-	assert "core.not-1" (core.not 1) 0;
-	assert "core.not-0" (core.not 0) 1;
+	assert "core.if-true" (core.if true 10 20) 10;
+	assert "core.if-false" (core.if false 10 20) 20;
+	assert "core.and-1-1" (core.and true true) true;
+	assert "core.and-1-0" (core.and true false) false;
+	assert "core.or-1-0" (core.or true false) true;
+	assert "core.or-0-0" (core.or false false) false;
+	assert "core.not-1" (core.not true) false;
+	assert "core.not-0" (core.not false) true;
 	assert "core.on" (core.on add (mul 2) 3 4) 14;
 	assert "core.ap" (core.ap add (mul 2) 5) 15;
 	assert "core.ap-string" (core.ap (list.take 1 *> list.append) (list.length *> string) "aaaa") "4a";
@@ -95,8 +97,8 @@ runTests [
 	assert "math.pow-exp-0" (pow 0 5) 1;
 	assert "math.pow-base-0" (pow 3 0) 0;
 	assert "math.pow-float" (pow 0.5 9) 3;
-	assert "math.even" (math.even 4) 1;
-	assert "math.odd" (math.odd 4) 0;
+	assert "math.even" (math.even 4) true;
+	assert "math.odd" (math.odd 4) false;
 	assert "math.gcd" (math.gcd 48 18) 6;
 	assert "math.gcd-zero-first" (math.gcd 0 5) 5;
 	assert "math.gcd-zero-second" (math.gcd 5 0) 5;
@@ -109,18 +111,18 @@ runTests [
 	assert "math.floorMod-vs-mod" (math.floorMod 7 (negate 1)) 6;
 	assert "math.digits-0" (math.digits 0) [0;];
 	assert "math.digits" (math.digits 123) [1; 2; 3];
-	assert "math.isInteger-int" (math.isInteger 123) 1;
-	assert "math.isInteger-neg" (math.isInteger (math.negate 123)) 1;
-	assert "math.isInteger-zero" (math.isInteger 0) 1;
-	assert "math.isInteger-float" (math.isInteger 0.5) 0;
-	assert "math.isInteger-negfloat" (math.isInteger (negate 0.5)) 0;
+	assert "math.isInteger-int" (math.isInteger 123) true;
+	assert "math.isInteger-neg" (math.isInteger (math.negate 123)) true;
+	assert "math.isInteger-zero" (math.isInteger 0) true;
+	assert "math.isInteger-float" (math.isInteger 0.5) false;
+	assert "math.isInteger-negfloat" (math.isInteger (negate 0.5)) false;
 
 
 	-- list.mf
 	assert "list.cons-empty" (list.cons 1 []) [1;];
-	assert "list.isList-true" (list.isList [1; 2; 3]) 1;
-	assert "list.isList-empty" (list.isList []) 1;
-	assert "list.isList-false" (list.isList 42) 0;
+	assert "list.isList-true" (list.isList [1; 2; 3]) true;
+	assert "list.isList-empty" (list.isList []) true;
+	assert "list.isList-false" (list.isList 42) false;
 	assert "list.length-empty" (list.length []) 0;
 	assert "list.length" (list.length [1; 2; 3]) 3;
 	assert "list.head-single" (list.head [1;]) 1;
@@ -135,8 +137,8 @@ runTests [
 	assert "list.lastSafe-none" (list.lastSafe []) [];
 	assert "list.initSafe-some" (list.initSafe [1; 2; 3]) [[1; 2]];
 	assert "list.initSafe-none" (list.initSafe []) [];
-	assert "list.isEmpty-true" (list.isEmpty []) 1;
-	assert "list.isEmpty-false" (list.isEmpty [1;]) 0;
+	assert "list.isEmpty-true" (list.isEmpty []) true;
+	assert "list.isEmpty-false" (list.isEmpty [1;]) false;
 	assert "list.prepend-empty-l" (list.prepend [] [1; 2]) [1; 2];
 	assert "list.prepend-empty-r" (list.prepend [1; 2] []) [1; 2];
 	assert "list.prepend" (list.prepend [1; 2] [3; 4]) [1; 2; 3; 4];
@@ -155,7 +157,7 @@ runTests [
 	assert "list.mapIndex" (list.mapIndex (i -> x -> x > add (mul 2 i)) [10; 20; 30]) [10; 22; 34];
 	assert "list.mapIndex-empty" (list.mapIndex (i -> x -> [i, x]) []) [];
 	assert "list.filterIndex" (list.filterIndex (i -> x -> gt 0 i) [10; 20; 30]) [20; 30];
-	assert "list.filterIndex-empty" (list.filterIndex (i -> x -> 1) []) [];
+	assert "list.filterIndex-empty" (list.filterIndex (i -> x -> true) []) [];
 	assert "list.mapFilter" (list.mapFilter (x -> core.if (gt 2 x) (maybe.some (mul x 10)) maybe.none) [1; 2; 3; 4; 5]) [30; 40; 50];
 	assert "list.mapFilter-empty" (list.mapFilter (x -> maybe.none) [1; 2; 3]) [];
 	assert "list.find-true" (list.find (gt 2) [1; 2; 3; 4]) [3];
@@ -172,15 +174,15 @@ runTests [
 	assert "list.sum-empty" (list.sum []) 0;
 	assert "list.product" (list.product [1; 2; 3; 4]) 24;
 	assert "list.product-empty" (list.product []) 1;
-	assert "list.anyMatch" (list.anyMatch (eq 3) [1; 2; 3; 4]) 1;
-	assert "list.anyMatch-false" (list.anyMatch (eq 5) [1; 2; 3; 4]) 0;
-	assert "list.anyMatch-empty" (list.anyMatch (eq 1) []) 0;
-	assert "list.allMatch" (list.allMatch (gt 0) [1; 2; 3; 4]) 1;
-	assert "list.allMatch-false" (list.allMatch (gt 0) [1; 2; 0; 4]) 0;
-	assert "list.allMatch-empty" (list.allMatch (eq 1) []) 1;
-	assert "list.noneMatch" (list.noneMatch (lt 0) [1; 2; 3; 4]) 1;
-	assert "list.noneMatch-false" (list.noneMatch (gt 0) [1; 2; 3; 4]) 0;
-	assert "list.noneMatch-empty" (list.noneMatch (eq 1) []) 1;
+	assert "list.anyMatch" (list.anyMatch (eq 3) [1; 2; 3; 4]) true;
+	assert "list.anyMatch-false" (list.anyMatch (eq 5) [1; 2; 3; 4]) false;
+	assert "list.anyMatch-empty" (list.anyMatch (eq 1) []) false;
+	assert "list.allMatch" (list.allMatch (gt 0) [1; 2; 3; 4]) true;
+	assert "list.allMatch-false" (list.allMatch (gt 0) [1; 2; 0; 4]) false;
+	assert "list.allMatch-empty" (list.allMatch (eq 1) []) true;
+	assert "list.noneMatch" (list.noneMatch (lt 0) [1; 2; 3; 4]) true;
+	assert "list.noneMatch-false" (list.noneMatch (gt 0) [1; 2; 3; 4]) false;
+	assert "list.noneMatch-empty" (list.noneMatch (eq 1) []) true;
 	assert "list.zipWith" (list.zipWith add [1; 2; 3] [10; 20; 30]) [11; 22; 33];
 	assert "list.zip" (list.zip [1; 2; 3] [10; 20; 30]) [[1, 10]; [2, 20]; [3, 30]];
 	assert "list.zip-diff-len" (list.zip [1; 2; 3] [10; 20]) [[1, 10]; [2, 20]];
@@ -202,8 +204,8 @@ runTests [
 	assert "list.range-empty" (list.range 3 3) [];
 	assert "list.rangeIncl" (list.rangeIncl 1 4) [1; 2; 3; 4];
 	assert "list.rangeIncl-single" (list.rangeIncl 3 3) [3;];
-	assert "list.contains-true" (list.contains 3 [1; 2; 3]) 1;
-	assert "list.contains-false" (list.contains 5 [1; 2; 3]) 0;
+	assert "list.contains-true" (list.contains 3 [1; 2; 3]) true;
+	assert "list.contains-false" (list.contains 5 [1; 2; 3]) false;
 	assert "list.maximum-single" (list.maximum [42;]) 42;
 	assert "list.maximum" (list.maximum [3; 1; 4; 1; 5; 9]) 9;
 	assert "list.minimum-single" (list.minimum [42;]) 42;
@@ -321,8 +323,8 @@ runTests [
 	assert "text.padLeft" (text.padLeft 5 (text.char "0") "42") "00042";
 	assert "text.padRight-noop" (text.padRight 3 (text.char "0") "7000") "7000";
 	assert "text.padRight" (text.padRight 5 (text.char "0") "42") "42000";
-	assert "text.isDigit" (text.isDigit (text.char "5")) 1;
-	assert "text.isDigit-false" (text.isDigit (text.char "a")) 0;
+	assert "text.isDigit" (text.isDigit (text.char "5")) true;
+	assert "text.isDigit-false" (text.isDigit (text.char "a")) false;
 	assert "text.toUpper" (text.toUpper (text.char "a")) (text.char "A");
 	assert "text.toLower" (text.toLower (text.char "A")) (text.char "a");
 	assert "text.stringToUpper" (text.stringToUpper "hello") "HELLO";
@@ -336,10 +338,10 @@ runTests [
 	assert "text.stringToFloat-trail" (text.stringToFloat "2.2500") 2.25;
 	assert "text.stringToFloat-prefixint" (text.stringToFloat "2.0025") 2.0025;
 	assert "text.stringToFloat-prefixfrac" (text.stringToFloat "002.25") 2.25;
-	assert "text.startsWith-true" (text.startsWith "abc" "abcdef") 1;
-	assert "text.startsWith-false" (text.startsWith "def" "abcdef") 0;
-	assert "text.endsWith-true" (text.endsWith "def" "abcdef") 1;
-	assert "text.endsWith-false" (text.endsWith "abc" "abcdef") 0;
+	assert "text.startsWith-true" (text.startsWith "abc" "abcdef") true;
+	assert "text.startsWith-false" (text.startsWith "def" "abcdef") false;
+	assert "text.endsWith-true" (text.endsWith "def" "abcdef") true;
+	assert "text.endsWith-false" (text.endsWith "abc" "abcdef") false;
 	assert "text.splitOne" (text.splitOne ", " "abc, def, ghi") ["abc"; "def, ghi"];
 	assert "text.splitOne-empty" (text.splitOne ", " "") ["";];
 	assert "text.splitOne-prefix" (text.splitOne "xyz" "xyzabc") [""; "abc"];
@@ -351,8 +353,8 @@ runTests [
 	assert "text.split-empty-sep" (text.split "" "abc") ["a"; "b"; "c"];
 	assert "text.split-empty-sep-empty" (text.split "" "") [];
 	assert "text.replaceAllSub-empty-sep" (text.replaceAllSub "" "-" "abc") "a-b-c";
-	assert "text.containsSub-true" (text.containsSub "lo" "hello") 1;
-	assert "text.containsSub-false" (text.containsSub "xyz" "hello") 0;
+	assert "text.containsSub-true" (text.containsSub "lo" "hello") true;
+	assert "text.containsSub-false" (text.containsSub "xyz" "hello") false;
 	assert "text.replaceSub" (text.replaceSub "lo" "LO" "hello world of jello!") "helLO world of jello!";
 	assert "text.replaceSub-notfound" (text.replaceSub "xyz" "!" "hello") "hello";
 	assert "text.replaceAllSub" (text.replaceAllSub "l" "L" "hello world") "heLLo worLd";
@@ -365,23 +367,23 @@ runTests [
 	assert "text.replaceAllWith" (text.replaceAllWith text.isSpace (length *> string) "hello    world   foo") "hello4world3foo";
 	assert "text.replaceAllWith-none" (text.replaceAllWith text.isSpace (x -> "X") "hello") "hello";
 
-	assert "text.ltString-before" (text.ltString "b" "a") 1;
-	assert "text.ltString-after" (text.ltString "a" "b") 0;
-	assert "text.ltString-prefix" (text.ltString "abc" "ab") 1;
-	assert "text.ltString-extends" (text.ltString "ab" "abc") 0;
-	assert "text.ltString-equal" (text.ltString "aa" "aa") 0;
-	assert "text.ltString-empty-b" (text.ltString "a" "") 1;
-	assert "text.ltString-empty-a" (text.ltString "" "a") 0;
-	assert "text.ltString-both-empty" (text.ltString "" "") 0;
-	assert "text.gtString" (text.gtString "a" "b") 1;
+	assert "text.ltString-before" (text.ltString "b" "a") true;
+	assert "text.ltString-after" (text.ltString "a" "b") false;
+	assert "text.ltString-prefix" (text.ltString "abc" "ab") true;
+	assert "text.ltString-extends" (text.ltString "ab" "abc") false;
+	assert "text.ltString-equal" (text.ltString "aa" "aa") false;
+	assert "text.ltString-empty-b" (text.ltString "a" "") true;
+	assert "text.ltString-empty-a" (text.ltString "" "a") false;
+	assert "text.ltString-both-empty" (text.ltString "" "") false;
+	assert "text.gtString" (text.gtString "a" "b") true;
 	assert "text.sortStrings" (text.sortStrings ["pear"; "apple"; "fig"; "apple pie"; ""])
 		[""; "apple"; "apple pie"; "fig"; "pear"];
 	assert "text.sortStrings-empty" (text.sortStrings []) [];
 	assert "text.sortStrings-case" (text.sortStrings ["fig"; "Fig"]) ["Fig"; "fig"];
 
 	-- heap.mf
-	assert "heap.emptyHeap" (heap.isEmpty heap.emptyHeap) 1;
-	assert "heap.singleton" (heap.isEmpty (heap.singleton 5)) 0;
+	assert "heap.emptyHeap" (heap.isEmpty heap.emptyHeap) true;
+	assert "heap.singleton" (heap.isEmpty (heap.singleton 5)) false;
 	assert "heap.top" (heap.singleton 10 > heap.insert gt 5 > heap.top) 5;
 	assert "heap.pop" (heap.singleton 10 > heap.insert gt 5 > heap.pop gt > heap.top) 10;
 	assert "heap.merge" (heap.singleton 5 > heap.merge gt (heap.singleton 3) > heap.top) 3;
@@ -394,16 +396,16 @@ runTests [
 	assert "heap.topSafe-none" (heap.topSafe heap.emptyHeap) [];
 
 	-- table.mf
-	assert "table.empty" (equal table.empty []) 1;
+	assert "table.empty" (equal table.empty []) true;
 	assert "table.singleton" (table.singleton "a" 1) [["a", 1];];
 	assert "table.get-found" (table.get "b" [["a", 1]; ["b", 2]; ["c", 3]]) [2];
 	assert "table.get-missing" (table.get "z" [["a", 1]; ["b", 2]]) [];
 	assert "table.getOr-found" (table.getOr 0 "b" [["a", 1]; ["b", 2]]) 2;
 	assert "table.getOr-missing" (table.getOr 0 "z" [["a", 1];]) 0;
-	assert "table.containsKey-true" (table.containsKey "a" [["a", 1]; ["b", 2]]) 1;
-	assert "table.containsKey-false" (table.containsKey "z" [["a", 1]; ["b", 2]]) 0;
-	assert "table.containsValue-true" (table.containsValue 2 [["a", 1]; ["b", 2]]) 1;
-	assert "table.containsValue-false" (table.containsValue 9 [["a", 1]; ["b", 2]]) 0;
+	assert "table.containsKey-true" (table.containsKey "a" [["a", 1]; ["b", 2]]) true;
+	assert "table.containsKey-false" (table.containsKey "z" [["a", 1]; ["b", 2]]) false;
+	assert "table.containsValue-true" (table.containsValue 2 [["a", 1]; ["b", 2]]) true;
+	assert "table.containsValue-false" (table.containsValue 9 [["a", 1]; ["b", 2]]) false;
 	assert "table.set-insert" (table.set "c" 3 [["a", 1]; ["b", 2]]) [["c", 3]; ["a", 1]; ["b", 2]];
 	assert "table.set-update" (table.set "a" 9 [["a", 1]; ["b", 2]]) [["a", 9]; ["b", 2]];
 	assert "table.remove-present" (table.remove "a" [["a", 1]; ["b", 2]]) [["b", 2];];
@@ -423,13 +425,13 @@ runTests [
 	-- maybe.mf
 	assert "maybe.none" maybe.none [];
 	assert "maybe.some" (maybe.some 42) [42];
-	assert "maybe.isSome-some" (maybe.isSome (maybe.some 1)) 1;
-	assert "maybe.isSome-none" (maybe.isSome maybe.none) 0;
-	assert "maybe.isNone-none" (maybe.isNone maybe.none) 1;
-	assert "maybe.isNone-some" (maybe.isNone (maybe.some 1)) 0;
-	assert "maybe.isMaybe-some" (maybe.isMaybe (maybe.some 1)) 1;
-	assert "maybe.isMaybe-none" (maybe.isMaybe maybe.none) 1;
-	assert "maybe.isMaybe-other" (maybe.isMaybe 42) 0;
+	assert "maybe.isSome-some" (maybe.isSome (maybe.some 1)) true;
+	assert "maybe.isSome-none" (maybe.isSome maybe.none) false;
+	assert "maybe.isNone-none" (maybe.isNone maybe.none) true;
+	assert "maybe.isNone-some" (maybe.isNone (maybe.some 1)) false;
+	assert "maybe.isMaybe-some" (maybe.isMaybe (maybe.some 1)) true;
+	assert "maybe.isMaybe-none" (maybe.isMaybe maybe.none) true;
+	assert "maybe.isMaybe-other" (maybe.isMaybe 42) false;
 	assert "maybe.fmap-some" (maybe.fmap (add 1) (maybe.some 5)) [6];
 	assert "maybe.fmap-none" (maybe.fmap (add 1) maybe.none) [];
 	assert "maybe.andThen-some-some" (maybe.andThen maybe.some (maybe.some 5)) [5];
@@ -445,7 +447,7 @@ runTests [
 	assert "maybe.default-none" (maybe.default 0 maybe.none) 0;
 
 	-- hashmap.mf
-	assert "hashmap.empty" (equal hashmap.empty []) 1;
+	assert "hashmap.empty" (equal hashmap.empty []) true;
 	assert "hashmap.get-empty" (hashmap.get "a" hashmap.empty) [];
 	assert "hashmap.singleton-get" (hashmap.get "x" (hashmap.singleton "x" 42)) [42];
 	assert "hashmap.singleton-miss" (hashmap.get "y" (hashmap.singleton "x" 42)) [];
@@ -523,8 +525,8 @@ runTests [
 	assert "json.parse-negative" (json.parse "-1.5" > maybe.value > json.asNumber) [0 > sub 1.5];
 	assert "json.parse-exponent" (json.parse "1.2e3" > maybe.value > json.asNumber) [1200];
 	assert "json.parse-string" (json.parse '"hi"' > maybe.value > json.asString) ["hi"];
-	assert "json.parse-true" (json.parse "true" > maybe.value > json.asBool) [1];
-	assert "json.parse-null" (json.parse "null" > maybe.value > json.isNull) 1;
+	assert "json.parse-true" (json.parse "true" > maybe.value > json.asBool) [true];
+	assert "json.parse-null" (json.parse "null" > maybe.value > json.isNull) true;
 	assert "json.parse-array" (json.parse "[1,2,3]" > maybe.value > json.stringify) "[1,2,3]";
 	assert "json.parse-empty-array" (json.parse "[]" > maybe.value > json.stringify) "[]";
 	assert "json.parse-object" (json.parse '{"a":1,"b":[2,3]}' > maybe.value > json.stringify) '{"a":1,"b":[2,3]}';
@@ -548,7 +550,7 @@ runTests [
 	assert "json.path" (json.parse '{"a":{"b":[9,8]}}' > maybe.value
 		> json.path ["a"; "b"; 1] > maybe.andThen json.asNumber) [8];
 	assert "json.roundtrip" (let d = json.parse '{"a":[1,{"b":null}],"c":"x"}' > maybe.value in
-		equal (json.parse (json.stringify d) > maybe.value) d) 1;
+		equal (json.parse (json.stringify d) > maybe.value) d) true;
 	assert "json.stringify-escape" (json.stringify (json.jsonString (flatten ["a"; [lf;]; "b"])))
 		(flatten [[dquote;]; "a"; [backslash;]; "n"; "b"; [dquote;]]);
 
@@ -617,7 +619,7 @@ runTests [
 			q = big.intDiv b a,
 			r = big.intMod b a
 		in
-			and (equal (big.intAdd (big.intMul q b) r) a) (eq (negate 1) (big.intCompare r b))) 1;
+			and (equal (big.intAdd (big.intMul q b) r) a) (eq (negate 1) (big.intCompare r b))) true;
 	assert "big.intDiv-equal" (big.intToString (big.intDiv
 		(big.intFromString "999999999999999999999") (big.intFromString "999999999999999999999"))) "1";
 	assert "big.intDiv-smaller" (big.intToString (big.intDiv
@@ -627,8 +629,8 @@ runTests [
 		(big.intFromString "42624019009292739230206733555419")
 		(big.intFromString "29914924063527903464199429327425")
 		(big.intFromString "629679949333213980003493676590"))) "23203489504326753";
-	assert "big.intLt" (big.intFromNumber 5 > big.intLt (big.intFromNumber 9)) 1;
-	assert "big.intGte" (big.intFromNumber 9 > big.intGte (big.intFromNumber 9)) 1;
+	assert "big.intLt" (big.intFromNumber 5 > big.intLt (big.intFromNumber 9)) true;
+	assert "big.intGte" (big.intFromNumber 9 > big.intGte (big.intFromNumber 9)) true;
 	assert "big.pipe-mod" (big.intToString (big.intFromNumber 100 > big.intMod (big.intFromNumber 7))) "2";
 	assert "big.pipe-sub" (big.intToString (big.intFromNumber 100 > big.intSub (big.intFromNumber 30))) "70";
 	assert "big.pipe-pow" (big.intToString (big.intFromNumber 2 > big.intPow 10)) "1024";
@@ -640,12 +642,12 @@ runTests [
 	assert "list.emptyList" list.emptyList [];
 	assert "list.findIndex-found" (list.findIndex (eq 5) [1; 2; 5; 7]) (maybe.some 2);
 	assert "list.findIndex-missing" (list.findIndex (eq 9) [1; 2]) maybe.none;
-	assert "list.andList-true" (list.andList [1; 1; 1]) 1;
-	assert "list.andList-false" (list.andList [1; 0; 1]) 0;
-	assert "list.andList-empty" (list.andList []) 1;
-	assert "list.orList-true" (list.orList [0; 0; 1]) 1;
-	assert "list.orList-false" (list.orList [0; 0; 0]) 0;
-	assert "list.orList-empty" (list.orList []) 0;
+	assert "list.andList-true" (list.andList [true; true; true]) true;
+	assert "list.andList-false" (list.andList [true; false; true]) false;
+	assert "list.andList-empty" (list.andList []) true;
+	assert "list.orList-true" (list.orList [false; false; true]) true;
+	assert "list.orList-false" (list.orList [false; false; false]) false;
+	assert "list.orList-empty" (list.orList []) false;
 	assert "list.splitAt" (list.splitAt 2 [1; 2; 3; 4]) [[1; 2], [3; 4]];
 	assert "list.splitAt-zero" (list.splitAt 0 [1; 2]) [[], [1; 2]];
 	assert "list.splitAt-past-end" (list.splitAt 9 [1; 2]) [[1; 2], []];
@@ -698,15 +700,15 @@ runTests [
 	assert "bit.flipBit-clear" (bit.flipBit 0 1) 0;
 
 	-- text ------------------------------------------------------------------
-	assert "text.isLower-true" (text.isLower (text.char "a")) 1;
-	assert "text.isLower-false" (text.isLower (text.char "A")) 0;
-	assert "text.isUpper-true" (text.isUpper (text.char "Z")) 1;
-	assert "text.isUpper-false" (text.isUpper (text.char "z")) 0;
-	assert "text.isAlpha-letter" (text.isAlpha (text.char "q")) 1;
-	assert "text.isAlpha-digit" (text.isAlpha (text.char "7")) 0;
-	assert "text.isAlphaNum-letter" (text.isAlphaNum (text.char "q")) 1;
-	assert "text.isAlphaNum-digit" (text.isAlphaNum (text.char "7")) 1;
-	assert "text.isAlphaNum-other" (text.isAlphaNum (text.char "-")) 0;
+	assert "text.isLower-true" (text.isLower (text.char "a")) true;
+	assert "text.isLower-false" (text.isLower (text.char "A")) false;
+	assert "text.isUpper-true" (text.isUpper (text.char "Z")) true;
+	assert "text.isUpper-false" (text.isUpper (text.char "z")) false;
+	assert "text.isAlpha-letter" (text.isAlpha (text.char "q")) true;
+	assert "text.isAlpha-digit" (text.isAlpha (text.char "7")) false;
+	assert "text.isAlphaNum-letter" (text.isAlphaNum (text.char "q")) true;
+	assert "text.isAlphaNum-digit" (text.isAlphaNum (text.char "7")) true;
+	assert "text.isAlphaNum-other" (text.isAlphaNum (text.char "-")) false;
 	assert "text.digitToInt" (text.digitToInt (text.char "5")) 5;
 	assert "text.intToDigit" (text.intToDigit 5) (text.char "5");
 	assert "text.digit-roundtrip" (text.digitToInt (text.intToDigit 3)) 3;
@@ -725,7 +727,7 @@ runTests [
 	assert "json.jsonNull" (json.stringify json.jsonNull) "null";
 	assert "json.jsonTrue" (json.stringify json.jsonTrue) "true";
 	assert "json.jsonFalse" (json.stringify json.jsonFalse) "false";
-	assert "json.jsonBool" (json.stringify (json.jsonBool 1)) "true";
+	assert "json.jsonBool" (json.stringify (json.jsonBool true)) "true";
 	assert "json.jsonNumber" (json.stringify (json.jsonNumber 42)) "42";
 	assert "json.jsonArray" (json.stringify (json.jsonArray [json.jsonNumber 1; json.jsonNumber 2])) "[1,2]";
 	assert "json.jsonObject" (json.stringify (json.jsonObject [["a", json.jsonNumber 1];])) '{"a":1}';
@@ -751,13 +753,13 @@ runTests [
 	assert "big.intSign-pos" (big.intSign (big.intFromNumber 7)) 1;
 	assert "big.intSign-neg" (big.intSign (big.intFromNumber 7 > big.intNegate)) (math.negate 1);
 	assert "big.intSign-zero" (big.intSign big.intZero) 0;
-	assert "big.intIsZero-true" (big.intIsZero big.intZero) 1;
-	assert "big.intIsZero-false" (big.intIsZero big.intOne) 0;
+	assert "big.intIsZero-true" (big.intIsZero big.intZero) true;
+	assert "big.intIsZero-false" (big.intIsZero big.intOne) false;
 	assert "big.intMulSmall" (big.intToString (big.intMulSmall 3 (big.intFromNumber 14))) "42";
 	assert "big.intDivMod" (big.intDivMod (big.intFromNumber 7) (big.intFromNumber 30)
 		> (x -> [big.intToString (first x), big.intToString (second x)])) ["4", "2"];
-	assert "big.intGt" (big.intFromNumber 9 > big.intGt (big.intFromNumber 5)) 1;
-	assert "big.intLte" (big.intFromNumber 5 > big.intLte (big.intFromNumber 5)) 1;
+	assert "big.intGt" (big.intFromNumber 9 > big.intGt (big.intFromNumber 5)) true;
+	assert "big.intLte" (big.intFromNumber 5 > big.intLte (big.intFromNumber 5)) true;
 
 	-- big: floats -----------------------------------------------------------
 	assert "big.floatFromInt"
@@ -768,16 +770,16 @@ runTests [
 		(big.floatToString 2 (big.floatSub (big.floatFromNumber 64 1.5) (big.floatFromNumber 64 4))) "2.50";
 	assert "big.floatNegate"
 		(big.floatToString 2 (big.floatNegate (big.floatFromNumber 64 2.5))) "-2.50";
-	assert "big.floatIsZero-true" (big.floatIsZero (big.floatFromNumber 64 0)) 1;
-	assert "big.floatIsZero-false" (big.floatIsZero (big.floatFromNumber 64 1)) 0;
+	assert "big.floatIsZero-true" (big.floatIsZero (big.floatFromNumber 64 0)) true;
+	assert "big.floatIsZero-false" (big.floatIsZero (big.floatFromNumber 64 1)) false;
 	assert "big.floatCompare-lt"
 		(big.floatCompare (big.floatFromNumber 64 1) (big.floatFromNumber 64 2)) (math.negate 1);
 	assert "big.floatCompare-eq"
 		(big.floatCompare (big.floatFromNumber 64 2) (big.floatFromNumber 64 2)) 0;
-	assert "big.floatLt" (big.floatFromNumber 64 1 > big.floatLt (big.floatFromNumber 64 2)) 1;
-	assert "big.floatLte" (big.floatFromNumber 64 2 > big.floatLte (big.floatFromNumber 64 2)) 1;
-	assert "big.floatGt" (big.floatFromNumber 64 3 > big.floatGt (big.floatFromNumber 64 2)) 1;
-	assert "big.floatGte" (big.floatFromNumber 64 2 > big.floatGte (big.floatFromNumber 64 2)) 1;
+	assert "big.floatLt" (big.floatFromNumber 64 1 > big.floatLt (big.floatFromNumber 64 2)) true;
+	assert "big.floatLte" (big.floatFromNumber 64 2 > big.floatLte (big.floatFromNumber 64 2)) true;
+	assert "big.floatGt" (big.floatFromNumber 64 3 > big.floatGt (big.floatFromNumber 64 2)) true;
+	assert "big.floatGte" (big.floatFromNumber 64 2 > big.floatGte (big.floatFromNumber 64 2)) true;
 
 	-- core's boolean constants, used as conditions -----------------------------
 	assert "core.true" (if core.true 1 0) 1;

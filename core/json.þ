@@ -7,7 +7,7 @@
 -- no native counterpart at all. Values are therefore tagged 2-tuples:
 --
 --     ["null",   0]
---     ["bool",   0 or 1]
+--     ["bool",   false or true]
 --     ["number", n]
 --     ["string", code points]
 --     ["array",  list of values]
@@ -47,9 +47,9 @@ module
 -- --- constructors ---------------------------------------------------------
 
 jsonNull   = ["null", 0],
-jsonTrue   = ["bool", 1],
-jsonFalse  = ["bool", 0],
-jsonBool   = b -> ["bool", if b 1 0],
+jsonTrue   = ["bool", true],
+jsonFalse  = ["bool", false],
+jsonBool   = b -> ["bool", if b true false],
 jsonNumber = n -> ["number", n],
 jsonString = s -> ["string", s],
 jsonArray  = items -> ["array", items],

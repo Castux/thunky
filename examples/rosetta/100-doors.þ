@@ -7,7 +7,7 @@
 import core, list, math, text in
 
 let
-	doors = replicate 100 0,                    -- 0 closed, 1 open
+	doors = replicate 100 false,                -- false closed, true open
 
 	togglePass = state -> step ->
 		mapIndex (i -> open -> if (eq 0 (mod step (succ i))) (not open) open) state,

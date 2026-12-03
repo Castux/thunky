@@ -5,6 +5,23 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [Unreleased]
+
+### Added
+
+- `core.pair` (`pair a b = [a, b]`), the constructor matching `first` and
+  `second`. `list.zip` is `zipWith pair`, and `pointfree` emits `pair` rather
+  than `list.cons` for a 2-tuple that is not a list (and rewrites `curry id`
+  to `pair`).
+
+### Changed
+
+- The standard library and the examples write truth values as `true` and
+  `false` instead of `1` and `0`, except in patterns, where a name binds
+  instead of comparing. No values change: `true` is `1`. `maybe` now imports
+  `core` for them. LANGUAGE.md §6 states the convention.
+- Tutorial chapter 13 builds its pair with `pair` instead of `curry id`.
+
 ## [1.3.0] — 2026-12-03
 
 ### Added

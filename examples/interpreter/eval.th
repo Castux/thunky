@@ -192,7 +192,7 @@ runPrimitive = index -> collected ->
 		< if (equal name "gte")    (numeric2 gte arguments)
 		< if (equal name "gt")     (numeric2 gt arguments)
 		< if (equal name "neq")    (numeric2 neq arguments)
-		< if (equal name "equal")  (if (deepEqual (head arguments) (nth 1 arguments)) 1 0)
+		< if (equal name "equal")  (deepEqual (head arguments) (nth 1 arguments))
 		< if (equal name "seq")    (seq (forceValue (head arguments)) (nth 1 arguments))
 		< if (equal name "eval")   (seq (value.render one) one)
 		< if (equal name "peek")   (seq (write (value.render one)) one)
@@ -216,13 +216,13 @@ forceValue = subject -> seq (value.classify subject) subject,
 
 -- deepEqual: structural equality, forcing as it goes, like the builtin.
 deepEqual = a -> b -> [value.classify a, value.classify b] > {
-	[left, right] -> if (neq left right) 0
-		(if (eq left value.valNumber) (if (eq a b) 1 0)
+	[left, right] -> if (neq left right) false
+		(if (eq left value.valNumber) (eq a b)
 		(if (eq left value.valTuple)
 			(let x = value.itemsOf a, y = value.itemsOf b in
-				if (neq (length x) (length y)) 0
+				if (neq (length x) (length y)) false
 					(zipWith deepEqual x y > andList))
-			0))
+			false))
 },
 
 -- textOf: a list value of code points, as host text, for `write`.

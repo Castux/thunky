@@ -19,9 +19,9 @@ let
 	-- Lychrel until proven otherwise: fifty additions without a palindrome.
 	isLychrel = start ->
 		let step = remaining -> n -> if (eq remaining 0)
-			1
+			true
 			(let next = big.intAdd n (reverseDigits n) in
-				if (isPalindrome next) 0 (step (pred remaining) next))
+				if (isPalindrome next) false (step (pred remaining) next))
 		in
 			step 50 (big.intFromNumber start)
 in

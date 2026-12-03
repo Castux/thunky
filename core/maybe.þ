@@ -1,7 +1,8 @@
 -- maybe.þ: optional values, represented as a 1-tuple [x] or the empty tuple [].
--- Depends on nothing: the representation is plain tuples and every name here is
--- defined below. Importing it is unconditional either way, since Thunky permits
--- circular imports.
+-- The representation is plain tuples; core is imported only for true and false.
+-- Thunky permits circular imports, so core may import this module in turn.
+
+import core in
 
 module
 
@@ -9,19 +10,19 @@ some = x -> [x],
 none = [],
 
 isSome = {
-	[x] -> 1,
-	_ -> 0
+	[x] -> true,
+	_ -> false
 },
 
 isNone = {
-	[] -> 1,
-	_ -> 0
+	[] -> true,
+	_ -> false
 },
 
 isMaybe = {
-	[] -> 1,
-	[x] -> 1,
-	_ -> 0
+	[] -> true,
+	[x] -> true,
+	_ -> false
 },
 
 fmap = f -> {

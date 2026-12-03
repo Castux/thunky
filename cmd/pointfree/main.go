@@ -26,8 +26,8 @@ are none. An optional "import … in" clause is accepted and echoed.
 
 Free names are read as an "import core, list, maybe" would bind them. The
 output uses core's combinators (id, const, flip, compose, ap, fork, on, dup,
-applyTo, fix, uncurry, first, second) unqualified, and cons (list) and some
-(maybe) when a tuple or list literal has to be abstracted over.
+applyTo, fix, uncurry, pair, first, second) unqualified, and cons (list) and
+some (maybe) when a list or 1-tuple literal has to be abstracted over.
 
 A lambda that cannot be eliminated (literal or list patterns, several cases,
 tuples of three or more elements, a mutually recursive let) is kept, with its

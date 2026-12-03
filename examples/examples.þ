@@ -61,8 +61,8 @@ let
 
 	factorial = { 0 -> 1, n -> mul n (factorial (pred n)) },
 
-	isEven = { 0 -> 1, n -> isOdd  (pred n) },
-	isOdd  = { 0 -> 0, n -> isEven (pred n) },
+	isEven = { 0 -> true, n -> isOdd  (pred n) },
+	isOdd  = { 0 -> false, n -> isEven (pred n) },
 
 	-- 4. Laziness -----------------------------------------------------------
 

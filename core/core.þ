@@ -35,6 +35,7 @@ fix = f -> let x = f x in x,
 
 -- Tuple accessors
 
+pair = a -> b -> [a,b], -- build a 2-tuple; first and second take it apart
 first = [a,b] -> a, -- extract the first element of a 2-tuple
 second = [a,b] -> b, -- extract the second element of a 2-tuple
 
@@ -57,6 +58,6 @@ if = cond -> t -> f -> cond > { 1 -> t, 0 -> f },
 -- `cond val cond val … default` form would not do: the shape of one argument
 -- would depend on the value of the last.
 
-and = a -> b -> if a b 0, -- logical AND (short-circuiting)
-or  = a -> b -> if a 1 b, -- logical OR (short-circuiting)
-not = { 0 -> 1, 1 -> 0 } -- logical NOT
+and = a -> b -> if a b false, -- logical AND (short-circuiting)
+or  = a -> b -> if a true b, -- logical OR (short-circuiting)
+not = { 0 -> true, 1 -> false } -- logical NOT

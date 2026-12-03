@@ -66,14 +66,14 @@ itemsOf = [tag, items] -> items,
 -- element is itself list-shaped.
 isListShaped = value -> value > {
 	[tag, items] -> and (eq tag valTuple) (items > {
-		[] -> 1,
+		[] -> true,
 		[first, rest] -> rest > {
-			[] -> 0,                              -- a 1-tuple is not a list
+			[] -> false,                          -- a 1-tuple is not a list
 			[second, more] -> and (isEmpty more) (isListShaped second)
 		},
-		other -> 0
+		other -> false
 	}),
-	other -> 0
+	other -> false
 },
 
 -- listItems: the elements of a list-shaped value, in order.

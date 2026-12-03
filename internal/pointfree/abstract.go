@@ -114,7 +114,7 @@ func (e eliminator) abstract(x string, t Term) (Term, bool) {
 		case 1:
 			return e.abstract(x, App{comb("some"), t.Elems[0]})
 		case 2:
-			return e.abstract(x, apps(comb("cons"), t.Elems[0], t.Elems[1]))
+			return e.abstract(x, apps(comb("pair"), t.Elems[0], t.Elems[1]))
 		}
 		return nil, false
 	case List:

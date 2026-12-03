@@ -19,9 +19,9 @@ let
 	-- already crossed off by that smaller factor.
 	crossOff = composites -> p -> iterate (add p) (mul p p)
 		> takeWhile (lte limit)
-		> foldl (marked -> k -> hashmap.set k 1 marked) composites,
+		> foldl (marked -> k -> hashmap.set k true marked) composites,
 
-	isMarked = composites -> n -> eq 1 (hashmap.getOr 0 n composites),
+	isMarked = composites -> n -> hashmap.getOr false n composites,
 
 	composites = rangeIncl 2 (floor (sqrt limit))
 		> foldl (marked -> p -> if (isMarked marked p) marked (crossOff marked p))

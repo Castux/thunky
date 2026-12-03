@@ -14,7 +14,7 @@ module
 
 emptyHeap = [], -- the empty heap
 
-isEmpty = { [] -> 1, h -> 0 }, -- 1 if heap is empty, else 0
+isEmpty = { [] -> true, h -> false }, -- 1 if heap is empty, else 0
 
 singleton = value -> [1, value, [], []], -- a heap containing only one value
 

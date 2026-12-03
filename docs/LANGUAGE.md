@@ -232,6 +232,13 @@ comparison builtins (`eq`, `lt`) and the `core` module's logical functions retur
 `0` or `1`, and `core.if` matches its condition against exactly `1` or `0`
 (any other value is a non-exhaustive-match error).
 
+`core` names the two values `true` and `false`. The standard library and the
+examples write them that way wherever a value means yes or no, and keep the
+digits for numbers. The exception is patterns: a name in a pattern binds a new
+variable rather than comparing against the binding of that name, so a lambda
+that branches on a truth value is written `{ 1 -> …, 0 -> … }`, as `core.if`
+itself is.
+
 ## 7. Expressions
 
 ### Atomic expressions
@@ -718,6 +725,7 @@ not something to build on.
 | `dup f` | pass one argument to `f` twice: `dup f x = f x x` (`dup mul` squares) |
 | `applyTo a f` | apply `f` to `a`, the pipe as a function: `applyTo a f = a > f` |
 | `fix f` | fixed-point combinator: `fix f = f (fix f)` |
+| `pair a b` | the 2-tuple `[a, b]`; `first` and `second` take it apart |
 | `first [a, b]` | first element of a 2-tuple |
 | `second [a, b]` | second element of a 2-tuple |
 
@@ -862,7 +870,7 @@ This module adds the derived operations.
 | Name | Description |
 |------|-------------|
 | `emptyList` | the empty list, `[]` |
-| `cons h t` | a new cons cell with head `h` and tail `t` |
+| `cons h t` | a new cons cell with head `h` and tail `t` — the same value as `core.pair h t`, named for its role in a list |
 | `singleton x` | the one-element list `[x;]` |
 | `replicate n x` | a list of `n` copies of `x` |
 | `range a b` | `[a; a+1; …; b-1]` — half-open, `b` excluded |
@@ -1271,7 +1279,7 @@ list of code points and so is an array of numbers — so a value is a tagged
 
 ```thunky-static
 ["null",   0]                  ["string", code points]
-["bool",   0 or 1]             ["array",  list of values]
+["bool",   false or true]      ["array",  list of values]
 ["number", n]                  ["object", list of [key, value] pairs]
 ```
 

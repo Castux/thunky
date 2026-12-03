@@ -20,7 +20,7 @@ divides = d -> n -> eq 0 (mod d n),
 primes = prepend [2;] (upFrom 3 > filter isPrime),
 
 isPrime = n -> if (lte 1 n)
-	0
+	false
 	(primes > takeWhile (lte (sqrt n)) > noneMatch (p -> divides p n)),
 
 -- multiplicity p n: how many times p divides n.

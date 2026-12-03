@@ -10,8 +10,8 @@ let
 
 	-- The unhappy cycle always passes through 4, so no seen-set is needed.
 	isHappy = n ->
-		if (eq n 1)   1
-		< if (eq n 4) 0
+		if (eq n 1)   true
+		< if (eq n 4) false
 		< isHappy (step n)
 in
 	upFrom 1 > filter isHappy > take 8 > string > write

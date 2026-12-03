@@ -24,7 +24,7 @@ type Options struct {
 //
 // Free names are taken to mean what an `import core, list, maybe` would make
 // them mean; the output uses core's combinators unqualified, and cons (list)
-// and some (maybe) when a tuple or list literal has to be abstracted over.
+// and some (maybe) when a list or 1-tuple literal has to be abstracted over.
 func Transform(path, src string, opts Options) (string, error) {
 	tokens := syntax.LexContent(path, src)
 	if tokens == nil {

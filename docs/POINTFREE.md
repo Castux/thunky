@@ -59,9 +59,9 @@ binds them to. `core.flip` and the other qualified core combinators are read as
 the unqualified ones. The output uses, unqualified:
 
 - `id`, `const`, `flip`, `compose`, `ap`, `fork`, `on`, `dup`, `applyTo`,
-  `fix`, `uncurry`, `first`, `second` (from `core`);
-- `cons` (from `list`) and `some` (from `maybe`), only when a tuple or list
-  literal has to be abstracted over;
+  `fix`, `uncurry`, `pair`, `first`, `second` (from `core`);
+- `cons` (from `list`) and `some` (from `maybe`), only when a list or a
+  1-tuple literal has to be abstracted over (a 2-tuple uses `pair`);
 - `gt`, `lt`, `gte`, `lte` and the commutative builtins, when `flip` of a
   builtin collapses (`flip lt` is `gt`);
 - `map`, whose fusion rule takes it to be `list.map`.
@@ -94,7 +94,7 @@ in the whole expression. Then:
   | `f a`, `x` only in `a` | `compose f (x -> a)` |
   | `f a`, `x` only in `f` | `flip (x -> f) a` |
   | `f a`, `x` in both | `ap (x -> f) (x -> a)` |
-  | `[a, b]` / `[a]` / `[a; b; …]` | as `cons a b` / `some a` / nested `cons` |
+  | `[a, b]` / `[a]` / `[a; b; …]` | as `pair a b` / `some a` / nested `cons` |
   | `{ p1 -> e1, … }` | `flip { p1 -> x -> e1, … }` |
 
   The last row applies to a lambda that could not be eliminated itself, such as
@@ -142,12 +142,13 @@ ap f (const b)       = flip f b
 ap (h ∘ f) g         = fork h f g
 fork h id g          = ap h g
 ap f id              = dup f          (after the fork rule: fork h f id, not dup (f *> h))
+curry id             = pair
 curry (uncurry f)    = f
 uncurry const        = first
 uncurry (const id)   = second
 uncurry f [a, b]     = f a b
 fix (const a)        = a
-cons a b             = [a, b]
+pair a b = cons a b  = [a, b]
 some a               = [a]
 ap f g x, fork h f g x, dup f x, on f g x y: β-reduced only when x (and y) are atomic
 ```

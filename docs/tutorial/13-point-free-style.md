@@ -207,20 +207,20 @@ Across `examples/`, the number of lambdas with a `fork` or `ap` shape that are *
 
 ### The combinator exists but the spelling is a puzzle
 
-Pairing a value with something derived from it — `[n, f n]` — is one of the most common lambdas in the whole corpus. It *is* a fork. Its combiner is "build a 2-tuple", and Thunky spells that `curry id`:
+Pairing a value with something derived from it — `[n, f n]` — is one of the most common lambdas in the whole corpus. It *is* a fork. Its combiner is "build a 2-tuple", which `core` calls `pair`:
 
 ```
 import core, list in
 let
   pointful  = n -> [n, mul n n],
-  pointfree = fork (curry id) id (dup mul)
+  pointfree = fork pair id (dup mul)
 in
   show [rangeIncl 1 5 > map pointful; rangeIncl 1 5 > map pointfree]
 ```
 
 Output: `[[[1, 1]; [2, 4]; [3, 9]; [4, 16]; [5, 25]]; [[1, 1]; [2, 4]; [3, 9]; [4, 16]; [5, 25]]]`
 
-Both compute the same thing. One of them you can read. `dup mul` for squaring is fair, but `curry id` as a tuple constructor is correct and a riddle, and `id` as the branch that keeps `n` reads as nothing at all; `n -> [n, mul n n]` has neither problem. This shape occurs at five sites in `examples/`, and the lambda is the right call at every one.
+Both compute the same thing, and every name in the point-free one is a real word, yet only the lambda reads at a glance. `id` as the branch that keeps `n` names nothing, and the reader has to assemble `[n, n²]` from three pieces that `n -> [n, mul n n]` simply shows. This shape occurs at five sites in `examples/`, and the lambda is the right call at every one.
 
 ### The arity does not fit
 
@@ -270,7 +270,7 @@ Before replacing a lambda, ask: **does the point-free form name a concept, or do
 - `ap equal reverse` names *is a palindrome*. Keep it.
 - `ap bit.bXor (bit.shiftRight 1)` names *xor with itself shifted*. Keep it.
 - `fork or (divisibleBy 3) (divisibleBy 5)` names *divisible by 3 or 5*. Keep it.
-- `fork (curry id) id (dup mul)` names nothing. It is `n -> [n, mul n n]` with the helpful part deleted.
+- `fork pair id (dup mul)` names nothing. It is `n -> [n, mul n n]` with the helpful part deleted.
 
 A named lambda argument is documentation. `s -> equal s (reverse s)` is perfectly good code; `ap equal reverse` is better only because "palindrome" is a concept that deserves a name, and a lambda repeated across four files is evidence that it needs one. Point-free is not a goal. It is what the code looks like when the shape is already there.
 
