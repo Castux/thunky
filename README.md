@@ -85,6 +85,21 @@ See [docs/implementation/0.Overview.md](docs/implementation/0.Overview.md#inspec
 exit code is `0` on success, `1` for an error in the program, `2` for a bad
 command line, and `70` for a bug in the compiler.
 
+### `pointfree`
+
+A second command rewrites a lambda expression into point-free form using the
+`core` combinators, in the spirit of Haskell's pointfree.io:
+
+```sh
+go install github.com/Castux/thunky/cmd/pointfree@latest
+
+pointfree "xs -> fdiv (length xs) (sum xs)"    # fork fdiv length sum
+pointfree "x -> mul 2 (add 1 x)"               # add 1 *> mul 2
+pointfree --math "x -> mul 2 (add 1 x)"        # mul 2 <* add 1
+```
+
+See [docs/POINTFREE.md](docs/POINTFREE.md) for what it can and cannot eliminate.
+
 ## Example
 
 The program below demonstrates imports, recursive and mutually-visible `let`
@@ -139,6 +154,7 @@ Key things illustrated:
 |----------|----------|
 | [docs/tutorial/](docs/tutorial/README.md) | Hands-on tutorial: 15 chapters from first program to a complete build, with exercises |
 | [docs/LANGUAGE.md](docs/LANGUAGE.md) | Full language reference: grammar, types, operators, builtins, standard library |
+| [docs/POINTFREE.md](docs/POINTFREE.md) | The `pointfree` command: lambdas to combinators, its rules and limits |
 | [docs/implementation/](docs/implementation/0.Overview.md) | How the compiler works, stage by stage: lexer, parser, resolver, Core IR, bytecode, G-machine |
 | [docs/implementation/IMPROVEMENTS.md](docs/implementation/IMPROVEMENTS.md) | Optimization worklog: what was proposed, tried, measured, and rejected |
 | [CHANGELOG.md](CHANGELOG.md) | What changed between releases |

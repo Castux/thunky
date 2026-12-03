@@ -29,6 +29,11 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      # Go unit tests: today only internal/pointfree, whose tests run each
+      # rewrite's input and output on the engine and compare them.
+      - name: go test
+        run: go test ./...
+
       - name: Golden suite
         if: runner.os != 'Windows'
         run: bash tests/run.sh

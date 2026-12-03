@@ -2,6 +2,7 @@ Thunky (Þunky): a toy programming language and its compiler
 
 - Purely functional, dynamic, lazily evaluated. Language definition in docs/LANGUAGE.md (README.md is the short tour).
 - Compiler in Go. Architecture: `internal/{source,syntax,value,core,backend}`. Demos/tests: `examples/`, `tests/`.
+- `pointfree` command (lambdas → `core` combinators, like pointfree.io): `cmd/pointfree` + `internal/pointfree`, documented in docs/POINTFREE.md, tested by `go test ./internal/pointfree/` (checks outputs on the real engine).
 - Browser build: `main_wasm.go` (js/wasm entry) + `web/` (docs site & playground, assembled by `web/build.sh`, deployed to GitHub Pages by `.github/workflows/pages.yml`, smoke-tested headlessly with `node web/smoke.mjs`).
 
 These reference documents MUST be kept up to date. They should be both human-readable and useful as context for an LLM.

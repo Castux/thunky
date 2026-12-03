@@ -5,6 +5,18 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [1.3.0] — 2026-12-03
+
+### Added
+
+- `core.dup` (`dup f x = f x x`, the W combinator) and `core.applyTo`
+  (`applyTo a f = f a`, the pipe as a function). `pointfree` uses them for
+  what it used to print as `ap f id` and `flip id a`.
+- `pointfree`, a separate command (`go install github.com/Castux/thunky/cmd/pointfree@latest`)
+  that rewrites a lambda expression into point-free form built from the `core`
+  combinators, printed with `*>`/`>` (or `<*`/`<` with `--math`). See
+  [docs/POINTFREE.md](docs/POINTFREE.md).
+
 ## [1.2.0] — 2026-12-03
 
 Breaking changes to the standard library, released as a minor version.

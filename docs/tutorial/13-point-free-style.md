@@ -213,14 +213,14 @@ Pairing a value with something derived from it — `[n, f n]` — is one of the 
 import core, list in
 let
   pointful  = n -> [n, mul n n],
-  pointfree = fork (curry id) id (ap mul id)
+  pointfree = fork (curry id) id (dup mul)
 in
   show [rangeIncl 1 5 > map pointful; rangeIncl 1 5 > map pointfree]
 ```
 
 Output: `[[[1, 1]; [2, 4]; [3, 9]; [4, 16]; [5, 25]]; [[1, 1]; [2, 4]; [3, 9]; [4, 16]; [5, 25]]]`
 
-Both compute the same thing. One of them you can read. `curry id` as a tuple constructor and `ap mul id` as squaring are both correct and both a riddle; `n -> [n, mul n n]` is neither. This shape occurs at five sites in `examples/`, and the lambda is the right call at every one.
+Both compute the same thing. One of them you can read. `dup mul` for squaring is fair, but `curry id` as a tuple constructor is correct and a riddle, and `id` as the branch that keeps `n` reads as nothing at all; `n -> [n, mul n n]` has neither problem. This shape occurs at five sites in `examples/`, and the lambda is the right call at every one.
 
 ### The arity does not fit
 
@@ -248,13 +248,13 @@ Every `flip` in a point-free expression is a small tax on the reader, who has to
 
 ### It is technically possible and genuinely unreadable
 
-`fork` can be built out of the other combinators in `core` — `on` duplicates its function argument, and `flip id x` is "apply to `x`", which is between them enough to get there:
+`fork` can be built out of `on`, `applyTo`, `flip` and composition, without `ap` or `dup`. `on` duplicates its function argument, and `applyTo x` is "apply to `x`", which is between them enough to get there:
 
 ```
 import core, list in
 let
   readable = fork append (take 1) (length *> string),
-  horror   = flip (flip (flip id *> on append) (take 1)) (length *> string)
+  horror   = flip (flip (applyTo *> on append) (take 1)) (length *> string)
 in
   write < (groupBy equal *> flatMap horror) "aaabbc"
 ```
@@ -270,7 +270,7 @@ Before replacing a lambda, ask: **does the point-free form name a concept, or do
 - `ap equal reverse` names *is a palindrome*. Keep it.
 - `ap bit.bXor (bit.shiftRight 1)` names *xor with itself shifted*. Keep it.
 - `fork or (divisibleBy 3) (divisibleBy 5)` names *divisible by 3 or 5*. Keep it.
-- `fork (curry id) id (ap mul id)` names nothing. It is `n -> [n, mul n n]` with the helpful part deleted.
+- `fork (curry id) id (dup mul)` names nothing. It is `n -> [n, mul n n]` with the helpful part deleted.
 
 A named lambda argument is documentation. `s -> equal s (reverse s)` is perfectly good code; `ap equal reverse` is better only because "palindrome" is a concept that deserves a name, and a lambda repeated across four files is evidence that it needs one. Point-free is not a goal. It is what the code looks like when the shape is already there.
 
@@ -284,11 +284,13 @@ A named lambda argument is documentation. `s -> equal s (reverse s)` is perfectl
 | `fork h f g` | `x -> h (f x) (g x)` | two branches, and you name the combiner |
 | `ap f g` | `x -> f x (g x)` | two branches, and the first one *is* the combiner |
 | `on f g` | `x -> y -> f (g x) (g y)` | one function, two arguments — comparators |
+| `dup f` | `x -> f x x` | one argument, used twice — `dup mul` squares |
 
-- `ap f g` is `fork id f g`; `fork h f g` is `ap (f *> h) g`.
-- `compose`, `flip` and `const` pass their argument along exactly once, so none of them can duplicate it. That is why `ap` and `fork` have to exist as their own bindings.
+- `ap f g` is `fork id f g`; `fork h f g` is `ap (f *> h) g`; `dup f` is `ap f id`.
+- `compose`, `flip` and `const` pass their argument along exactly once, so none of them can duplicate it. That is why `ap`, `fork` and `dup` have to exist as their own bindings.
 - In other languages: `ap` is the **S** combinator (Haskell's `ap`, or `<*>` on functions; Ramda's `R.ap`; J's *hook*), and `fork` is the **Φ** combinator (Haskell's `liftA2`; Ramda's `converge`; J's *fork*, which is where the name comes from).
 - Reach for a combinator when it names something. Keep the lambda when it does not.
+- The [`pointfree`](../POINTFREE.md) command does the mechanical part: `pointfree "xs -> fdiv (length xs) (sum xs)"` prints `fork fdiv length sum`. Whether to keep the result is still your call.
 
 ---
 
@@ -419,6 +421,6 @@ const   = c -> x -> c
 
 Every bound variable on the right-hand side appears **at most once**: `compose` uses `x` once, `flip` uses `x` and `y` once each, `const` uses `x` zero times. Composing functions that each use their input at most once can only ever produce another function that uses its input at most once — there is nothing in the set that *duplicates*, and `fork h f g x = h (f x) (g x)` needs `x` twice.
 
-`on` is the exception that proves it: `on f g x y = f (g x) (g y)` mentions `g` twice, so it can duplicate — just not the argument you want. The `horror` example above exploits exactly that loophole, smuggling the data into the `g` slot with `flip id x`, and the result demonstrates why a named `fork` is the better answer.
+`on` is the exception that proves it: `on f g x y = f (g x) (g y)` mentions `g` twice, so it can duplicate — just not the argument you want. The `horror` example above exploits exactly that loophole, smuggling the data into the `g` slot with `applyTo x`, and the result demonstrates why a named `fork` is the better answer.
 
 </details>

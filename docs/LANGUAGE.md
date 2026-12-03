@@ -715,6 +715,8 @@ not something to build on.
 | `on f g` | apply `g` to two arguments then `f`: `(on f g) x y = f (g x) (g y)` |
 | `ap f g` | apply both to one argument, `f x` consuming `g x`: `(ap f g) x = f x (g x)` |
 | `fork h f g` | apply `f` and `g` to one argument, combine with `h`: `(fork h f g) x = h (f x) (g x)` |
+| `dup f` | pass one argument to `f` twice: `dup f x = f x x` (`dup mul` squares) |
+| `applyTo a f` | apply `f` to `a`, the pipe as a function: `applyTo a f = a > f` |
 | `fix f` | fixed-point combinator: `fix f = f (fix f)` |
 | `first [a, b]` | first element of a 2-tuple |
 | `second [a, b]` | second element of a 2-tuple |
@@ -725,7 +727,12 @@ before combining the results, and they are what make a pipeline point-free where
 comparator idiom, `sortWith (on lt second)`. `ap` and `fork` apply *two different*
 functions to the *same* argument: `ap` lets `f x` be the combining function, while
 `fork` names the combiner up front, which is usually what you want. They are
-interdefinable — `fork h f g` is `ap (f *> h) g`.
+interdefinable — `fork h f g` is `ap (f *> h) g`. `dup f` is the special case
+`ap f id`, where the second function is the identity.
+
+`applyTo` is `flip id`: it turns a value into "apply to this value", for when
+the value is fixed and the function varies — `map (applyTo 3) fs` applies each
+function in `fs` to `3`.
 
 ```
 import core, list in
