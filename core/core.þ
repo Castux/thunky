@@ -39,9 +39,15 @@ false = 0,
 -- if cond t f: standard conditional (cond must be 1 or 0)
 if = cond -> t -> f -> cond > { 1 -> t, 0 -> f },
 
--- For more than two branches, chain `maybe.when` / `elseWhen` / `default`. Each
--- is an ordinary function, so a chain reads as a pipeline; a variadic
--- `cond val cond val … default` form would not, since the shape of one argument
+-- For more than two branches, chain `if` with the left pipe, each `if` taking
+-- the rest of the chain as its else branch:
+--
+--     if c1 x1
+--     < if c2 x2
+--     < x3
+--
+-- Only the conditions up to the first true one are evaluated. A variadic
+-- `cond val cond val … default` form would not do: the shape of one argument
 -- would depend on the value of the last.
 
 and = a -> b -> if a b 0, -- logical AND (short-circuiting)

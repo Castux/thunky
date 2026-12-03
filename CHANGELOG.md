@@ -5,6 +5,33 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [1.2.0] — 2026-12-03
+
+Breaking changes to the standard library, released as a minor version.
+
+### Changed
+
+- **Breaking:** `comb.pairs` yields 2-tuples `[a, b]` rather than two-element
+  lists `[a; b]`, so a `[a, b] -> …` pattern destructures its output directly.
+  Same pairs, same order. `comb.choose 2` still yields lists. It is also a direct
+  recursion now rather than `choose 2`, and no longer builds `[chosen, rest]`
+  intermediates.
+- `hashmap` and the rest of the standard library write multiway conditionals as
+  `if c1 x1 < if c2 x2 < x3` instead of `when` / `elseWhen` / `default`. No
+  results change, but hashmap operations get much faster: a lookup-heavy
+  program went from 32 s to 23 s. The docs now recommend this form.
+
+### Removed
+
+- **Breaking:** `maybe.elseWhen`. Use an `if` chain with the left pipe; for a
+  `maybe` result, wrap the branches: `if c1 (some x1) < if c2 (some x2) < none`.
+  `maybe.when` stays.
+
+### Fixed
+
+- The `comb` example in the language reference showed `crossPairs` output as
+  lists; it yields tuples.
+
 ## [1.1.0] — 2026-12-02
 
 ### Added

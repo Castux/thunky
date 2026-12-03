@@ -18,7 +18,7 @@
 -- definition, three scaled copies of itself merged together, and it is an
 -- efficient program.
 
-import core, list, math, maybe, text in
+import core, list, math, text in
 
 let
 	-- Primes by lazy sieve --------------------------------------------------
@@ -46,9 +46,9 @@ let
 	-- one level up: the stream is the ordered merge of its own multiples.
 
 	mergeUniq = xs -> ys -> xs > { [a, as] -> ys > { [b, bs] ->
-		when       (lt b a) [a, mergeUniq as ys]  -- a < b : a comes first
-		> elseWhen (lt a b) [b, mergeUniq xs bs]  -- b < a : b comes first
-		> default           [a, mergeUniq as bs]  -- equal : emit once, drop both
+		if (lt b a)   [a, mergeUniq as ys]  -- a < b : a comes first
+		< if (lt a b) [b, mergeUniq xs bs]  -- b < a : b comes first
+		< [a, mergeUniq as bs]  -- equal : emit once, drop both
 	} },
 
 	hamming = [1, mergeUniq

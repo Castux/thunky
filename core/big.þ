@@ -33,7 +33,7 @@
 -- operations are `intAdd`, `intMul`, … and the float ones `floatAdd`,
 -- `floatMul`, …, and both read well qualified: `big.intAdd`, `big.floatDiv`.
 
-import core, math, list, maybe, text, bit in
+import core, math, list, text, bit in
 
 module
 
@@ -66,9 +66,9 @@ magCompare = a -> b ->
 magCompareSameLength = xs -> ys -> xs > {
 	[] -> 0,
 	[x, xrest] -> ys > { [y, yrest] ->
-		when       (lt y x) (negate 1)
-		> elseWhen (lt x y) 1
-		> default  (magCompareSameLength xrest yrest)
+		if (lt y x)   (negate 1)
+		< if (lt x y) 1
+		< magCompareSameLength xrest yrest
 	}
 },
 
@@ -178,10 +178,10 @@ divTwoByOne = high -> low -> d ->
 magDivMod = a -> b ->
 	-- magDivModSmall reports its remainder as a plain number, not a magnitude.
 	let bySmallDivisor = magDivModSmall (headOr 0 b) a > ([quotient, remainder] -> [quotient, magFromNumber remainder]) in
-		when       (magIsZero b)                    [[], []]        -- caller's error; no crash
-		> elseWhen (eq (negate 1) (magCompare a b)) [[], a]         -- a < b
-		> elseWhen (eq 1 (length b))                bySmallDivisor
-		> default  (magDivModLarge a b),
+		if (magIsZero b)                      [[], []]        -- caller's error; no crash
+		< if (eq (negate 1) (magCompare a b)) [[], a]         -- a < b
+		< if (eq 1 (length b))                bySmallDivisor
+		< magDivModLarge a b,
 
 magDivModLarge = a -> b ->
 	let
@@ -276,17 +276,17 @@ intAbs    = [sign, mag] -> [1, mag],
 -- intCompare a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
 intCompare = a -> b ->
 	let sa = intSign a, sb = intSign b in
-		when       (neq sa sb) (if (lt sb sa) (negate 1) 1)
-		> elseWhen (eq sa 0)   0
-		> default  (mul sa (magCompare (intMagnitude a) (intMagnitude b))),
+		if (neq sa sb) (if (lt sb sa) (negate 1) 1)
+		< if (eq sa 0) 0
+		< mul sa (magCompare (intMagnitude a) (intMagnitude b)),
 
 intAdd = a -> b -> a > ([sa, ma] -> b > ([sb, mb] ->
 	if (eq sa sb)
 		[sa, magAdd ma mb]
 		(let c = magCompare ma mb in
-			when       (eq c 0) intZero
-			> elseWhen (eq c 1) [sa, magSub ma mb]      -- |a| > |b|
-			> default           [sb, magSub mb ma]))),
+			if (eq c 0)   intZero
+			< if (eq c 1) [sa, magSub ma mb]      -- |a| > |b|
+			< [sb, magSub mb ma]))),
 
 -- intSub k n: n - k. The operand comes first and the value it applies to last,
 -- exactly as the `sub` builtin does, so `n > intSub k` reads as "subtract k"
@@ -323,18 +323,18 @@ intMulSmall = k -> [sign, mag] -> if (lt 0 k)
 -- intPow e b: b^e for a non-negative e, by squaring — the argument order of the
 -- `pow` builtin, where `pow 2 x` is x squared.
 intPow = e -> b ->
-	when       (eq e 0) intOne
-	> elseWhen (even e) (let half = intPow (div 2 e) b in intMul half half)
-	> default           (intMul b (intPow (pred e) b)),
+	if (eq e 0)   intOne
+	< if (even e) (let half = intPow (div 2 e) b in intMul half half)
+	< intMul b (intPow (pred e) b),
 
 -- intPowMod m e b: b^e mod m, for a non-negative exponent. Square-and-multiply
 -- with a reduction at every step, so the operands stay the size of m instead of
 -- growing to the size of b^e. Computing the power first and reducing afterwards
 -- is the same answer and a different order of cost: 1000^1000 has 3001 digits.
 intPowMod = m -> e -> b ->
-	when       (eq e 0) (intMod m intOne)
-	> elseWhen (even e) (let half = intPowMod m (div 2 e) b in intMod m (intMul half half))
-	> default           (intMod m (intMul b (intPowMod m (pred e) b))),
+	if (eq e 0)   (intMod m intOne)
+	< if (even e) (let half = intPowMod m (div 2 e) b in intMod m (intMul half half))
+	< intMod m (intMul b (intPowMod m (pred e) b)),
 
 -- intPowModBig m e b: b^e mod m with the exponent itself an arbitrary-precision
 -- integer. `intPowMod` takes a plain number, which caps the exponent at 2^53 —

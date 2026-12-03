@@ -75,22 +75,26 @@ import core, maybe in
 show [
   core.if 1 "yes" "no",             -- "yes"
   core.if 0 "yes" "no",             -- "no"
-  -- the first true branch, or the default
-  maybe.when 0 10 > maybe.elseWhen 0 20 > maybe.elseWhen 1 30 > maybe.default 99
+  -- the first true branch, or the last value
+  core.if 0 10 < core.if 0 20 < core.if 1 30 < 99,
+  -- some x when the condition holds, none otherwise
+  maybe.when 0 10
 ]
 ```
 
 `core.if cond t f` — selects `t` if `cond = 1`, `f` if `cond = 0`. Runtime error for any other value.
 
-For more than two branches, chain `maybe.when` / `maybe.elseWhen` / `maybe.default`:
+For more than two branches, chain `if` with the left pipe `<`:
 
 ```thunky-static
-maybe.when cond1 val1 > maybe.elseWhen cond2 val2 > maybe.default default
+if cond1 val1
+< if cond2 val2
+< default
 ```
 
-Each condition is tested in turn and the first true one wins; conditions after it are never evaluated, and neither are the values of branches that lose. `when` builds a `maybe`, `elseWhen` fills it in if it is still `none`, and `default` unwraps it. There is no special syntax here — they are ordinary functions, so a chain is built and read like any other pipeline.
+`a < b < c` is `a (b c)`, so each `if` receives the rest of the chain as its else branch: this is `if cond1 val1 (if cond2 val2 default)` without the nesting. Each condition is tested in turn and the first true one wins; conditions after it are never evaluated, and neither are the values of branches that lose. Operators do not mix within one chain, so a branch value that contains a `>` pipe needs parentheses.
 
-If a branch is the last one, drop the `default` and the result stays a `maybe`: a chain that matches nothing is `none`.
+`maybe.when cond x` is the one-branch conditional that yields a `maybe`: `some x` if `cond` holds, `none` otherwise. For several branches with a `maybe` result, wrap each value and end the `if` chain with `none`: `if c1 (some x1) < if c2 (some x2) < none`.
 
 ### Boolean logic
 
@@ -613,13 +617,16 @@ Both modules use `equal` for key comparison so they support the same key types. 
 ```
 import list, comb in
 show [
-  comb.choose 2 [1; 2; 3; 4],         -- all 2-element subsets
+  comb.choose 2 [1; 2; 3; 4],         -- all 2-element subsets, as lists [a; b]
+  comb.pairs [1; 2; 3; 4],             -- the same selections, as tuples [a, b]
   comb.permutations [1; 2; 3],         -- all orderings
-  comb.crossPairs [1; 2] [10; 20]      -- Cartesian product
+  comb.crossPairs [1; 2] [10; 20]      -- Cartesian product, as tuples [x, y]
 ]
 ```
 
 `subsets l` — the power set (all subsets, shortest first).
+
+`pairs` and `crossPairs` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so `choose 2` elements need the list pattern `[a; b]`.
 
 These operations can produce exponentially many results, so use `take` if you only need a few.
 
@@ -715,12 +722,12 @@ The full interface of all three is in
 |--------|-----------------|
 | `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix` |
 | `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, rounding |
-| `maybe` | Optional values: `none`, `some`, `fmap`, `andThen`, `default`, `value`, `orElse`, `when`, `elseWhen` |
+| `maybe` | Optional values: `none`, `some`, `fmap`, `andThen`, `default`, `value`, `orElse`, `when` |
 | `list` | Complete list library: construction, higher-order, folding, slicing, sorting, infinite lists |
 | `text` | Strings: `char`, constants, formatting, classification, parsing |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `merge` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `keyValues` |
-| `comb` | `choose`, `permutations`, `crossPairs`, `subsets` |
+| `comb` | `choose`, `pairs`, `permutations`, `crossPairs`, `subsets` |
 | `heap` | Priority queues: `insert`, `top`, `pop`, `sortAsc`, `sortDesc` |
 | `bit` | 32-bit bitwise operations: `bAnd`, `bOr`, `bXor`, `shiftLeft`, `popCount`, `toHex` |
 | `big` | Arbitrary precision: `intFromString`, `intAdd`, `intPow`, `intToString`, `floatSqrt` |

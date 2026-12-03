@@ -105,13 +105,13 @@ skipSpace = dropWhile isSpace,
 parseValue = skipSpace *> {
 	[] -> maybe.none,
 	[c, rest] ->
-		when       (eq c (char '{')) (parseObjectBody (skipSpace rest))
-		> elseWhen (eq c (char '[')) (parseArrayBody (skipSpace rest))
-		> elseWhen (eq c dquote)     (parseStringBody rest > maybe.fmap ([s, r] -> [["string", s], r]))
-		> elseWhen (eq c (char 't')) (parseLiteral "true" jsonTrue [c, rest])
-		> elseWhen (eq c (char 'f')) (parseLiteral "false" jsonFalse [c, rest])
-		> elseWhen (eq c (char 'n')) (parseLiteral "null" jsonNull [c, rest])
-		> default                    (parseNumber [c, rest])
+		if (eq c (char '{'))   (parseObjectBody (skipSpace rest))
+		< if (eq c (char '[')) (parseArrayBody (skipSpace rest))
+		< if (eq c dquote)     (parseStringBody rest > maybe.fmap ([s, r] -> [["string", s], r]))
+		< if (eq c (char 't')) (parseLiteral "true" jsonTrue [c, rest])
+		< if (eq c (char 'f')) (parseLiteral "false" jsonFalse [c, rest])
+		< if (eq c (char 'n')) (parseLiteral "null" jsonNull [c, rest])
+		< parseNumber [c, rest]
 },
 
 parseLiteral = word -> value -> text -> if (startsWith word text)
@@ -141,9 +141,9 @@ toNumber = map (c -> if (eq c (char 'E')) (char 'e') c)
 parseStringBody = {
 	[] -> maybe.none,                                   -- unterminated
 	[c, rest] ->
-		when       (eq c dquote)    (maybe.some [[], rest])
-		> elseWhen (eq c backslash) (parseEscape rest)
-		> default                   (parseStringBody rest > maybe.fmap ([chars, r] -> [[c, chars], r]))
+		if (eq c dquote)      (maybe.some [[], rest])
+		< if (eq c backslash) (parseEscape rest)
+		< (parseStringBody rest > maybe.fmap ([chars, r] -> [[c, chars], r]))
 },
 
 parseEscape = {
@@ -154,22 +154,22 @@ parseEscape = {
 			parseStringBody rest > maybe.fmap ([chars, r] -> [[ch, chars], r])))
 },
 
--- No `some` or `none` here: `when` already builds the maybe, and a chain that
--- matches nothing is none by construction.
 escapeChar = e ->
-	when       (eq e dquote)     dquote
-	> elseWhen (eq e backslash)  backslash
-	> elseWhen (eq e (char '/')) (char '/')
-	> elseWhen (eq e (char 'n')) lf
-	> elseWhen (eq e (char 't')) tab
-	> elseWhen (eq e (char 'r')) cr
-	> elseWhen (eq e (char 'b')) 8
-	> elseWhen (eq e (char 'f')) 12,
+	if (eq e dquote)       (maybe.some dquote)
+	< if (eq e backslash)  (maybe.some backslash)
+	< if (eq e (char '/')) (maybe.some (char '/'))
+	< if (eq e (char 'n')) (maybe.some lf)
+	< if (eq e (char 't')) (maybe.some tab)
+	< if (eq e (char 'r')) (maybe.some cr)
+	< if (eq e (char 'b')) (maybe.some 8)
+	< if (eq e (char 'f')) (maybe.some 12)
+	< maybe.none,
 
 hexValue = c ->
-	when       (isDigit c)                                (digitToInt c)
-	> elseWhen (and (lte c (char 'a')) (lte (char 'f') c)) (add 10 (sub (char 'a') c))
-	> elseWhen (and (lte c (char 'A')) (lte (char 'F') c)) (add 10 (sub (char 'A') c)),
+	if (isDigit c)                                   (maybe.some (digitToInt c))
+	< if (and (lte c (char 'a')) (lte (char 'f') c)) (maybe.some (add 10 (sub (char 'a') c)))
+	< if (and (lte c (char 'A')) (lte (char 'F') c)) (maybe.some (add 10 (sub (char 'A') c)))
+	< maybe.none,
 
 parseHex4 = text -> if (lt 4 (length text)) maybe.none
 	-- allOrNone states the all-or-nothing requirement once, where testing with
@@ -196,9 +196,9 @@ parseArrayBody = {
 parseElements = text -> parseValue text > maybe.andThen ([value, rest] ->
 	skipSpace rest > (t -> t > {
 		[c, more] ->
-			when       (eq c (char ',')) (parseElements more > maybe.fmap ([items, r] -> [[value, items], r]))
-			> elseWhen (eq c (char ']')) (maybe.some [[value;], more])
-			> default                   maybe.none,
+			if (eq c (char ','))   (parseElements more > maybe.fmap ([items, r] -> [[value, items], r]))
+			< if (eq c (char ']')) (maybe.some [[value;], more])
+			< maybe.none,
 		[] -> maybe.none
 	})),
 
@@ -212,9 +212,9 @@ parseObjectBody = {
 parseMembers = text -> parseMember (skipSpace text) > maybe.andThen ([pair, rest] ->
 	skipSpace rest > (t -> t > {
 		[c, more] ->
-			when       (eq c (char ',')) (parseMembers more > maybe.fmap ([pairs, r] -> [[pair, pairs], r]))
-			> elseWhen (eq c (char '}')) (maybe.some [[pair;], more])
-			> default                   maybe.none,
+			if (eq c (char ','))   (parseMembers more > maybe.fmap ([pairs, r] -> [[pair, pairs], r]))
+			< if (eq c (char '}')) (maybe.some [[pair;], more])
+			< maybe.none,
 		[] -> maybe.none
 	})),
 
@@ -235,12 +235,12 @@ parseMember = {
 
 -- stringify value: compact, no spaces.
 stringify = [tag, content] ->
-	when       (equal tag "null")   "null"
-	> elseWhen (equal tag "bool")   (if content "true" "false")
-	> elseWhen (equal tag "number") (string content)
-	> elseWhen (equal tag "string") (quote content)
-	> elseWhen (equal tag "array")  (flatten ["["; content > map stringify > join ","; "]"])
-	> default                       (flatten ["{";
+	if (equal tag "null")     "null"
+	< if (equal tag "bool")   (if content "true" "false")
+	< if (equal tag "number") (string content)
+	< if (equal tag "string") (quote content)
+	< if (equal tag "array")  (flatten ["["; content > map stringify > join ","; "]"])
+	< (flatten ["{";
 		content > map ([k, v] -> flatten [quote k; ":"; stringify v]) > join ",";
 		"}"]),
 
@@ -248,13 +248,13 @@ stringify = [tag, content] ->
 quote = s -> flatten [[dquote;]; flatMap escapeOne s; [dquote;]],
 
 escapeOne = c ->
-	when       (eq c dquote)    (flatten [[backslash;]; [dquote;]])
-	> elseWhen (eq c backslash) (flatten [[backslash;]; [backslash;]])
-	> elseWhen (eq c lf)        (flatten [[backslash;]; "n"])
-	> elseWhen (eq c cr)        (flatten [[backslash;]; "r"])
-	> elseWhen (eq c tab)       (flatten [[backslash;]; "t"])
-	> elseWhen (lt 32 c)        (flatten [[backslash;]; "u"; padLeft 4 (char '0') (toHex4 c)])
-	> default                   [c;],
+	if (eq c dquote)      (flatten [[backslash;]; [dquote;]])
+	< if (eq c backslash) (flatten [[backslash;]; [backslash;]])
+	< if (eq c lf)        (flatten [[backslash;]; "n"])
+	< if (eq c cr)        (flatten [[backslash;]; "r"])
+	< if (eq c tab)       (flatten [[backslash;]; "t"])
+	< if (lt 32 c)        (flatten [[backslash;]; "u"; padLeft 4 (char '0') (toHex4 c)])
+	< [c;],
 
 hexDigits = "0123456789abcdef",
 toHex4 = n -> if (eq n 0) "0" (toHexGo n),
@@ -270,16 +270,16 @@ prettyAt = indent -> depth -> [tag, content] ->
 		pad   = n -> replicate (mul indent n) space,
 		inner = succ depth
 	in
-		when (equal tag "array") (if (isEmpty content) "[]" (flatten [
+		if (equal tag "array")    (if (isEmpty content) "[]" (flatten [
 			"["; [lf;];
 			content
 				> map (v -> flatten [pad inner; prettyAt indent inner v])
 				> join (flatten [","; [lf;]]);
 			[lf;]; pad depth; "]"]))
-		> elseWhen (equal tag "object") (if (isEmpty content) "{}" (flatten [
+		< if (equal tag "object") (if (isEmpty content) "{}" (flatten [
 			"{"; [lf;];
 			content
 				> map ([k, v] -> flatten [pad inner; quote k; ": "; prettyAt indent inner v])
 				> join (flatten [","; [lf;]]);
 			[lf;]; pad depth; "}"]))
-		> default (stringify [tag, content])
+		< stringify [tag, content]

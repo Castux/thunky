@@ -721,6 +721,23 @@ Write it without any recursion.
 
 ```
 import list, comb in
+list.rangeIncl 1 30
+  > comb.pairs
+  > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
+  > show
+```
+
+Output: `62`
+
+`comb.pairs` is exactly this double loop: every `[a, b]` with `a` before `b`,
+the inner loop starting at `b = a + 1`. `list.count p` is `filter p > length`
+in one step.
+
+The same with `crossPairs`, which is the double loop over the full square,
+needs a filter to cut it down to the triangle (`lt b a` asks whether `a < b`):
+
+```
+import list, comb in
 comb.crossPairs (list.rangeIncl 1 30) (list.rangeIncl 1 30)
   > list.filter ([a, b] -> lt b a)
   > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
@@ -728,14 +745,6 @@ comb.crossPairs (list.rangeIncl 1 30) (list.rangeIncl 1 30)
 ```
 
 Output: `62`
-
-`crossPairs` is the double loop over the full square; `filter ([a, b] -> lt b a)`
-is the `b = a + 1` start of the inner loop, since `lt b a` asks whether
-`a < b`. `list.count p` is `filter p > length` in one step.
-
-Note that `comb.pairs` produces two-element *lists*, not tuples, so a `[a, b]`
-tuple pattern will not destructure its output — that is why this uses
-`crossPairs` and a filter.
 
 </details>
 

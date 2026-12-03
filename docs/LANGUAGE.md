@@ -744,12 +744,28 @@ show [ap add (mul 2) 5, mean [1; 2; 3; 4]]    -- [15, 2.5]
 | `or a b` | logical or (short-circuits: if `a` is `1`, `b` is not evaluated) |
 | `not b` | logical not |
 
-For more than two branches, chain `maybe.when` / `maybe.elseWhen` /
-`maybe.default` ([below](#maybe)) rather than nesting `if`. `core` used to carry
-a variadic `case cond1 val1 … else defval` for this. It was removed: the shape of
-each argument depended on the *value* of the one before it — `else` was the
-number `2` — so nothing about a call said how many branches it had, and a
-mis-stepped chain failed somewhere else entirely.
+For more than two branches, chain `if` with the left pipe: each `if` takes the
+rest of the chain as its else branch, so
+
+```thunky-static
+if c1 x1
+< if c2 x2
+< x3
+```
+
+is `if c1 x1 (if c2 x2 x3)` without the nesting. Conditions after the first true
+one are not evaluated. Branch values that contain a `>` pipe must be
+parenthesized, since operators do not mix in one chain. When the result should
+be a `maybe`, wrap the branches and end with `none`:
+`if c1 (some x1) < if c2 (some x2) < none`.
+
+`core` used to carry a variadic `case cond1 val1 … else defval` for this. It was
+removed: the shape of each argument depended on the *value* of the one before
+it — `else` was the number `2` — so nothing about a call said how many branches
+it had, and a mis-stepped chain failed somewhere else entirely. `maybe.elseWhen`,
+which chained after `maybe.when` and was closed by `maybe.default`, was removed
+in 1.2 for the `if` chain: it built and unwrapped a `maybe` at every step, for
+no gain in clarity.
 
 ---
 
@@ -775,7 +791,6 @@ A *maybe* value is either `none` (absent) or `some x` (present). The representat
 | `andThen f m` | apply `f` to the wrapped value and return its result; propagate `none`. `f` may return a maybe (chaining) or any other value (extract and map) |
 | `orElse other m` | `m` if it is `some`, otherwise `other` |
 | `when cond x` | `some x` if `cond` holds, `none` otherwise |
-| `elseWhen cond x m` | `m` if it is `some`, otherwise `some x` when `cond` holds |
 | `value m` | the wrapped value; runtime error on `none` |
 | `default def m` | the wrapped value, or `def` if `none` |
 | `mapDefault def f m` | `f` applied to the wrapped value, or `def` if `none` |
@@ -1015,16 +1030,21 @@ show [
 | `subsets l` | power set — all subsets of `l` (including `[]`, shortest first) |
 | `subsetsWithRest n l` | all ways to pick `n` elements; each result is `[chosen, rest]` |
 | `choose n l` | all `n`-element subsets of `l` (= `map first (subsetsWithRest n l)`) |
-| `pairs l` | all ordered pairs `[a, b]` where `a` appears before `b` (= `choose 2`) |
-| `crossPairs a b` | Cartesian product — all pairs `[x, y]` with `x` from `a`, `y` from `b` |
+| `pairs l` | all 2-tuples `[a, b]` where `a` appears before `b` in `l` |
+| `crossPairs a b` | Cartesian product — all 2-tuples `[x, y]` with `x` from `a`, `y` from `b` |
 | `permutations l` | all permutations of `l` |
+
+`pairs` and `crossPairs` yield 2-tuples, so a `[a, b]` pattern destructures
+them. `choose` yields lists at every `n`, so `choose 2` gives the same
+selections as `pairs` but as two-element lists `[a; b]`.
 
 ```
 import list, comb in
 show [
   comb.choose 2 [1; 2; 3],              -- [[1; 2]; [1; 3]; [2; 3]]
+  comb.pairs [1; 2; 3],                 -- [[1, 2]; [1, 3]; [2, 3]]
   comb.permutations [1; 2; 3],          -- [[1; 2; 3]; [1; 3; 2]; [2; 1; 3]; …]
-  comb.crossPairs [1;2] [3;4],          -- [[1; 3]; [1; 4]; [2; 3]; [2; 4]]
+  comb.crossPairs [1;2] [3;4],          -- [[1, 3]; [1, 4]; [2, 3]; [2, 4]]
   comb.subsets [1; 2]                   -- [[]; [2;]; [1;]; [1; 2]]
 ]
 ```

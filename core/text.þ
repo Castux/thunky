@@ -100,17 +100,17 @@ trim = s -> dropWhile isSpace (reverse (dropWhile isSpace (reverse s))),
 format = template -> values -> template > {
 	[] -> [],
 	[c, rest] ->
-		when       (startsWith "%%s" template) (prepend "%s" (format (drop 3 template) values))
-		> elseWhen (startsWith "%%v" template) (prepend "%v" (format (drop 3 template) values))
-		> elseWhen (startsWith "%s" template) (values > {
+		if (startsWith "%%s" template)   (prepend "%s" (format (drop 3 template) values))
+		< if (startsWith "%%v" template) (prepend "%v" (format (drop 3 template) values))
+		< if (startsWith "%s" template)  (values > {
 			[]     -> prepend "%s" (format (drop 2 template) []),
 			[v, t] -> prepend v (format (drop 2 template) t)
 		})
-		> elseWhen (startsWith "%v" template) (values > {
+		< if (startsWith "%v" template)  (values > {
 			[]     -> prepend "%v" (format (drop 2 template) []),
 			[v, t] -> prepend (string v) (format (drop 2 template) t)
 		})
-		> default  (prepend [c;] (format rest values))
+		< prepend [c;] (format rest values)
 },
 
 -- Character classification — all functions take a Unicode code point (integer)

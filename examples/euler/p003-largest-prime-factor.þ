@@ -5,12 +5,12 @@
 -- Trial division that divides the number down as it goes, so the candidate
 -- never has to pass sqrt of the *original* number — only of what is left.
 
-import core, list, math, maybe in
+import core, list, math in
 
 let
 	largestFactor = n -> d ->
-		when       (gt n (mul d d)) n                    -- d*d > n: what remains is prime
-		> elseWhen (eq 0 (mod d n)) (largestFactor (div d n) d)
-		> default                   (largestFactor n (succ d))
+		if (gt n (mul d d))   n                    -- d*d > n: what remains is prime
+		< if (eq 0 (mod d n)) (largestFactor (div d n) d)
+		< largestFactor n (succ d)
 in
 	largestFactor 600851475143 2 > show

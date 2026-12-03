@@ -3,10 +3,11 @@ import list, math, core in
 
 module
 
--- pairs l: every two-element sublist [a; b], a appearing before b in l.
--- These are lists, not tuples: `choose 2` is `choose` at n = 2, so the results
--- have the same shape at every n. `crossPairs` is the one that yields tuples.
-pairs = choose 2,
+-- pairs l: every two-element tuple [a, b], a appearing before b in l.
+pairs = {
+		[] -> [],
+		[h, t] -> map (x -> [h, x]) t > append (pairs t)
+},
 
 -- subsets l: power set — all subsets of l (including empty, shortest first)
 subsets = {

@@ -32,10 +32,10 @@ get = k ->
 		rec = {
 			[] -> maybe.none,
 			[nh, nk, nv, left, right] ->
-				when       (lt nh h)    (rec left)
-				> elseWhen (gt nh h)    (rec right)
-				> elseWhen (equal nk k) (maybe.some nv)
-				> default               (rec right)
+				if (lt nh h) (rec left)
+				< if (gt nh h) (rec right)
+				< if (equal nk k) (maybe.some nv)
+				< rec right
 		}
 	in rec,
 
@@ -49,10 +49,10 @@ set = k -> v ->
 		rec = {
 			[] -> [h, k, v, [], []],
 			[nh, nk, nv, left, right] ->
-				when       (lt nh h)    [nh, nk, nv, rec left, right]
-				> elseWhen (gt nh h)    [nh, nk, nv, left, rec right]
-				> elseWhen (equal nk k) [nh, k, v, left, right]
-				> default               [nh, nk, nv, left, rec right]
+				if (lt nh h) [nh, nk, nv, rec left, right]
+				< if (gt nh h) [nh, nk, nv, left, rec right]
+				< if (equal nk k) [nh, k, v, left, right]
+				< [nh, nk, nv, left, rec right]
 		}
 	in rec,
 
@@ -70,10 +70,10 @@ remove = k ->
 		rec = {
 			[] -> [],
 			[nh, nk, nv, left, right] ->
-				when       (lt nh h)    [nh, nk, nv, rec left, right]
-				> elseWhen (gt nh h)    [nh, nk, nv, left, rec right]
-				> elseWhen (equal nk k) (removeNode left right)
-				> default               [nh, nk, nv, left, rec right]
+				if (lt nh h) [nh, nk, nv, rec left, right]
+				< if (gt nh h) [nh, nk, nv, left, rec right]
+				< if (equal nk k) (removeNode left right)
+				< [nh, nk, nv, left, rec right]
 		}
 	in rec,
 
@@ -84,10 +84,10 @@ update = k -> f ->
 		rec = {
 			[] -> [],
 			[nh, nk, nv, left, right] ->
-				when       (lt nh h)    [nh, nk, nv, rec left, right]
-				> elseWhen (gt nh h)    [nh, nk, nv, left, rec right]
-				> elseWhen (equal nk k) [nh, k, f nv, left, right]
-				> default               [nh, nk, nv, left, rec right]
+				if (lt nh h) [nh, nk, nv, rec left, right]
+				< if (gt nh h) [nh, nk, nv, left, rec right]
+				< if (equal nk k) [nh, k, f nv, left, right]
+				< [nh, nk, nv, left, rec right]
 		}
 	in
 		rec,
@@ -99,10 +99,10 @@ updateOr = k -> f -> def ->
 		rec = {
 			[] -> [h, k, def, [], []],
 			[nh, nk, nv, left, right] ->
-				when       (lt nh h)    [nh, nk, nv, rec left, right]
-				> elseWhen (gt nh h)    [nh, nk, nv, left, rec right]
-				> elseWhen (equal nk k) [nh, k, f nv, left, right]
-				> default               [nh, nk, nv, left, rec right]
+				if (lt nh h) [nh, nk, nv, rec left, right]
+				< if (gt nh h) [nh, nk, nv, left, rec right]
+				< if (equal nk k) [nh, k, f nv, left, right]
+				< [nh, nk, nv, left, rec right]
 		}
 	in
 		rec,

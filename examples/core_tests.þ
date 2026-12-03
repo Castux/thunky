@@ -51,20 +51,15 @@ runTests [
 	assert "core.fork-mean" (core.fork fdiv list.length list.sum [1; 2; 3; 4]) 2.5;
 	assert "core.fork-is-ap" (core.fork add (mul 2) (add 1) 5) (core.ap (mul 2 *> add) (add 1) 5);
 	assert "core.fix" (core.fix (f -> n -> if (eq n 0) 1 (mul n (f (sub 1 n)))) 5) 120;
-	-- The multiway conditional: the first true branch wins, and a chain that
-	-- matches nothing is none.
+	-- The multiway conditional, `if` chained with the left pipe: the first true
+	-- branch wins, and the last value is taken when none holds.
+	assert "core.if-chain-first-wins" (core.if false 0 < core.if true 2 < core.if true 4 < 5) 2;
+	assert "core.if-chain-last" (core.if false 0 < core.if false 2 < core.if false 4 < 5) 5;
+	-- Later conditions and branches are not forced once one has matched: a
+	-- diverging one after the winner must not stop this from reducing.
+	assert "core.if-chain-lazy" (core.if true 1 < core.if (list.head []) (list.head []) < list.head []) 1;
 	assert "maybe.when-true" (maybe.when true 1) [1];
 	assert "maybe.when-false" (maybe.when false 1) [];
-	assert "maybe.elseWhen-first-wins"
-		(maybe.when false 0 > maybe.elseWhen true 2 > maybe.elseWhen true 4 > maybe.default 5) 2;
-	assert "maybe.elseWhen-default"
-		(maybe.when false 0 > maybe.elseWhen false 2 > maybe.elseWhen false 4 > maybe.default 5) 5;
-	assert "maybe.elseWhen-no-default"
-		(maybe.when false 0 > maybe.elseWhen false 2) [];
-	-- Later branches are not forced once one has matched: a diverging branch after
-	-- the winner must not stop this from reducing.
-	assert "maybe.elseWhen-lazy"
-		(maybe.when true 1 > maybe.elseWhen true (list.head []) > maybe.default (list.head [])) 1;
 
 	-- math.mf
 	assert "math.succ" (math.succ 5) 6;
@@ -304,7 +299,10 @@ runTests [
 	assert "comb.choose-zero" (comb.choose 0 [1; 2; 3]) [[];];
 	assert "comb.choose-more" (comb.choose 5 [1; 2; 3]) [];
 	assert "comb.choose" (comb.choose 2 [1; 2; 3]) [[1; 2]; [1; 3]; [2; 3]];
-	assert "comb.pairs" (comb.pairs [1; 2; 3]) [[1; 2]; [1; 3]; [2; 3]];
+	assert "comb.pairs-empty" (comb.pairs []) [];
+	assert "comb.pairs-singleton" (comb.pairs [1;]) [];
+	assert "comb.pairs" (comb.pairs [1; 2; 3]) [[1, 2]; [1, 3]; [2, 3]];
+	assert "comb.pairs-infinite" (comb.pairs (list.upFrom 1) > list.take 3) [[1, 2]; [1, 3]; [1, 4]];
 	assert "comb.crossPairs-empty" (comb.crossPairs [1; 2] []) [];
 	assert "comb.crossPairs" (comb.crossPairs [1; 2] [3; 4]) [[1, 3]; [1, 4]; [2, 3]; [2, 4]];
 	assert "comb.permutations-empty" (comb.permutations []) [[];];

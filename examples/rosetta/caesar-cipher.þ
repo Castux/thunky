@@ -2,13 +2,13 @@
 -- Rotate letters by a key, leaving everything else alone. Strings are lists of
 -- code points, so this is one `map` over an arithmetic function.
 
-import core, list, math, text, maybe in
+import core, list, math, text in
 
 let
 	rotate = key -> c ->
-		when       (isUpper c) (add (char 'A') (mod 26 (add key (sub (char 'A') c))))
-		> elseWhen (isLower c) (add (char 'a') (mod 26 (add key (sub (char 'a') c))))
-		> default              c,
+		if (isUpper c)   (add (char 'A') (mod 26 (add key (sub (char 'A') c))))
+		< if (isLower c) (add (char 'a') (mod 26 (add key (sub (char 'a') c))))
+		< c,
 
 	encode = key -> map (rotate key),
 	decode = key -> map (rotate (sub key 26)),

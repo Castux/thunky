@@ -45,21 +45,9 @@ default = def -> {
 
 -- when cond x: some x if cond holds, none otherwise. The condition is matched
 -- here rather than passed to `core.if`, so this module depends on nothing.
+-- For several branches, chain `core.if` with the left pipe instead:
+-- `if c1 (some x1) < if c2 (some x2) < none`.
 when = cond -> x -> cond > { 1 -> [x], 0 -> [] },
-
--- elseWhen cond x m: m if it is some, otherwise some x when cond holds. With
--- `when` to open a chain and `default` to close it, this is a multiway
--- conditional built out of ordinary functions:
---
---     when     (magIsZero b) [[], []]
---     > elseWhen (lt a b)      [[], a]
---     > default  (divide a b)
---
--- Each branch is a separate application, so every part of the chain has a type.
--- Only the branches that must be are forced: orElse matches on its second
--- argument and never touches the first when that is some, so nothing after the
--- first true condition is evaluated.
-elseWhen = cond -> x -> orElse (when cond x),
 
 -- orElse other m: return m if it is some, otherwise other. Both are maybes and
 -- so is the result, which is what distinguishes it from `default`: orElse picks
