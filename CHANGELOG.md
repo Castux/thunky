@@ -5,10 +5,14 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
-## [Unreleased]
+## [1.4.0] — 2026-12-04
 
 ### Added
 
+- `list.foldlMaybe f acc l`, a strict left fold with early exit: `f acc x`
+  returns a `maybe`, and the first `none` makes the whole fold `none` without
+  forcing the rest of `l`, which may be infinite. Each new accumulator is forced
+  to WHNF like `foldlStrict`, so a long list runs in constant depth.
 - `core.pair` (`pair a b = [a, b]`), the constructor matching `first` and
   `second`. `list.zip` is `zipWith pair`, and `pointfree` emits `pair` rather
   than `list.cons` for a 2-tuple that is not a list (and rewrites `curry id`
