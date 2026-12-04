@@ -29,8 +29,9 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      # Go unit tests: today only internal/pointfree, whose tests run each
-      # rewrite's input and output on the engine and compare them.
+      # Go unit tests: internal/pointfree runs each rewrite's input and output
+      # on the engine and compares them; internal/backend checks that loops over
+      # a long list run in constant space.
       - name: go test
         run: go test ./...
 

@@ -44,7 +44,14 @@ const (
 // code thunk has Code >= 0.
 const NoCode PC = -1
 
-// A Thunk is a deferred computation that memoises its result. It comes in three
+// BlackHole marks a thunk under evaluation whose update frame other thunks now
+// share (see joinUpdate in the backend): its Value is the thunk currently
+// computing its result, which points back at it. It is forced like an
+// indirection, but code that walks indirections without forcing must stop at it,
+// or it would go round that cycle.
+const BlackHole PC = -2
+
+// A Thunk is a deferred computation that memoises its result. It comes in four
 // forms, distinguished without a tag field:
 //
 //   - Read != nil — a stdin stream cell; forcing it calls Read to obtain its weak
@@ -52,6 +59,7 @@ const NoCode PC = -1
 //   - Code == NoCode — a graph indirection (a pattern binding); forcing it reduces
 //     the value already in Value and memoises the result. This keeps the bound
 //     name on the trace/show path without the name's owner having to re-evaluate.
+//   - Code == BlackHole — under evaluation, its result pending (see BlackHole).
 //   - Code >= 0 — a compiled thunk; forcing it runs the body at Code over the
 //     captured frames (whole-frame capture, see below).
 //
