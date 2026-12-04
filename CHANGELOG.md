@@ -5,6 +5,23 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [1.4.1] — 2026-12-04
+
+### Fixed
+
+- Loops no longer leak memory. A loop that reaches its next iteration through
+  `if`, through a parameter passed on unchanged (as in `foldr`), or through a
+  composition such as `list.find`'s `filter p *> headSafe` used to keep every
+  iteration, or every list cell it had scanned, alive until it ended. `find`,
+  `filter`, `anyMatch` and similar loops over a million elements dropped from
+  0.5–1.9 GB to about 12 MB and run 1.4 to 3 times faster; Project Euler 30 and
+  52 went from 40–47 s and over 300 MB to under 10 s and 14 MB.
+
+### Changed
+
+- A run-time error inside a branch reached through `if` no longer lists `if`'s
+  pattern variables in the reduction trace (`r → f → f → f → t` is now `r`).
+
 ## [1.4.0] — 2026-12-04
 
 ### Added
