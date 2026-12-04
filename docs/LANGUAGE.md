@@ -953,6 +953,7 @@ once, in the accessor, rather than twice.
 | `foldr f acc l` | right-associative reduction: `f l1 (f l2 (… (f ln acc)))` |
 | `foldl f acc l` | left-associative reduction: `f (… (f (f acc l1) l2) …) ln` |
 | `foldlStrict f acc l` | `foldl` that forces the accumulator at each step (via `seq`), so a long list runs in constant depth and live space — see [§13](#13-built-in-functions) |
+| `foldlMaybe f acc l` | left fold with early exit: `f acc x` returns a `maybe`; `some acc'` continues, `none` aborts the whole fold as `none` without forcing the rest of `l` (which may be infinite). Result is `some` of the final accumulator. Strict like `foldlStrict`: each new accumulator is forced to WHNF, so a long list runs in constant depth |
 | `scanl f acc l` | successive left-fold results, starting with `acc`: `[z; f z a; f (f z a) b; …]` |
 | `scanr f acc l` | successive right-fold results, ending with `acc` |
 

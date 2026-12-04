@@ -287,6 +287,11 @@ runTests [
 	assert "list.allOrNone" (list.allOrNone [[1]; [2]]) [[1; 2]];
 	assert "list.allOrNone-any-none" (list.allOrNone [[1]; []]) [];
 	assert "list.allOrNone-empty" (list.allOrNone []) [[]];
+	assert "list.foldlMaybe" (list.foldlMaybe (a -> x -> maybe.when (lte 10 (add a x)) (add a x)) 0 [1; 2; 3]) [6];
+	assert "list.foldlMaybe-abort" (list.foldlMaybe (a -> x -> maybe.when (lte 10 (add a x)) (add a x)) 0 [5; 6; 7]) [];
+	assert "list.foldlMaybe-infinite" (list.foldlMaybe (a -> x -> maybe.when (lte 10 (add a x)) (add a x)) 0 (list.upFrom 1)) [];
+	assert "list.foldlMaybe-long" (list.foldlMaybe (a -> x -> maybe.some (add a x)) 0 (list.take 200000 (list.upFrom 1))) [20000100000];
+	assert "list.foldlMaybe-empty" (list.foldlMaybe (a -> x -> maybe.none) 7 []) [7];
 	assert "list.times" (list.times 3 (add 1) 0) 3;
 	assert "list.times-0" (list.times 0 (add 1) 5) 5;
 	-- n <= 0 yields x itself.

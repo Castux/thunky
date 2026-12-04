@@ -244,6 +244,23 @@ foldlStrict = f -> acc -> seq acc {
 	[h,t] -> foldlStrict f (f acc h) t
 },
 
+-- foldlMaybe f acc l: left fold with early exit. f acc x returns a maybe: some acc'
+-- continues with acc', none aborts and makes the whole fold none. The rest of l is
+-- never forced after an abort, so l may be infinite. Result is some of the final
+-- accumulator when every step succeeded (some acc for an empty l).
+-- Strict like foldlStrict: each new accumulator is forced to WHNF (via seq) before the
+-- next step, so a long list runs in constant depth instead of building a thunk chain
+-- inside the some. Matching on f's result alone would not do this, since the element
+-- of the some is lazy. A step returning some of an erroring value therefore fails at
+-- that step rather than only if the accumulator is later read.
+foldlMaybe = f -> acc -> {
+	[] -> maybe.some acc,
+	[h, t] -> f acc h > {
+		[] -> maybe.none,
+		[acc2] -> seq acc2 (foldlMaybe f acc2 t)
+	}
+},
+
 -- scanl f acc l: list of successive left-fold results, starting with acc.
 -- scanl f z [a;b;c] = [z; f z a; f (f z a) b; f (f (f z a) b) c]
 scanl = f -> acc -> {
