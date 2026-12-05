@@ -2,32 +2,34 @@
 -- Keys are compared with `equal` (structural equality).
 -- All key-based operations use the first match, so prepending a new entry
 -- naturally shadows any existing entry for the same key.
-import list, maybe, core in
 
 module
 
+-- A table is a list of pairs: every list function applies to it.
+alias Table k v = List [k, v],
+
 empty     = [],                   -- the empty table
-singleton = k -> v -> [[k, v];],  -- single-entry table
+singleton = k -> v -> [[k, v]],   -- single-entry table
 fromList  = id,                   -- treat a list of [k, v] pairs as a table (documents intent)
 toList    = id,                   -- convert a table to a list of [k, v] pairs (identity)
 
--- get k t: some v for the first entry with key k, or none
+-- get k t: Some v for the first entry with key k, or None
 get = lookup,
 
 -- getOr def k t: value for key k, or def if absent
-getOr = def -> k -> t -> maybe.default def (get k t),
+getOr = def -> k -> t -> default def (get k t),
 
--- containsKey k t: 1 if any entry has key k
+-- containsKey k t: True if any entry has key k
 containsKey = k -> anyMatch (first *> equal k),
 
--- containsValue v t: 1 if any entry has value v
+-- containsValue v t: True if any entry has value v
 containsValue = v -> anyMatch (second *> equal v),
 
 -- remove k t: remove all entries for key k
 remove = k -> filter (first *> equal k *> not),
 
 -- set k v t: upsert — remove existing entries for k, then prepend [k, v]; O(n)
-set = k -> v -> remove k *> prepend [[k, v];],
+set = k -> v -> remove k *> prepend [[k, v]],
 
 -- update k f t: apply f to the value for k if present; no-op if absent
 update = k -> f -> map ([k2, v] -> if (equal k2 k) [k2, f v] [k2, v]),

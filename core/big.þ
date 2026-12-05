@@ -17,10 +17,10 @@
 -- has the same problem in reverse — a remainder times the base overflows — so it
 -- too works in 16-bit steps.
 --
--- An **integer** is `[sign, magnitude]` with sign 1 or -1; zero is `[1, []]`,
--- and no operation produces a negative zero.
+-- An **integer** is `BigInt sign magnitude` with sign 1 or -1; zero is
+-- `BigInt 1 []`, and no operation produces a negative zero.
 --
--- A **float** is `[mantissa, exponent, precision]`, meaning
+-- A **float** is `BigFloat mantissa exponent precision`, meaning
 -- `mantissa * 2^exponent`, where mantissa is an integer and precision is the
 -- number of significand bits kept: every operation rounds its result back to
 -- that many bits (truncating toward zero). Precision travels with the value,
@@ -33,9 +33,12 @@
 -- operations are `intAdd`, `intMul`, … and the float ones `floatAdd`,
 -- `floatMul`, …, and both read well qualified: `big.intAdd`, `big.floatDiv`.
 
-import core, math, list, text, bit in
+import math, text, bit in
 
 module
+
+type BigInt = BigInt Number (List Number),
+type BigFloat = BigFloat BigInt Number Number,
 
 base      = 4294967296,     -- 2^32
 halfBase  = 65536,          -- 2^16
@@ -54,7 +57,7 @@ magIsZero = isEmpty,
 
 -- magFromNumber n: a magnitude from a non-negative integer-valued number.
 -- Exact for n below 2^53, which is where a plain number stops being exact.
-magFromNumber = n -> if (lt 1 n) [] (prepend [mod base n;] (magFromNumber (div base n))),
+magFromNumber = n -> if (lt 1 n) [] (List (mod base n) (magFromNumber (div base n))),
 
 magCompare = a -> b ->
 	let la = length a, lb = length b in
@@ -63,24 +66,23 @@ magCompare = a -> b ->
 			(magCompareSameLength (reverse a) (reverse b)),
 
 -- Both lists most significant first and of equal length.
-magCompareSameLength = xs -> ys -> xs > {
-	[] -> 0,
-	[x, xrest] -> ys > { [y, yrest] ->
+magCompareSameLength = xs -> ys -> [xs, ys] > {
+	[List x xrest, List y yrest] ->
 		if (lt y x)   (negate 1)
 		< if (lt x y) 1
-		< magCompareSameLength xrest yrest
-	}
+		< magCompareSameLength xrest yrest,
+	_ -> 0
 },
 
 magAdd = a -> b ->
 	let rec = carry -> x -> y -> if (and (isEmpty x) (isEmpty y))
-		(if (eq carry 0) [] [carry;])
+		(if (eq carry 0) [] [carry])
 		(let
 			hx = headOr 0 x,
 			hy = headOr 0 y,
 			s  = add carry (add hx hy)
 		in
-			[mod base s, rec (div base s) (drop 1 x) (drop 1 y)])
+			List (mod base s) (rec (div base s) (drop 1 x) (drop 1 y)))
 	in
 		rec 0 a b,
 
@@ -94,8 +96,8 @@ magSub = a -> b ->
 			d  = sub (add borrow hy) hx        -- hx - (hy + borrow)
 		in
 			if (lt 0 d)
-				[add base d, rec 1 (drop 1 x) (drop 1 y)]
-				[d, rec 0 (drop 1 x) (drop 1 y)])
+				(List (add base d) (rec 1 (drop 1 x) (drop 1 y)))
+				(List d (rec 0 (drop 1 x) (drop 1 y))))
 	in
 		normalize (rec 0 a b),
 
@@ -116,14 +118,14 @@ mulLimb = a -> b ->
 
 magMulSmall = k -> mag ->
 	let rec = carry -> m -> if (isEmpty m)
-		(if (eq carry 0) [] [carry;])
+		(if (eq carry 0) [] [carry])
 		(let
 			product = mulLimb k (headOr 0 m),
 			low     = add (first product) carry,
 			limb    = mod base low,
 			carry2  = add (second product) (div base low)
 		in
-			[limb, rec carry2 (drop 1 m)])
+			List limb (rec carry2 (drop 1 m)))
 	in
 		normalize (rec 0 mag),
 
@@ -197,7 +199,7 @@ magDivModLarge = a -> b ->
 		-- One limb of the dividend, one limb of the quotient.
 		step = [quotient, remainder] -> limb ->
 			let
-				current  = magAdd (magShiftLimbs 1 remainder) (if (eq limb 0) [] [limb;]),
+				current  = magAdd (magShiftLimbs 1 remainder) (if (eq limb 0) [] [limb]),
 				-- The two limbs the estimate is read from: current is at most one
 				-- limb longer than the divisor, so these are its top two aligned
 				-- against the divisor's length, or zero where it is shorter.
@@ -208,7 +210,7 @@ magDivModLarge = a -> b ->
 					(first (divTwoByOne high low topB)),
 				corrected = lowerUntilFits estimate current bn
 			in
-				[[corrected, quotient], magSub current (magMulSmall corrected bn)],
+				[List corrected quotient, magSub current (magMulSmall corrected bn)],
 
 		divided = foldl step [[], []] (reverse an)
 	in
@@ -236,12 +238,12 @@ magDivModSmall = d -> mag ->
 		halves = mag > flatMap (limb -> [mod halfBase limb; div halfBase limb]),
 
 		rec = remainder -> hs -> hs > {
-			[] -> [[], remainder],
-			[h, rest] -> let
+			Empty -> [[], remainder],
+			List h rest -> let
 				current = add (mul halfBase remainder) h,
 				rest2   = rec (mod d current) rest
 			in
-				[[div d current, first rest2], second rest2]
+				[List (div d current) (first rest2), second rest2]
 		},
 
 		divided        = rec 0 (reverse halves),
@@ -258,20 +260,20 @@ magDivModSmall = d -> mag ->
 
 -- --- integers -------------------------------------------------------------
 
-intZero = [1, []],
-intOne  = [1, [1;]],
+intZero = BigInt 1 [],
+intOne  = BigInt 1 [1],
 
-intSign      = [sign, mag] -> if (magIsZero mag) 0 sign,
-intMagnitude = [sign, mag] -> mag,
-intIsZero    = [sign, mag] -> magIsZero mag,
+intSign      = { BigInt sign mag -> if (magIsZero mag) 0 sign },
+intMagnitude = { BigInt _ mag -> mag },
+intIsZero    = { BigInt _ mag -> magIsZero mag },
 
 -- intFromNumber n: from an integer-valued number; exact below 2^53.
 intFromNumber = n -> if (lt 0 n)
-	[negate 1, magFromNumber (negate n)]
-	[1, magFromNumber n],
+	(BigInt (negate 1) (magFromNumber (negate n)))
+	(BigInt 1 (magFromNumber n)),
 
-intNegate = [sign, mag] -> if (magIsZero mag) [1, mag] [negate sign, mag],
-intAbs    = [sign, mag] -> [1, mag],
+intNegate = { BigInt sign mag -> if (magIsZero mag) (BigInt 1 mag) (BigInt (negate sign) mag) },
+intAbs    = { BigInt _ mag -> BigInt 1 mag },
 
 -- intCompare a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
 intCompare = a -> b ->
@@ -280,13 +282,13 @@ intCompare = a -> b ->
 		< if (eq sa 0) 0
 		< mul sa (magCompare (intMagnitude a) (intMagnitude b)),
 
-intAdd = a -> b -> a > ([sa, ma] -> b > ([sb, mb] ->
+intAdd = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
 	if (eq sa sb)
-		[sa, magAdd ma mb]
+		(BigInt sa (magAdd ma mb))
 		(let c = magCompare ma mb in
 			if (eq c 0)   intZero
-			< if (eq c 1) [sa, magSub ma mb]      -- |a| > |b|
-			< [sb, magSub mb ma]))),
+			< if (eq c 1) (BigInt sa (magSub ma mb))      -- |a| > |b|
+			< BigInt sb (magSub mb ma)))),
 
 -- intSub k n: n - k. The operand comes first and the value it applies to last,
 -- exactly as the `sub` builtin does, so `n > intSub k` reads as "subtract k"
@@ -295,30 +297,30 @@ intAdd = a -> b -> a > ([sa, ma] -> b > ([sb, mb] ->
 -- mathematically would silently compute the reverse when piped into.
 intSub = k -> n -> intAdd n (intNegate k),
 
-intMul = a -> b -> a > ([sa, ma] -> b > ([sb, mb] ->
+intMul = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
 	let mag = magMul ma mb in
-		if (magIsZero mag) intZero [mul sa sb, mag])),
+		if (magIsZero mag) intZero (BigInt (mul sa sb) mag))),
 
 -- intDivMod d n: [n / d, n mod d], truncating, the remainder taking the sign
 -- of n — the convention of the div and mod builtins.
-intDivMod = d -> n -> n > ([sa, ma] -> d > ([sb, mb] ->
+intDivMod = d -> n -> n > (BigInt sa ma -> d > (BigInt sb mb ->
 	let
 		divided   = magDivMod ma mb,
 		quotient  = first divided,
 		remainder = second divided
 	in
 		[
-			if (magIsZero quotient) intZero [mul sa sb, quotient],
-			if (magIsZero remainder) intZero [sa, remainder]
+			if (magIsZero quotient) intZero (BigInt (mul sa sb) quotient),
+			if (magIsZero remainder) intZero (BigInt sa remainder)
 		])),
 
 -- intDiv d n, intMod d n: the two halves of intDivMod.
 intDiv = d -> intDivMod d *> first,
 intMod = d -> intDivMod d *> second,
 
-intMulSmall = k -> [sign, mag] -> if (lt 0 k)
-	[negate sign, magMulSmall (negate k) mag]
-	(let m = magMulSmall k mag in if (magIsZero m) intZero [sign, m]),
+intMulSmall = k -> BigInt sign mag -> if (lt 0 k)
+	(BigInt (negate sign) (magMulSmall (negate k) mag))
+	(let m = magMulSmall k mag in if (magIsZero m) intZero (BigInt sign m)),
 
 -- intPow e b: b^e for a non-negative e, by squaring — the argument order of the
 -- `pow` builtin, where `pow 2 x` is x squared.
@@ -365,7 +367,7 @@ intGt  = threshold -> value -> eq 1 (intCompare value threshold),
 intGte = threshold -> value -> neq (negate 1) (intCompare value threshold),
 
 -- intToNumber: back to a plain number, losing exactness past 2^53.
-intToNumber = [sign, mag] -> mul sign
+intToNumber = BigInt sign mag -> mul sign
 	(mag > foldr (limb -> acc -> add limb (mul base acc)) 0),
 
 chunkDigits = 9,
@@ -373,14 +375,14 @@ chunkBase   = 1000000000,      -- 10^9, the largest power of ten below 2^32
 
 -- intToString: repeated division by 10^9, so nine decimal digits come out per
 -- division rather than one.
-intToString = [sign, mag] -> if (magIsZero mag) "0"
+intToString = BigInt sign mag -> if (magIsZero mag) "0"
 	(let
 		-- The chunks are matched rather than taken apart with head and tail, so
 		-- nothing here assumes the list is non-empty. The empty case cannot arise —
 		-- magIsZero rules it out above — but handling it costs one line.
 		body = magToChunks mag > {
-			[] -> "",
-			[hd, rest] -> flatten [
+			Empty -> "",
+			List hd rest -> flatten [
 				string hd;
 				rest > map (c -> padLeft chunkDigits (char '0') (string c)) > flatten
 			]
@@ -393,47 +395,48 @@ intToString = [sign, mag] -> if (magIsZero mag) "0"
 -- result — appending copies the chunks built so far and makes printing a number
 -- quadratic in its length.
 -- One-liner equivalent: mag -> if (magIsZero mag) []
---   (let d = magDivModSmall chunkBase mag in append [second d;] (magToChunks (first d)))
+--   (let d = magDivModSmall chunkBase mag in append [second d] (magToChunks (first d)))
 magToChunks = mag ->
 	let gather = chunks -> m -> if (magIsZero m) chunks
 		(let divided = magDivModSmall chunkBase m in
-			gather [second divided, chunks] (first divided))
+			gather (List (second divided) chunks) (first divided))
 	in
 		gather [] mag,
 
-intFromString = s -> s > {
-	[] -> intZero,
-	[c, rest] -> if (eq c (char '-'))
+intFromString = {
+	Empty -> intZero,
+	List c rest as s -> if (eq c (char '-'))
 		(intNegate (intFromDigits rest))
-		(intFromDigits [c, rest])
+		(intFromDigits s)
 },
 
-intFromDigits = digits -> [1, digits
+intFromDigits = digits -> BigInt 1 (digits
 	> filter isDigit
-	> foldl (acc -> c -> magAdd (magMulSmall 10 acc) (magFromNumber (digitToInt c))) []],
+	> foldl (acc -> c -> magAdd (magMulSmall 10 acc) (magFromNumber (digitToInt c))) []),
 
 -- intDigits: the decimal digits, most significant first.
 intDigits = n -> intToString n > filter isDigit > map digitToInt,
 
 -- --- floats ---------------------------------------------------------------
 --
--- [mantissa, exponent, precision] means mantissa * 2^exponent, with the
+-- BigFloat mantissa exponent precision means mantissa * 2^exponent, with the
 -- mantissa held to `precision` significand bits.
 
-floatMantissa  = [m, e, p] -> m,
-floatExponent  = [m, e, p] -> e,
-floatPrecision = [m, e, p] -> p,
+floatMantissa  = { BigFloat m _ _ -> m },
+floatExponent  = { BigFloat _ e _ -> e },
+floatPrecision = { BigFloat _ _ p -> p },
 
 -- floatRound: bring a value back to its precision by dropping low bits of the
 -- mantissa and raising the exponent to match. Truncation toward zero.
-floatRound = [m, e, p] ->
+floatRound = { BigFloat m e p as f ->
 	let excess = sub p (magBitLength (intMagnitude m)) in
 		if (lt 1 excess)
-			[m, e, p]
+			f
 			(let shifted = first (intDivMod (intPow excess (intFromNumber 2)) m) in
-				[shifted, add e excess, p]),
+				BigFloat shifted (add e excess) p)
+},
 
-floatFromInt = precision -> n -> floatRound [n, 0, precision],
+floatFromInt = precision -> n -> floatRound (BigFloat n 0 precision),
 
 -- floatFromNumber: a plain number keeps its fraction. Doubling is exact in
 -- binary, so scaling up until the value is integral loses nothing, and the
@@ -441,13 +444,13 @@ floatFromInt = precision -> n -> floatRound [n, 0, precision],
 -- bits, so this terminates well before the mantissa could overflow.
 floatFromNumber = precision -> n ->
 	let rec = value -> exponent -> if (isInteger value)
-		(floatRound [intFromNumber value, exponent, precision])
+		(floatRound (BigFloat (intFromNumber value) exponent precision))
 		(rec (mul 2 value) (pred exponent))
 	in
 		rec n 0,
 
 -- floatWithPrecision: the same value carried at a different precision.
-floatWithPrecision = precision -> [m, e, p] -> floatRound [m, e, precision],
+floatWithPrecision = precision -> BigFloat m e _ -> floatRound (BigFloat m e precision),
 
 -- Align two floats on the lower exponent, so their mantissas can be combined.
 floatAlign = a -> b ->
@@ -460,19 +463,18 @@ floatAlign = a -> b ->
 		[lift a ea, lift b eb, low],
 
 floatAdd = a -> b -> floatAlign a b > ([ma, mb, e] ->
-	floatRound [intAdd ma mb, e, max (floatPrecision a) (floatPrecision b)]),
+	floatRound (BigFloat (intAdd ma mb) e (max (floatPrecision a) (floatPrecision b)))),
 
 -- floatSub k x: x - k, and floatDiv d x: x / d, ordered like their integer
 -- counterparts and like the builtins.
 floatSub = k -> x -> floatAdd x (floatNegate k),
 
-floatNegate = [m, e, p] -> [intNegate m, e, p],
+floatNegate = BigFloat m e p -> BigFloat (intNegate m) e p,
 
-floatMul = a -> b -> floatRound [
-	intMul (floatMantissa a) (floatMantissa b),
-	add (floatExponent a) (floatExponent b),
-	max (floatPrecision a) (floatPrecision b)
-],
+floatMul = a -> b -> floatRound (BigFloat
+	(intMul (floatMantissa a) (floatMantissa b))
+	(add (floatExponent a) (floatExponent b))
+	(max (floatPrecision a) (floatPrecision b))),
 
 -- floatDiv: shift the numerator up by enough bits that the quotient lands with
 -- the requested precision, then divide the mantissas.
@@ -484,15 +486,14 @@ floatDiv = d -> a ->
 			(magBitLength (intMagnitude (floatMantissa b))))),
 		lifted = intMul (floatMantissa a) (intPow (max 0 shift) (intFromNumber 2))
 	in
-		floatRound [
-			first (intDivMod (floatMantissa b) lifted),
-			sub (max 0 shift) (sub (floatExponent b) (floatExponent a)),
-			p
-		],
+		floatRound (BigFloat
+			(first (intDivMod (floatMantissa b) lifted))
+			(sub (max 0 shift) (sub (floatExponent b) (floatExponent a)))
+			p),
 
 floatCompare = a -> b -> floatAlign a b > ([ma, mb, e] -> intCompare ma mb),
 
-floatIsZero = [m, e, p] -> intIsZero m,
+floatIsZero = BigFloat m _ _ -> intIsZero m,
 
 -- The same threshold-first predicates for floats.
 floatLt  = threshold -> value -> eq (negate 1) (floatCompare value threshold),
@@ -503,7 +504,7 @@ floatGte = threshold -> value -> neq (negate 1) (floatCompare value threshold),
 -- floatToString digits: a decimal rendering with that many places after the
 -- point, truncated. The value is scaled by 10^digits as an exact integer first,
 -- so the printed digits are the true ones rather than a repeated conversion.
-floatToString = digits -> [m, e, p] ->
+floatToString = digits -> BigFloat m e _ ->
 	let
 		scaled  = intMul m (intPow digits (intFromNumber 10)),
 		shifted = if (lt 0 e)

@@ -1,28 +1,28 @@
 -- comb.þ: combinatorics — subsets, permutations, and selections.
-import list, math, core in
+import math in
 
 module
 
 -- pairs l: every two-element tuple [a, b], a appearing before b in l.
 pairs = {
-		[] -> [],
-		[h, t] -> map (x -> [h, x]) t > append (pairs t)
+	Empty -> [],
+	List h t -> map (x -> [h, x]) t > append (pairs t)
 },
 
 -- subsets l: power set — all subsets of l (including empty, shortest first)
 subsets = {
-	[] -> [[];],
-	[h, t] -> let ss = subsets t in prepend ss (map (cons h) ss)
+	Empty -> [[]],
+	List h t -> let ss = subsets t in prepend ss (map (List h) ss)
 },
 
 -- subsetsWithRest n l: all ways to choose n elements, each result as [chosen, rest]
 subsetsWithRest = {
-	0 -> l -> [[[], l];],
+	0 -> l -> [[[], l]],
 	n -> {
-		[] -> [],
-		[h, t] ->
+		Empty -> [],
+		List h t ->
 			prepend
-				(map ([ch, r] -> [[h, ch], r]) (subsetsWithRest (pred n) t))
+				(map ([ch, r] -> [List h ch, r]) (subsetsWithRest (pred n) t))
 				(subsetsWithRest n t)
 	}
 },
@@ -36,10 +36,10 @@ cross = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
 -- sequences k l: all lists of length k drawn from l, repetition allowed
 -- (|l|^k of them, in lexicographic order of l). Each step puts every element
 -- in front of every sequence built so far, so the first position changes slowest.
-sequences = k -> l -> times k (acc -> flatMap (x -> map (cons x) acc) l) [[];],
+sequences = k -> l -> times k (acc -> flatMap (x -> map (List x) acc) l) [[]],
 
 -- permutations l: all permutations of l
 permutations = {
-	[] -> [[];],
-	l -> flatten (map (x -> map (cons x) (permutations (remove x l))) l)
+	Empty -> [[]],
+	l -> flatten (map (x -> map (List x) (permutations (remove x l))) l)
 }

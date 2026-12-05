@@ -1,59 +1,63 @@
 -- hashmap.þ: binary search tree keyed by hash codes.
--- Node structure: [hash, key, value, left, right]; empty tree and leaves are [].
--- Hashes are numbers compared with the builtin lt.
+-- A Bin holds the hash of its key, the key, the value, and its left and right
+-- sub-trees; Tip is the empty tree. Hashes are numbers compared with the
+-- builtin lt.
 -- On hash collision (same hash, different key), the new entry is placed in the
 -- right subtree, so lookup and removal continue rightward past a key miss.
-import list, maybe, core in
 
 module
 
-empty = [],
+type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
 
-singleton = k -> v -> [hash k, k, v, [], []],
+empty = Tip,
+
+singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
 fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
 
 -- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
 minNode = {
-	[h, k, v, [], _] -> [h, k, v],
-	[h, k, v, left, _] -> minNode left
+	Bin h k v Tip _ -> [h, k, v],
+	Bin _ _ _ left _ -> minNode left,
+	Tip -> crash "hashmap.minNode: empty tree"
 },
 
 -- removeMin t: tree t with its leftmost node removed
 removeMin = {
-	[h, k, v, [], right] -> right,
-	[h, k, v, left, right] -> [h, k, v, removeMin left, right]
+	Bin _ _ _ Tip right -> right,
+	Bin h k v left right -> Bin h k v (removeMin left) right,
+	Tip -> Tip
 },
 
--- get k m: some value if key k is in m, none otherwise
+-- get k m: Some value if key k is in m, None otherwise
 get = k ->
 	let
 		h = hash k,
 		rec = {
-			[] -> maybe.none,
-			[nh, nk, nv, left, right] ->
+			Tip -> None,
+			Bin nh nk nv left right ->
 				if (lt nh h) (rec left)
 				< if (gt nh h) (rec right)
-				< if (equal nk k) (maybe.some nv)
+				< if (equal nk k) (Some nv)
 				< rec right
 		}
 	in rec,
 
 -- getOr def k m: value for key k, or def if absent
-getOr = def -> k -> m -> maybe.default def (get k m),
+getOr = def -> k -> m -> default def (get k m),
 
 -- set k v m: insert or replace the entry for key k
 set = k -> v ->
 	let
 		h = hash k,
 		rec = {
-			[] -> [h, k, v, [], []],
-			[nh, nk, nv, left, right] ->
-				if (lt nh h) [nh, nk, nv, rec left, right]
-				< if (gt nh h) [nh, nk, nv, left, rec right]
-				< if (equal nk k) [nh, k, v, left, right]
-				< [nh, nk, nv, left, rec right]
+			Tip -> Bin h k v Tip Tip,
+			Bin nh nk nv left right ->
+				if (lt nh h) (Bin nh nk nv (rec left) right)
+				< if (gt nh h) (Bin nh nk nv left (rec right))
+				< if (equal nk k) (Bin nh k v left right)
+				< Bin nh nk nv left (rec right)
 		}
 	in rec,
 
@@ -61,20 +65,18 @@ set = k -> v ->
 remove = k ->
 	let
 		h = hash k,
-		-- minNode answers none for the empty tree, so one call does the emptiness
-		-- test and the lookup together.
-		removeNode = left -> right -> right > {
-			[] -> left,
-			_ -> minNode right > {[mh, mk, mv] -> [mh, mk, mv, left, removeMin right]}
+		removeNode = left -> {
+			Tip -> left,
+			right -> minNode right > { [mh, mk, mv] -> Bin mh mk mv left (removeMin right) }
 		},
 
 		rec = {
-			[] -> [],
-			[nh, nk, nv, left, right] ->
-				if (lt nh h) [nh, nk, nv, rec left, right]
-				< if (gt nh h) [nh, nk, nv, left, rec right]
+			Tip -> Tip,
+			Bin nh nk nv left right ->
+				if (lt nh h) (Bin nh nk nv (rec left) right)
+				< if (gt nh h) (Bin nh nk nv left (rec right))
 				< if (equal nk k) (removeNode left right)
-				< [nh, nk, nv, left, rec right]
+				< Bin nh nk nv left (rec right)
 		}
 	in rec,
 
@@ -83,12 +85,12 @@ update = k -> f ->
 	let
 		h = hash k,
 		rec = {
-			[] -> [],
-			[nh, nk, nv, left, right] ->
-				if (lt nh h) [nh, nk, nv, rec left, right]
-				< if (gt nh h) [nh, nk, nv, left, rec right]
-				< if (equal nk k) [nh, k, f nv, left, right]
-				< [nh, nk, nv, left, rec right]
+			Tip -> Tip,
+			Bin nh nk nv left right ->
+				if (lt nh h) (Bin nh nk nv (rec left) right)
+				< if (gt nh h) (Bin nh nk nv left (rec right))
+				< if (equal nk k) (Bin nh k (f nv) left right)
+				< Bin nh nk nv left (rec right)
 		}
 	in
 		rec,
@@ -98,35 +100,35 @@ updateOr = k -> f -> def ->
 	let
 		h = hash k,
 		rec = {
-			[] -> [h, k, def, [], []],
-			[nh, nk, nv, left, right] ->
-				if (lt nh h) [nh, nk, nv, rec left, right]
-				< if (gt nh h) [nh, nk, nv, left, rec right]
-				< if (equal nk k) [nh, k, f nv, left, right]
-				< [nh, nk, nv, left, rec right]
+			Tip -> Bin h k def Tip Tip,
+			Bin nh nk nv left right ->
+				if (lt nh h) (Bin nh nk nv (rec left) right)
+				< if (gt nh h) (Bin nh nk nv left (rec right))
+				< if (equal nk k) (Bin nh k (f nv) left right)
+				< Bin nh nk nv left (rec right)
 		}
 	in
 		rec,
 
 -- keys m: list of all keys in hash order
 keys = {
-	[] -> [],
-	[h, k, v, left, right] -> prepend (keys left) [k, keys right]
+	Tip -> [],
+	Bin _ k _ left right -> prepend (keys left) (List k (keys right))
 },
 
 -- nub l: the distinct elements of l, in hash order. O(n log n), against
 -- list.nub's O(n^2), but forces the whole of l (which must be finite) and
 -- does not keep the original order.
-nub = foldlStrict (m -> k -> set k true m) empty *> keys,
+nub = foldlStrict (m -> k -> set k True m) empty *> keys,
 
 -- values m: list of all values in hash order
 values = {
-	[] -> [],
-	[h, k, v, left, right] -> prepend (values left) [v, values right]
+	Tip -> [],
+	Bin _ _ v left right -> prepend (values left) (List v (values right))
 },
 
 -- keyValues m: list of all key-value pairs in hash order
 keyValues = {
-	[] -> [],
-	[h, k, v, left, right] -> prepend (keyValues left) [[k,v], keyValues right]
+	Tip -> [],
+	Bin _ k v left right -> prepend (keyValues left) (List [k, v] (keyValues right))
 }

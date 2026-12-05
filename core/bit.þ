@@ -17,9 +17,9 @@
 --
 -- Names are prefixed with b (bAnd, bOr, bNot) because an unqualified import
 -- lands them in the importer's scope, where `and`, `or` and `not` already mean
--- core's logical operations on 0 and 1.
+-- core's logical operations on Bool.
 
-import core, math, list in
+import math in
 
 module
 
@@ -67,8 +67,8 @@ rotateLeft  = k -> n -> bOr (shiftLeft k n) (shiftRight (sub k width) n),
 rotateRight = k -> n -> rotateLeft (sub k width) n,
 
 -- Single-bit access, all taking the bit index first and the value second:
--- testBit k n, setBit k n, clearBit k n, flipBit k n.
-testBit  = bitAt,
+-- testBit k n (True when bit k is set), setBit k n, clearBit k n, flipBit k n.
+testBit  = k -> n -> eq 1 (bitAt k n),
 setBit   = k -> n -> bOr n (powerOfTwo k),
 clearBit = k -> n -> bAnd n (bNot (powerOfTwo k)),
 flipBit  = k -> n -> bXor n (powerOfTwo k),

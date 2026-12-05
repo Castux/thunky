@@ -1,24 +1,27 @@
 -- heap.þ: purely functional leftist heaps.
 -- Provides O(log n) insert, merge, and pop.
 -- This is a max-priority heap: the root is the element that "wins" the comparison.
--- Node structure: [rank, value, left, right]
--- where rank is the length of the right spine (the shortest path to an empty node).
+-- A Node holds its rank, its value, and its left and right sub-heaps, where the
+-- rank is the length of the right spine (the shortest path to an empty heap).
+-- The empty heap is Leaf: Empty belongs to the prelude's lists.
 --
--- Comparator convention: cmp a b = 1 means a beats b (a goes to root).
+-- Comparator convention: cmp a b = True means a beats b (a goes to root).
 --   cmp = lt  →  a beats b when b < a  →  max-heap (largest at root)
 --   cmp = gt  →  a beats b when b > a  →  min-heap (smallest at root)
 -- Use the named helpers sortAsc / sortDesc to avoid thinking about this.
-import core, math, list, maybe in
+import math in
 
 module
 
-emptyHeap = [], -- the empty heap
+type Heap a = Leaf | Node Number a (Heap a) (Heap a),
 
-isEmpty = { [] -> true, h -> false }, -- 1 if heap is empty, else 0
+emptyHeap = Leaf, -- the empty heap
 
-singleton = value -> [1, value, [], []], -- a heap containing only one value
+isEmpty = { Leaf -> True, Node _ _ _ _ -> False }, -- True if the heap is empty
 
-rankOf = { [] -> 0, [rank, value, left, right] -> rank }, -- shortest path to an empty node
+singleton = value -> Node 1 value Leaf Leaf, -- a heap containing only one value
+
+rankOf = { Leaf -> 0, Node rank _ _ _ -> rank }, -- shortest path to an empty heap
 
 -- makeNode value left right: internal helper to maintain leftist property (right rank <= left rank)
 makeNode = value -> left -> right ->
@@ -27,49 +30,54 @@ makeNode = value -> left -> right ->
 		rankRight = rankOf right
 	in
 		if (gte rankRight rankLeft)
-			[succ rankRight, value, left, right]
-			[succ rankLeft, value, right, left],
+			(Node (succ rankRight) value left right)
+			(Node (succ rankLeft) value right left),
 
--- merge cmp h1 h2: merge two heaps ($O(\log n)$)
-merge = cmp -> {
-	[] -> h2 -> h2,
-	[rank1, value1, left1, right1] -> {
-		[] -> [rank1, value1, left1, right1],
-		[rank2, value2, left2, right2] ->
-			if (cmp value1 value2)
-				(makeNode value1 left1 (merge cmp right1 [rank2, value2, left2, right2]))
-				(makeNode value2 left2 (merge cmp [rank1, value1, left1, right1] right2))
-	}
+-- merge cmp h1 h2: merge two heaps ($O(\log n)$). h2 is forced only once h1 is
+-- known not to be Leaf.
+merge = cmp -> h1 -> h2 -> [h1, h2] > {
+	[Leaf, h] -> h,
+	[h, Leaf] -> h,
+	[Node _ x1 l1 r1 as a, Node _ x2 l2 r2 as b] ->
+		if (cmp x1 x2)
+			(makeNode x1 l1 (merge cmp r1 b))
+			(makeNode x2 l2 (merge cmp a r2))
 },
 
 insert = cmp -> x -> h -> merge cmp (singleton x) h, -- insert x into heap h ($O(\log n)$)
 
 -- top h: return the root value; crashes on empty heap.
-top = [rank, value, left, right] -> value,
+top = {
+	Node _ value _ _ -> value,
+	Leaf -> crash "heap.top: empty heap"
+},
 
--- topSafe h: return some value for the root, or none if empty.
+-- topSafe h: return Some value for the root, or None if empty.
 topSafe = {
-	[] -> maybe.none,
-	[rank, value, left, right] -> maybe.some value
+	Leaf -> None,
+	Node _ value _ _ -> Some value
 },
 
 -- pop cmp h: remove the root and return the new heap; crashes on empty heap ($O(\log n)$).
-pop = cmp -> [rank, value, left, right] -> merge cmp left right,
-
--- popSafe cmp h: return some (new heap) after removing the root, or none if empty.
-popSafe = cmp -> {
-	[] -> maybe.none,
-	[rank, value, left, right] -> maybe.some (merge cmp left right)
+pop = cmp -> {
+	Node _ _ left right -> merge cmp left right,
+	Leaf -> crash "heap.pop: empty heap"
 },
 
-fromList = cmp -> foldl (h -> x -> insert cmp x h) [], -- build a heap from a list
+-- popSafe cmp h: return Some (new heap) after removing the root, or None if empty.
+popSafe = cmp -> {
+	Leaf -> None,
+	Node _ _ left right -> Some (merge cmp left right)
+},
+
+fromList = cmp -> foldl (h -> x -> insert cmp x h) Leaf, -- build a heap from a list
 
 -- The node is matched here rather than reached through top and pop, which are
 -- the partial pair: the empty case is already handled, so one destructuring
 -- serves both fields and assumes nothing.
 toList = cmp -> {
-	[] -> [],
-	[rank, value, left, right] -> [value, toList cmp (merge cmp left right)]
+	Leaf -> [],
+	Node _ value left right -> List value (toList cmp (merge cmp left right))
 }, -- convert a heap to a sorted list
 
 -- sortBy cmp l: heapsort using the provided comparator.
