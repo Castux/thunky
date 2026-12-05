@@ -114,9 +114,9 @@ Three representation decisions come from the compiler's own run time:
 
 ## What it cost
 
-`tests/cases/laziness/infinite-take.þ` runs in 54 ms natively and 2.4 s
-interpreted, nearly all of it fixed: parsing the three prelude modules, which
-every program imports, takes about 2.2 s. Past that the interpreter is about
+`tests/cases/laziness/infinite-take.þ` runs in 54 ms natively and 1.8 s
+interpreted, nearly all of it fixed: parsing the library modules it imports
+(`core` and `list`, and through `list`, `maybe` and `math`) takes most of it. Past that the interpreter is about
 200 times slower than the compiled program — a strict sum over 5,000 numbers
 costs it 6 s, where natively 50,000 take 0.3 s.
 
