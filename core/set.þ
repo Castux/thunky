@@ -1,0 +1,67 @@
+-- set.þ: hash sets, unordered collections of distinct values of any type
+-- without functions in them.
+-- A Set is the key set of a hashmap, so membership, insertion and removal are
+-- one hash and an expected O(log n) walk each. Elements are compared with
+-- `equal` and placed by `hash`; toList gives them in hash order.
+--
+-- Several names here are also list's (singleton, isEmpty, remove), so the
+-- module is best used qualified: set.member x s. The idiom for the distinct
+-- elements of a finite list in O(n log n) is set.fromList *> set.toList
+-- (list.nub is lazy and keeps the order, but is O(n^2)).
+import core, list, maybe, hashmap in
+
+module
+
+type Set a = Set (HashMap a Bool),
+
+-- empty: the set with no elements
+empty : Set a,
+empty = Set hashmap.empty,
+
+-- singleton x: the set holding x alone
+singleton : a -> Set a,
+singleton = x -> Set (hashmap.singleton x True),
+
+-- fromList l: the distinct elements of the finite list l
+fromList : List a -> Set a,
+fromList = foldlStrict (s -> x -> insert x s) empty,
+
+-- toList s: the elements of s, in hash order
+toList : Set a -> List a,
+toList = { Set m -> hashmap.keys m },
+
+-- isEmpty s: True if s has no elements
+isEmpty : Set a -> Bool,
+isEmpty = { Set m -> hashmap.isEmpty m },
+
+-- size s: the number of elements of s
+size : Set a -> Number,
+size = { Set m -> hashmap.size m },
+
+-- member x s: True if x is an element of s
+member : a -> Set a -> Bool,
+member = x -> { Set m -> hashmap.get x m > isSome },
+
+-- insert x s: s with x added (s itself if x is already there)
+insert : a -> Set a -> Set a,
+insert = x -> { Set m -> Set (hashmap.set x True m) },
+
+-- remove x s: s without x (s itself if x is not there)
+remove : a -> Set a -> Set a,
+remove = x -> { Set m -> Set (hashmap.remove x m) },
+
+-- union a b: the elements of a or b
+union : Set a -> Set a -> Set a,
+union = a -> b -> toList b > foldlStrict (s -> x -> insert x s) a,
+
+-- intersection a b: the elements of both a and b
+intersection : Set a -> Set a -> Set a,
+intersection = a -> b -> toList a > filter (x -> member x b) > fromList,
+
+-- difference a b: the elements of a that are not in b
+difference : Set a -> Set a -> Set a,
+difference = a -> b -> toList a > filter (x -> member x b > not) > fromList,
+
+-- isSubset a b: True if every element of a is in b
+isSubset : Set a -> Set a -> Bool,
+isSubset = a -> b -> toList a > allMatch (x -> member x b)

@@ -16,6 +16,17 @@ empty = Tip,
 singleton : k -> v -> HashMap k v,
 singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
+-- isEmpty m: True if m has no entries
+isEmpty : HashMap k v -> Bool,
+isEmpty = { Tip -> True, Bin _ _ _ _ _ -> False },
+
+-- size m: the number of entries of m
+size : HashMap k v -> Number,
+size = {
+	Tip -> 0,
+	Bin _ _ _ left right -> add 1 (add (size left) (size right))
+},
+
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
 fromList : List [k, v] -> HashMap k v,
 fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
@@ -128,12 +139,6 @@ keys = {
 	Tip -> [],
 	Bin _ k _ left right -> prepend (keys left) (List k (keys right))
 },
-
--- nub l: the distinct elements of l, in hash order. O(n log n), against
--- list.nub's O(n^2), but forces the whole of l (which must be finite) and
--- does not keep the original order.
-nub : List a -> List a,
-nub = foldlStrict (m -> k -> set k True m) empty *> keys,
 
 -- values m: list of all values in hash order
 values : HashMap k v -> List v,

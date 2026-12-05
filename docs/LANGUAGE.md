@@ -957,7 +957,7 @@ write (take 5 stdin)        -- echo the first five characters of the input
 
 The standard library is a collection of Thunky modules **embedded in the
 Thunky binary** — no separate installation is needed. Modules are written in
-Thunky itself and are split by concern across twelve files in `core/`, plus
+Thunky itself and are split by concern across thirteen files in `core/`, plus
 `builtin.þ`, which declares `Bool`, `List`, `String` and the builtins' types
 ([§3](#3-programs-and-modules), [§15](#15-built-in-functions)).
 
@@ -1216,7 +1216,7 @@ once, in the accessor, rather than twice.
 | `replaceAt idx val l` | `Number -> a -> List a -> List a` | overwrite the element at zero-based index `idx` |
 | `insertAt idx val l` | `Number -> a -> List a -> List a` | insert `val` before index `idx`, shifting the rest right |
 | `removeAt idx l` | `Number -> List a -> List a` | remove the element at zero-based index `idx` |
-| `nub l` | `List a -> List a` | remove duplicates, keeping the first occurrence of each value; O(n²) comparisons, but lazy: works on infinite lists. For large finite lists, `hashmap.nub` is O(n log n) |
+| `nub l` | `List a -> List a` | remove duplicates, keeping the first occurrence of each value; O(n²) comparisons, but lazy: works on infinite lists. For large finite lists, `set.fromList *> set.toList` is O(n log n) |
 
 **Higher-order**
 
@@ -1447,7 +1447,9 @@ show [table.get "x" t, table.getOr 0 "z" t]   -- [Some 10, 0]
 
 #### `hashmap` — hash maps
 
-A *hashmap* (`type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`) is a binary search tree keyed by hash codes, providing O(log n) insertion, lookup, and removal. Keys are hashed with the builtin `hash` and compared for equality with `equal`. Key enumeration order is hash order (neither insertion order nor sort order).
+A *hashmap* (`type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`) is a binary search tree keyed by hash codes, providing expected O(log n) insertion, lookup, and removal. Keys are hashed with the builtin `hash` and compared for equality with `equal`. Key enumeration order is hash order (neither insertion order nor sort order).
+
+The tree is never rebalanced. It does not need to be: `hash` scatters keys, so whatever the insertion order, the tree has the shape of a binary search tree built in random order — average depth about 2 ln n, height about 2.4 log₂ n. Measured over 100,000 keys (consecutive integers, multiples of 1000, pairs, strings): average depth 20.5–21.9, height 38–41, against log₂ n = 16.6. Keys with equal hashes (distinct values that collide) go right and are told apart by `equal`.
 
 Use `hashmap` instead of `table` when the number of entries is large enough that O(n) traversal matters. For small maps and readable literals, `table` is simpler.
 
@@ -1455,6 +1457,8 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 |------|------|-------------|
 | `empty` | `HashMap k v` | the empty hashmap |
 | `singleton k v` | `k -> v -> HashMap k v` | single-entry hashmap |
+| `isEmpty m` | `HashMap k v -> Bool` | `True` if `m` has no entries |
+| `size m` | `HashMap k v -> Number` | the number of entries; O(n) |
 | `fromList pairs` | `List [k, v] -> HashMap k v` | build a hashmap from a finite list of `[k, v]` pairs; for a repeated key the last pair wins (unlike `table`, where the first does) |
 | `get k m` | `k -> HashMap k v -> Maybe v` | `Some v` if `k` is present, `None` otherwise; O(log n) |
 | `getOr def k m` | `v -> k -> HashMap k v -> v` | value for `k`, or `def` if absent; O(log n) |
@@ -1465,7 +1469,6 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 | `keys m` | `HashMap k v -> List k` | all keys in hash order |
 | `values m` | `HashMap k v -> List v` | all values in hash order |
 | `keyValues m` | `HashMap k v -> List [k, v]` | all `[k, v]` pairs in hash order |
-| `nub l` | `List a -> List a` | the distinct elements of the list `l`, in hash order; O(n log n), against `list.nub`'s O(n²), but forces all of `l` and loses its order |
 
 ```
 import hashmap in
@@ -1486,6 +1489,43 @@ share eleven names with the same meaning (`empty`, `singleton`, `get`, `getOr`,
 - `containsKey`, `containsValue`, `mapValues`, `filterByKey`, `filterByValue`
   and `merge` exist only for `table`. On a hashmap, go through `keyValues` and
   rebuild with `fromList`.
+
+---
+
+#### `set` — hash sets
+
+A *set* (`type Set a = Set (HashMap a Bool)`) is an unordered collection of
+distinct values: the key set of a hashmap, so membership, insertion and removal
+cost one `hash` and an expected O(log n) walk. Elements are compared with
+`equal`; any value without a function in it can be an element. `toList` gives
+them in hash order.
+
+`singleton`, `isEmpty` and `remove` are also `list`'s, so the module is best
+used qualified. `set.fromList *> set.toList` is the O(n log n) way to the
+distinct elements of a finite list; `list.nub` is lazy and keeps the order, but
+is O(n²).
+
+| Name | Type | Description |
+|------|------|-------------|
+| `empty` | `Set a` | the empty set |
+| `singleton x` | `a -> Set a` | the set holding `x` alone |
+| `fromList l` | `List a -> Set a` | the distinct elements of the finite list `l` |
+| `toList s` | `Set a -> List a` | the elements, in hash order |
+| `isEmpty s` | `Set a -> Bool` | `True` if `s` has no elements |
+| `size s` | `Set a -> Number` | the number of elements; O(n) |
+| `member x s` | `a -> Set a -> Bool` | `True` if `x` is in `s` |
+| `insert x s` | `a -> Set a -> Set a` | `s` with `x` added |
+| `remove x s` | `a -> Set a -> Set a` | `s` without `x` |
+| `union a b` | `Set a -> Set a -> Set a` | the elements of `a` or `b` |
+| `intersection a b` | `Set a -> Set a -> Set a` | the elements of both |
+| `difference a b` | `Set a -> Set a -> Set a` | the elements of `a` not in `b` |
+| `isSubset a b` | `Set a -> Set a -> Bool` | `True` if every element of `a` is in `b` |
+
+```
+import core, list, set in
+let seen = set.fromList "mississippi" in
+show [set.size seen, set.member (head "s") seen]   -- [4, True]
+```
 
 ---
 

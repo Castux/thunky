@@ -4,13 +4,13 @@
 --
 -- 100^100 has 201 digits, so the terms are `big` integers. Counting distinct
 -- ones by `list.nub` would be O(n^2) structural comparisons of 200-digit
--- numbers; `hashmap.nub` is one hash and one O(log n) insert each, and `hash`
+-- numbers; a `set` is one hash and one O(log n) insert each, and `hash`
 -- works on any value, bigints included.
 
-import list, math, comb, hashmap, big in
+import list, math, comb, set, big in
 
 	comb.cross (rangeIncl 2 100) (rangeIncl 2 100)
 	> map ([a, b] -> big.intPow b (big.intFromNumber a))
-	> hashmap.nub
-	> length
+	> set.fromList
+	> set.size
 	> show

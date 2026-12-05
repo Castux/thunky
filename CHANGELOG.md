@@ -42,9 +42,12 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   `core`, `list` and `maybe` are still imported explicitly.
 - `tests/cases` goldens for inference, type errors, exhaustiveness and
   algebraic types; the harnesses read an optional `<name>.flags`.
-- `hashmap.nub l`: the distinct elements of a finite list, in hash order, in
-  O(n log n). `list.nub`, which is lazy and order-preserving, is O(n²); the
-  reference now says so.
+- A `set` module: hash sets over `hashmap` (`empty`, `singleton`, `fromList`,
+  `toList`, `isEmpty`, `size`, `member`, `insert`, `remove`, `union`,
+  `intersection`, `difference`, `isSubset`). `set.fromList *> set.toList` is
+  the O(n log n) way to the distinct elements of a finite list; `list.nub`,
+  which is lazy and order-preserving, is O(n²), and the reference now says so.
+- `hashmap.isEmpty`, `hashmap.size`.
 
 ### Changed
 

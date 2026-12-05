@@ -550,9 +550,9 @@ Output: `[["x", 30]; ["y", 20]]`
 
 ## `hashmap` — hash maps
 
-`hashmap` provides an O(log n) key-value store backed by a binary search tree keyed on hash codes. It is the right tool when your dataset is large enough that the O(n) lookup in `table` becomes a bottleneck.
+`hashmap` provides an expected O(log n) key-value store backed by a binary search tree keyed on hash codes. It is the right tool when your dataset is large enough that the O(n) lookup in `table` becomes a bottleneck.
 
-Under the hood, each key is reduced to a number by the builtin `hash` (which works on any value — numbers, strings, tuples). The BST is ordered by hash code; on a hash collision, `equal` resolves which key actually matches.
+Under the hood, each key is reduced to a number by the builtin `hash` (which works on any value — numbers, strings, tuples). The BST is ordered by hash code; on a hash collision, `equal` resolves which key actually matches. The tree is never rebalanced and does not need to be: hash codes are scattered, so any insertion order builds a tree shaped like one built in random order, about 1.3 log₂ n deep on average.
 
 ```
 import hashmap in
@@ -579,6 +579,7 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 | `empty` | the empty hashmap |
 | `singleton k v` | single-entry hashmap |
 | `fromList pairs` | build from `[[k, v]; ...]` list |
+| `isEmpty m`, `size m` | inspection (`size` walks the tree) |
 | `get k m` | `Some v` if `k` is present, `None` otherwise |
 | `getOr def k m` | value for `k`, or `def` if absent |
 | `set k v m` | insert or replace the entry for `k` (O(log n)) |
@@ -615,6 +616,31 @@ in
 | Switch to when | small maps, ad-hoc data | many keys, performance matters |
 
 Both modules use `equal` for key comparison so they support the same key types. For maps you construct inline and read once, `table` is simpler. For maps you update repeatedly in a loop, reach for `hashmap`.
+
+---
+
+## `set` — hash sets
+
+A `Set a` is a collection of distinct values: the keys of a hashmap, with the values left out. Membership, insertion and removal are each one `hash` and an expected O(log n) walk.
+
+```
+import core, list, set in
+
+let
+  a = set.fromList [3; 1; 4; 1; 5; 9; 2; 6],
+  b = set.fromList [2; 7; 1; 8]
+in
+  show [
+    set.size a,                                          -- 7
+    set.member 4 a,                                      -- True
+    set.intersection a b > set.toList > list.sort,       -- [1; 2]
+    set.difference b a > set.toList > list.sort          -- [7; 8]
+  ]
+```
+
+`set.singleton`, `set.isEmpty` and `set.remove` share their names with `list`'s, so the module reads best qualified, as here. `toList` gives the elements in hash order, which is no order in particular: sort them when the order matters.
+
+`set.fromList *> set.toList` is the fast way to the distinct elements of a finite list: O(n log n), against `list.nub`'s O(n²). `list.nub` is lazy and keeps the original order, so it still has its uses — an infinite list, or a short one whose order matters.
 
 ---
 
@@ -735,6 +761,7 @@ The full interface of all three is in
 | `text` | Strings: `char`, constants, formatting, classification, parsing |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `merge` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `keyValues` |
+| `set` | Hash sets (O(log n)): `fromList`, `toList`, `member`, `insert`, `remove`, `union`, `intersection`, `difference` |
 | `comb` | `choose`, `pairs`, `permutations`, `cross`, `subsets` |
 | `heap` | Priority queues: `insert`, `top`, `pop`, `sortAsc`, `sortDesc` |
 | `bit` | 32-bit bitwise operations: `bAnd`, `bOr`, `bXor`, `shiftLeft`, `popCount`, `toHex` |
