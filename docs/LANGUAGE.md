@@ -331,7 +331,8 @@ the numbers `0` and `1`, so `show (eq 1 1)` prints `1`.
 ### What can still fail at run time
 
 A well-typed program can still stop on: an explicit `crash`
-([§11](#11-lambdas-and-pattern-matching)), `div`/`mod` by zero, or invalid
+([§11](#11-lambdas-and-pattern-matching)), `div`/`mod` by zero, a number that
+is not a code point given to `write` or not a byte given to `bwrite`, or invalid
 UTF-8 on `stdin`. Matches are total, so a failed match is impossible; `equal`
 and `hash` on functions keep their identity semantics.
 

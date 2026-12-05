@@ -46,18 +46,30 @@ tests/cases/<category>/<name>.þ          one test program
 tests/cases/<category>/<name>.in         optional: fed to that program as stdin, and as its input-file argument
 tests/cases/<category>/<name>.expected   golden combined stdout+stderr
 tests/cases/<category>/<name>.exit       golden exit code (only when non-zero)
+tests/cases/<category>/<name>.flags      optional: command-line flags passed before the path
 ```
 
 Categories (each with at least two cases): `arithmetic`, `comparison`,
 `literals`, `tuples`, `lists`, `strings`, `operators`, `lambdas`, `patterns`,
 `let`, `laziness`, `lexing`, `modules`, `partial-application`, `higher-order`,
-`output`, `stdin`, `errors`.
+`output`, `stdin`, `errors`, `adts`, `types`, `type-errors`,
+`exhaustiveness`.
+
+`types` holds inference goldens: each case has a `.flags` of `--dump-types`, so
+its expectation is the type of every binding. `type-errors` and
+`exhaustiveness` hold programs the type checker must reject (or, for a total
+match, accept), with the exact message.
 
 The `lexing` and `errors` categories cover programs that *should* fail: a stray
-character or an unterminated string for the first, a located runtime error for
-the second (non-exhaustive match, applying a non-function, a non-number or a
-zero divisor passed to an arithmetic builtin, a bad `write`, invalid UTF-8 on
-`stdin`). The recorded message and exit code must be reproduced exactly.
+character or an unterminated string for the first; for the second, a located
+runtime error (`crash`, a zero divisor, a number out of range for `write` or
+`bwrite`, invalid UTF-8 on `stdin`) or a v1 run-time shape error that is now a
+compile-time type error. The recorded message and exit code must be reproduced
+exactly.
+
+`soundness_test.go` (the root package, `go test .`) runs every case the type
+checker accepts and fails if one stops with an error that typing rules out — a
+non-number given to arithmetic, applying a non-function, a failed match.
 
 ## Adding a test
 

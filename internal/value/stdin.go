@@ -16,9 +16,12 @@ var (
 )
 
 // SetStdin makes r the source of stdin and bstdin instead of the process's standard
-// input. It must be called before either stream is first forced.
+// input, starting both streams afresh. A program run must not call it after
+// forcing either stream; a process running several programs calls it before each.
 func SetStdin(r io.Reader) {
 	stdinReader = bufio.NewReader(r)
+	stdinStream = Value{}
+	bstdinStream = Value{}
 }
 
 func getStdinReader() *bufio.Reader {
