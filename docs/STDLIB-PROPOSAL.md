@@ -113,7 +113,7 @@ Alternatives:
 
 ---
 
-## 3. One container interface (open)
+## 3. One container interface (accepted)
 
 With overloading, the same names can serve every container, unqualified, as
 long as their types differ (they do: the container type appears in each).
@@ -153,7 +153,7 @@ binding's types leave the container open.
 
 ---
 
-## 4. `Ordering` and one sort (open)
+## 4. `Ordering` and one sort (accepted)
 
 **Recommended: adopt `Ordering`, and one stable sort over it.**
 
@@ -186,7 +186,7 @@ big integers then keep their own `lt`-style functions.
 
 ---
 
-## 5. Heap (open)
+## 5. Heap (accepted)
 
 **Recommended: keep it, carrying its comparator.** It is the library's only
 ordered container, and Dijkstra, Huffman, the priority-queue example and an
@@ -211,7 +211,7 @@ need one.
 
 ---
 
-## 6. `big` and `bit` (open)
+## 6. `big` and `bit` (accepted)
 
 **Recommended: split `big` into `bigint` and `bigfloat`, with plain names**,
 overloaded with the builtins and with each other:
@@ -240,7 +240,7 @@ any more, but nothing justifies the prefixes either.
 
 ---
 
-## 7. Parsing numbers (open)
+## 7. Parsing numbers (accepted)
 
 `stringToInt "12x"` silently returns a wrong number. **Recommended**, following
 the totality decision:
@@ -260,7 +260,7 @@ has something to say; `Maybe` stays for plain absence.
 
 ---
 
-## 8. Smaller changes (open)
+## 8. Smaller changes (accepted)
 
 Recommended, each independent:
 
