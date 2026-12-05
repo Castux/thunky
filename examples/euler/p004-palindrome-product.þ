@@ -5,7 +5,7 @@
 -- `string` renders a number as a list of code points, so "is it a palindrome"
 -- is a structural comparison against its own reverse — no digit extraction.
 
-import core, list, math, text in
+import math, text in
 
 let
 	isPalindrome = string *> ap equal reverse

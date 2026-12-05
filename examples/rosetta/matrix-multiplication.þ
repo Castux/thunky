@@ -3,14 +3,14 @@
 -- Transposing the right operand turns the definition into exactly what it says:
 -- every row against every column, each pair zipped and summed.
 
-import core, list, math, text in
+import text in
 
 let
 	multiply = a -> b ->
 		let columns = transpose b in
 			a > map (row -> columns > map (column -> zipWith mul row column > sum)),
 
-	render = name -> matrix -> prepend [name;]
+	render = name -> matrix -> prepend [name]
 		(matrix > map (row -> row > map (n -> padLeft 5 space (string n)) > flatten)),
 
 	a = [[1; 2; 3]; [4; 5; 6]],

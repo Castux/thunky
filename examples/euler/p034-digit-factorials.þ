@@ -11,7 +11,7 @@
 -- is summed and then tested for the fixed point: does the sum's own digit
 -- multiset come back to the one that produced it.
 
-import core, list, math, text in
+import math, text in
 
 let
 	digitFactorials = rangeIncl 0 9 > map (n -> if (eq n 0) 1 (factorial n)),
@@ -19,8 +19,8 @@ let
 	-- Non-decreasing digit sequences of the given size: a multiset, generated
 	-- once each rather than once per permutation.
 	multisets = size -> lowest -> if (eq size 0)
-		[[];]
-		(rangeIncl lowest 9 > flatMap (d -> multisets (pred size) d > map (prepend [d;]))),
+		[[]]
+		(rangeIncl lowest 9 > flatMap (d -> multisets (pred size) d > map (prepend [d]))),
 
 	factorialSum = map (d -> nth d digitFactorials) *> sum,
 

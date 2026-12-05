@@ -6,31 +6,33 @@
 -- All comparators are threshold-first, like the builtins: `before pivot x` is
 -- "does x belong before pivot".
 
-import core, list, math, text in
+import text in
 
 let
 	before = lt,                                  -- ascending: x before p when x < p
 
 	quickSort = {
-		[] -> [],
-		[pivot, rest] -> flatten [
+		Empty -> [],
+		List pivot rest -> flatten [
 			quickSort (filter (before pivot) rest);
-			[pivot;];
+			[pivot];
 			quickSort (filter (before pivot *> not) rest)
 		]
 	},
 
 	insert = x -> {
-		[] -> [x;],
-		[h, t] -> if (before h x) [x, [h, t]] [h, insert x t]
+		Empty -> [x],
+		List h t -> if (before h x) (List x (List h t)) (List h (insert x t))
 	},
 	insertionSort = foldr insert [],
 
 	merge = {
-		[] -> ys -> ys,
-		[x, xs] -> {
-			[] -> [x, xs],
-			[y, ys] -> if (before y x) [x, merge xs [y, ys]] [y, merge [x, xs] ys]
+		Empty -> ys -> ys,
+		List x xs -> {
+			Empty -> List x xs,
+			List y ys -> if (before y x)
+				(List x (merge xs (List y ys)))
+				(List y (merge (List x xs) ys))
 		}
 	},
 	mergeSort = l -> if (lte 1 (length l)) l
@@ -38,9 +40,9 @@ let
 
 	-- One bubble pass, repeated until a pass changes nothing.
 	bubblePass = {
-		[a, [b, rest]] -> if (before a b)
-			[b, bubblePass [a, rest]]
-			[a, bubblePass [b, rest]],
+		List a (List b rest) -> if (before a b)
+			(List b (bubblePass (List a rest)))
+			(List a (bubblePass (List b rest))),
 		short -> short
 	},
 	bubbleSort = l -> let passed = bubblePass l in

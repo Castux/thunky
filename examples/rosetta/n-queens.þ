@@ -7,7 +7,7 @@
 -- flatMap makes the search a lazy list of solutions: `head` of it costs one
 -- solution's worth of work, not all 92.
 
-import core, list, math, text in
+import math, text in
 
 let
 	size = 8,
@@ -20,9 +20,9 @@ let
 
 	extend = placed -> rangeIncl 1 size
 		> filter (column -> safe column placed)
-		> map (column -> [column, placed]),
+		> map (column -> List column placed),
 
-	solutions = times size (rows -> flatMap extend rows) [[];],
+	solutions = times size (rows -> flatMap extend rows) [[]],
 
 	render = placed -> reverse placed
 		> map (column -> flatten [
@@ -31,6 +31,7 @@ let
 			replicate (sub column size) (char '.')])
 in
 	flatten [
-		[format "%v solutions for %v queens; the first is" [length solutions; size];];
+		[format "%s solutions for %s queens; the first is"
+			[string (length solutions); string size]];
 		render (head solutions)
 	] > writeList

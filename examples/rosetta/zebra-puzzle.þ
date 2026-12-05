@@ -15,15 +15,21 @@
 -- Two notes from writing it. One `guardAll` per level rather than nested `if`s,
 -- because the first version closed sixteen parentheses on one line and got the
 -- count wrong; two openers per level and ten closers at the end is countable.
--- And the patterns destructure a permutation, which is a five-element *list* —
--- `[red; green; …]` with semicolons. Written `[red, green, …]` it is a
--- five-tuple, matches nothing, and fails at run time rather than at compile
--- time, since the two are the same syntax for different shapes.
+-- And a permutation is a five-element *list*, which a pattern can only take
+-- apart a cell at a time and never totally (the type does not say it has five
+-- elements). So each permutation is turned into a five-tuple once, up front,
+-- and the levels destructure it with a tuple pattern `[red, green, …]`, which
+-- does cover its type.
 
-import core, list, math, text, comb in
+import math, text, comb in
 
 let
-	arrangements = comb.permutations (rangeIncl 1 5),
+	toTuple = {
+		List a (List b (List c (List d (List e Empty)))) -> [a, b, c, d, e],
+		_ -> crash "a permutation of five houses has five elements"
+	},
+
+	arrangements = comb.permutations (rangeIncl 1 5) > map toTuple,
 
 	rightOf = a -> b -> eq a (succ b),
 	nextTo  = a -> b -> eq 1 (abs (sub a b)),
@@ -31,18 +37,18 @@ let
 	guardAll = conditions -> results -> if (andList conditions) results [],
 
 	solutions =
-		arrangements > flatMap ([red; green; ivory; yellow; blue] ->
-		guardAll [rightOf green ivory;] (
-		arrangements > flatMap ([english; spaniard; ukrainian; norwegian; japanese] ->
+		arrangements > flatMap ([red, green, ivory, yellow, blue] ->
+		guardAll [rightOf green ivory] (
+		arrangements > flatMap ([english, spaniard, ukrainian, norwegian, japanese] ->
 		guardAll [eq english red; eq norwegian 1; nextTo norwegian blue] (
-		arrangements > flatMap ([coffee; tea; milk; juice; water] ->
+		arrangements > flatMap ([coffee, tea, milk, juice, water] ->
 		guardAll [eq coffee green; eq ukrainian tea; eq milk 3] (
-		arrangements > flatMap ([oldGold; kools; chesterfields; luckyStrike; parliaments] ->
+		arrangements > flatMap ([oldGold, kools, chesterfields, luckyStrike, parliaments] ->
 		guardAll [eq kools yellow; eq luckyStrike juice; eq japanese parliaments] (
-		arrangements > flatMap ([dog; snails; fox; horse; zebra] ->
+		arrangements > flatMap ([dog, snails, fox, horse, zebra] ->
 		guardAll [eq spaniard dog; eq oldGold snails;
 			nextTo chesterfields fox; nextTo kools horse] (
-			[[water, zebra, norwegian, japanese, english, spaniard, ukrainian];]
+			[[water, zebra, norwegian, japanese, english, spaniard, ukrainian]]
 		)))))))))),
 
 	nationAt = position -> [water, zebra, norwegian, japanese, english, spaniard, ukrainian] ->
@@ -60,7 +66,7 @@ let
 	answer = head solutions
 in
 	[
-		format "%v solution" [length solutions;];
+		format "%s solution" [string (length solutions)];
 		prepend "water:  " (nationAt (waterHouse answer) answer);
 		prepend "zebra:  " (nationAt (zebraHouse answer) answer)
 	] > writeList

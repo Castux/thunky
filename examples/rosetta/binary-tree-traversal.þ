@@ -1,44 +1,45 @@
 -- Rosetta Code: Tree traversal
 -- Preorder, inorder, postorder and level order on the standard task tree.
 --
--- A node is the 3-tuple [value, left, right] and the empty tree is [], so the
--- three depth-first orders are one two-case lambda each, differing only in
+-- A tree is a declared type, `Nil` or `Node value left right`, so the three
+-- depth-first orders are one two-case lambda each, differing only in
 -- where the value is spliced. Level order is the odd one out: it needs a queue,
 -- and the natural functional queue is a list used front-to-back, with the
 -- children appended as they are met.
 
-import core, list, math, text in
+import text in
 
 let
-	node = value -> left -> right -> [value, left, right],
-	leaf = value -> node value [] [],
+	type Tree a = Nil | Node a (Tree a) (Tree a),
 
-	tree = node 1
-		(node 2 (node 4 (leaf 7) []) (leaf 5))
-		(node 3 (node 6 (leaf 8) (leaf 9)) []),
+	leaf = value -> Node value Nil Nil,
+
+	tree = Node 1
+		(Node 2 (Node 4 (leaf 7) Nil) (leaf 5))
+		(Node 3 (Node 6 (leaf 8) (leaf 9)) Nil),
 
 	preorder = {
-		[] -> [],
-		[value, left, right] -> flatten [[value;]; preorder left; preorder right]
+		Nil -> [],
+		Node value left right -> flatten [[value]; preorder left; preorder right]
 	},
 
 	inorder = {
-		[] -> [],
-		[value, left, right] -> flatten [inorder left; [value;]; inorder right]
+		Nil -> [],
+		Node value left right -> flatten [inorder left; [value]; inorder right]
 	},
 
 	postorder = {
-		[] -> [],
-		[value, left, right] -> flatten [postorder left; postorder right; [value;]]
+		Nil -> [],
+		Node value left right -> flatten [postorder left; postorder right; [value]]
 	},
 
 	-- The queue is the list of subtrees still to visit; each visit appends that
 	-- node's children to the back.
 	levelorder = queue -> queue > {
-		[] -> [],
-		[current, rest] -> current > {
-			[] -> levelorder rest,
-			[value, left, right] -> [value, levelorder (append [left; right] rest)]
+		Empty -> [],
+		List current rest -> current > {
+			Nil -> levelorder rest,
+			Node value left right -> List value (levelorder (append [left; right] rest))
 		}
 	},
 
@@ -48,5 +49,5 @@ in
 		row "preorder"    (preorder tree);
 		row "inorder"     (inorder tree);
 		row "postorder"   (postorder tree);
-		row "level order" (levelorder [tree;])
+		row "level order" (levelorder [tree])
 	] > writeTable

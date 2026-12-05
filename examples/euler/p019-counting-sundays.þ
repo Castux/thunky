@@ -6,7 +6,7 @@
 -- (1 Jan 1900 was a Monday), carrying the day of the week, and advance it by
 -- the length of each month modulo 7.
 
-import core, list, math, comb in
+import math, comb in
 
 let
 	isLeapYear = y -> and (eq 0 (mod 4 y)) (or (neq 0 (mod 100 y)) (eq 0 (mod 400 y))),

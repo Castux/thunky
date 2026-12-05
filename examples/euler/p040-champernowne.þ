@@ -8,7 +8,7 @@
 -- produce; the largest index asked for is what makes the list that long. Naming
 -- it is what makes the seven lookups share one spine instead of rebuilding it.
 
-import core, list, math, text in
+import math, text in
 
 let
 	champernowne = upFrom 1 > flatMap string,

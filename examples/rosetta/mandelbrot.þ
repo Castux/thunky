@@ -6,7 +6,7 @@
 -- language needs for it. Escape is tested against |z|^2 > 4 rather than |z| > 2
 -- so that no square root is taken per iteration.
 
-import core, list, math, text in
+import math, text in
 
 let
 	width = 78, height = 30, maxIterations = 60,

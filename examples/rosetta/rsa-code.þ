@@ -9,7 +9,7 @@
 -- modulus small enough to factor over lunch. It demonstrates the arithmetic and
 -- nothing about security.
 
-import core, list, math, text, big in
+import text, big in
 
 let
 	-- p and q are primes; n = pq, and d is the inverse of e modulo (p-1)(q-1).
@@ -32,7 +32,7 @@ let
 
 	toText = value -> if (big.intIsZero value) ""
 		(let divided = big.intDivMod (big.intFromNumber 256) value in
-			append [big.intToNumber (second divided);] (toText (first divided))),
+			append [big.intToNumber (second divided)] (toText (first divided))),
 
 	message   = "Rosetta",
 	plain     = toNumber message,
@@ -46,5 +46,5 @@ in
 		flatten ["encrypted:  "; big.intToString cipher];
 		flatten ["decrypted:  "; big.intToString recovered];
 		flatten ["recovered:  "; toText recovered];
-		format "round trip: %v" [equal (toText recovered) message;]
+		format "round trip: %s" [string (equal (toText recovered) message)]
 	] > writeList

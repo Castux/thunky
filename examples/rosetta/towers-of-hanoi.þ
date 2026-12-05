@@ -3,18 +3,18 @@
 -- smaller. The solution is the definition: move n-1 aside, move the big one,
 -- move n-1 back.
 
-import core, list, math, text in
+import math, text in
 
 let
 	moves = n -> from -> to -> via -> if (eq n 0)
 		[]
 		(flatten [
 			moves (pred n) from via to;
-			[format "disk %v: %s -> %s" [n; from; to];];
+			[format "disk %s: %s -> %s" [string n; from; to]];
 			moves (pred n) via to from
 		]),
 
 	solution = moves 4 "A" "C" "B"
 in
-	flatten [solution; [format "%v moves" [length solution;];]]
+	flatten [solution; [format "%s moves" [string (length solution)]]]
 	> writeList

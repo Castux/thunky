@@ -6,7 +6,7 @@
 -- doubling shifts, which is the standard trick for propagating the parity of
 -- every higher bit downward.
 
-import core, list, math, text, bit in
+import text, bit in
 
 let
 	encode = ap bit.bXor (bit.shiftRight 1),
@@ -28,7 +28,7 @@ let
 	roundTrips = rangeIncl 0 1000 > allMatch (ap eq (encode *> decode))
 in
 	flatten [
-		["  n  binary   gray        decoded";];
+		["  n  binary   gray        decoded"];
 		rangeIncl 0 15 > map row;
-		[format "round trip holds for 0..1000: %v" [roundTrips;];]
+		[format "round trip holds for 0..1000: %s" [string roundTrips]]
 	] > writeList

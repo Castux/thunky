@@ -9,7 +9,7 @@
 -- number's digits are the thing being asked about, so a string is the honest
 -- representation for both.
 
-import core, list, math, text, big in
+import math, text, big in
 
 let
 	reverseDigits = big.intToString *> reverse *> big.intFromString,
@@ -19,9 +19,9 @@ let
 	-- Lychrel until proven otherwise: fifty additions without a palindrome.
 	isLychrel = start ->
 		let step = remaining -> n -> if (eq remaining 0)
-			true
+			True
 			(let next = big.intAdd n (reverseDigits n) in
-				if (isPalindrome next) false (step (pred remaining) next))
+				if (isPalindrome next) False (step (pred remaining) next))
 		in
 			step 50 (big.intFromNumber start)
 in

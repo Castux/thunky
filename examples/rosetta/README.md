@@ -30,10 +30,10 @@ thunky examples/rosetta/fizzbuzz.þ
 | LZW compression | `lzw-compression.þ` | both dictionaries as hashmaps; includes the cScSc case |
 | Sieve of Eratosthenes | `sieve-of-eratosthenes.þ` | a real sieve, but O(n log n) without arrays |
 | Man or boy test | `man-or-boy-test.þ` | Knuth's test; needs an explicit store, since it is *about* mutating an enclosing scope |
-| Y combinator | `y-combinator.þ` | works verbatim: no types to reject `x x`, and lazy enough not to diverge |
+| Y combinator | `y-combinator.þ` | `x x` needs a recursive type (`Self a`) to type-check; laziness keeps it from diverging |
 | Word wrap | `word-wrap.þ` | `text.words`, so the input's own breaks do not survive |
 | RSA code | `rsa-code.þ` | `big.intPowModBig`: a private exponent is far past 2^53 |
-| Tree traversal | `binary-tree-traversal.þ` | three depth-first orders as one lambda each; level order needs a queue |
+| Tree traversal | `binary-tree-traversal.þ` | a declared `Tree` type; three depth-first orders as one lambda each; level order needs a queue |
 | Priority queue | `priority-queue.þ` | the `heap` module; the comparator is the only thing to get right |
 | Mandelbrot set | `mandelbrot.þ` | floats, and complex numbers as two numbers side by side |
 | Zebra puzzle | `zebra-puzzle.þ` | constraint search: `flatMap` prunes, so 120^5 never happens |

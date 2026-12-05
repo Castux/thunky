@@ -7,7 +7,7 @@
 -- `tails` gives every suffix, so the sliding windows are `map (take 13)` over
 -- it; the short ones at the end are dropped by length.
 
-import core, list, math, text in
+import math, text in
 
 let window = 13 in
 	stdin

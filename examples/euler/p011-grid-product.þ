@@ -8,11 +8,11 @@
 -- O(log n) instead of O(n) down a cons list, and `getOr 0` handles the edges:
 -- a run that leaves the grid multiplies by zero and loses.
 
-import core, list, math, text, hashmap in
+import math, text, hashmap in
 
 let
 	rows = stdin
-		> split [lf;]
+		> split [lf]
 		> map (line -> line > split " " > filter (isEmpty *> not) > map stringToInt)
 		> filter (isEmpty *> not),
 

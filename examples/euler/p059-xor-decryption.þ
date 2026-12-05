@@ -13,7 +13,7 @@
 -- position is solved on its own: the three columns are independent, and the
 -- right letter is the one that turns the most of its column into spaces.
 
-import core, list, math, text in
+import math, text in
 
 let
 	codes = stdin
@@ -44,5 +44,5 @@ in
 	[
 		flatten ["key: "; key];
 		flatten ["text: "; take 60 plain; "..."];
-		format "sum: %v" [sum plain;]
+		format "sum: %s" [string (sum plain)]
 	] > writeList

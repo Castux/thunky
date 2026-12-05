@@ -1,25 +1,25 @@
 -- Rosetta Code: Binary search
 --
 -- Worth reading as a negative result. Binary search needs O(1) indexing, and
--- Thunky's only compound type is the tuple, so a "sequence" is a cons list and
+-- Thunky has no arrays, so a "sequence" is a cons list and
 -- `nth` costs O(n). The algorithm below is a faithful binary search and it is
 -- *slower* than a linear scan: O(log n) probes of O(n) each.
 --
 -- A balanced tree gives the real thing — that is what `hashmap` is — but there
 -- is no ordered-container equivalent in the standard library today.
 
-import core, list, math, maybe, text in
+import math, text in
 
 let
 	-- Faithful binary search over indices, on a sorted list.
 	search = target -> items ->
 		let
-			probe = low -> high -> if (lt low high) maybe.none
+			probe = low -> high -> if (lt low high) None
 				(let
 					middle = div 2 (add low high),
 					value  = nth middle items
 				in
-					if (eq value target)   (maybe.some middle)
+					if (eq value target)   (Some middle)
 					< if (lt target value) (probe (succ middle) high)  -- lt t v: v < t, go right
 					< probe low (pred middle))
 		in
@@ -30,7 +30,7 @@ let
 	report = target -> flatten [
 		"search "; padLeft 4 space (string target); " -> ";
 		search target sorted > maybe.mapDefault "not found" (i ->
-			format "index %v" [i;])
+			format "index %s" [string i])
 	]
 in
 	[3; 60; 120; 61] > map report > writeList

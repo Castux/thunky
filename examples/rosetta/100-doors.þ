@@ -4,10 +4,10 @@
 -- Simulated rather than reasoned about: each pass is a fold step over the door
 -- list, so the answer (the perfect squares) is a result rather than an input.
 
-import core, list, math, text in
+import math, text in
 
 let
-	doors = replicate 100 false,                -- false closed, true open
+	doors = replicate 100 False,                -- False closed, True open
 
 	togglePass = state -> step ->
 		mapIndex (i -> open -> if (eq 0 (mod step (succ i))) (not open) open) state,
@@ -19,4 +19,4 @@ let
 		> filter second
 		> map first
 in
-	format "open doors: %s" [openDoors > map string > join ", ";] > write
+	format "open doors: %s" [openDoors > map string > join ", "] > write

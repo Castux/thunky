@@ -20,7 +20,7 @@
 -- activation's cell and not a later one — but the property it was written to
 -- check is one the language cannot get wrong, because it cannot express it.
 
-import core, list, math, text, hashmap in
+import math, text, hashmap in
 
 let
 	-- The store: fresh cells, read and write. state = [nextId, cells].
@@ -66,5 +66,5 @@ in
 	rangeIncl 0 10
 	> map (k -> let got = manOrBoy k in flatten [
 		"k = "; padLeft 2 space (string k); " -> "; padLeft 4 space (string got);
-		if (eq got (nth k expected)) "" (format "  EXPECTED %v" [nth k expected;])])
+		if (eq got (nth k expected)) "" (prepend "  EXPECTED " (string (nth k expected)))])
 	> writeList

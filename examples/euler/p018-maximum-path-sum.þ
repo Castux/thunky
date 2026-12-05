@@ -10,11 +10,11 @@
 -- rows, so the brute force problem 67 says is impossible never arises — the
 -- same program does 100 rows in the same time as 15.
 
-import core, list, math, text in
+import math, text in
 
 let
 	rows = stdin
-		> split [lf;]
+		> split [lf]
 		> map (line -> line > split " " > filter (isEmpty *> not) > map stringToInt)
 		> filter (isEmpty *> not),
 

@@ -7,7 +7,7 @@
 -- count is multiplicative across the halved pair: only numbers up to n itself
 -- ever get factorised, and n stops at 12375.
 
-import core, list, math, euler in
+import math, euler in
 
 let
 	divisorCountOfTriangle = n -> if (even n)

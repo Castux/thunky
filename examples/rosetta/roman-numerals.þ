@@ -4,7 +4,7 @@
 -- subtractive forms; decoding sums each letter, negated when a larger letter
 -- follows it.
 
-import core, list, math, maybe, text in
+import math, text in
 
 let
 	table = [
@@ -25,7 +25,7 @@ let
 	-- A letter counts negative when a larger one follows it: IX is -1 + 10.
 	decode = roman -> let values = map letterValue roman in
 		zipWith (current -> next -> if (lt next current) (negate current) current)
-			values (append [0;] (tail values))
+			values (append [0] (tail values))
 		> sum,
 
 	samples = [1; 4; 9; 14; 40; 90; 400; 1990; 2008; 3999]

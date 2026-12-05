@@ -3,15 +3,15 @@
 -- of its digits; an unhappy one falls into a cycle. The first eight are
 -- 1, 7, 10, 13, 19, 23, 28, 31.
 
-import core, list, math, text in
+import math in
 
 let
 	step = n -> digits n > map (pow 2) > sum,
 
 	-- The unhappy cycle always passes through 4, so no seen-set is needed.
 	isHappy = n ->
-		if (eq n 1)   true
-		< if (eq n 4) false
+		if (eq n 1)   True
+		< if (eq n 4) False
 		< isHappy (step n)
 in
 	upFrom 1 > filter isHappy > take 8 > string > write

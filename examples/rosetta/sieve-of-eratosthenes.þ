@@ -10,7 +10,7 @@
 -- stream: unbounded and fine for a few thousand primes, where this wants its
 -- limit up front and pays for it once.
 
-import core, list, math, text, hashmap in
+import math, text, hashmap in
 
 let
 	limit = 1000,
@@ -19,9 +19,9 @@ let
 	-- already crossed off by that smaller factor.
 	crossOff = composites -> p -> iterate (add p) (mul p p)
 		> takeWhile (lte limit)
-		> foldl (marked -> k -> hashmap.set k true marked) composites,
+		> foldl (marked -> k -> hashmap.set k True marked) composites,
 
-	isMarked = composites -> n -> hashmap.getOr false n composites,
+	isMarked = composites -> n -> hashmap.getOr False n composites,
 
 	composites = rangeIncl 2 (floor (sqrt limit))
 		> foldl (marked -> p -> if (isMarked marked p) marked (crossOff marked p))
@@ -30,7 +30,7 @@ let
 	primes = rangeIncl 2 limit > filter (isMarked composites *> not)
 in
 	[
-		format "primes below 100: %s" [primes > takeWhile (lt 100) > map string > join " ";];
-		format "count below %v: %v" [limit; length primes];
-		format "largest: %v" [last primes;]
+		format "primes below 100: %s" [primes > takeWhile (lt 100) > map string > join " "];
+		format "count below %s: %s" [string limit; string (length primes)];
+		format "largest: %s" [string (last primes)]
 	] > writeList

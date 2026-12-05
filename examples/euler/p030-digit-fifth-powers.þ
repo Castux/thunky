@@ -6,7 +6,7 @@
 -- 6 * 9^5 = 354294, and a seven-digit number cannot reach its own value, so
 -- nothing above that can qualify.
 
-import core, list, math, euler in
+import math, euler in
 
 	range 10 354295
 	> filter (ap eq (digits *> map (pow 5) *> sum))

@@ -2,10 +2,10 @@
 -- Each row is the previous one added to itself, shifted by one — so the whole
 -- triangle is an `iterate` and the rows are a lazy infinite list.
 
-import core, list, math, text in
+import text in
 
 let
-	rows = iterate (fork (zipWith add) (prepend [0;]) (append [0;])) [1;],
+	rows = iterate (fork (zipWith add) (prepend [0]) (append [0])) [1],
 
 	width = 4,
 	render = row -> row > map (n -> padLeft width space (string n)) > flatten

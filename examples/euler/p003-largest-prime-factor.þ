@@ -5,7 +5,7 @@
 -- Trial division that divides the number down as it goes, so the candidate
 -- never has to pass sqrt of the *original* number — only of what is left.
 
-import core, list, math in
+import math in
 
 let
 	largestFactor = n -> d ->

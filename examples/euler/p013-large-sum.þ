@@ -7,10 +7,10 @@
 -- A 50-digit number does not fit in a float64, so this is `big`: parse each
 -- line as an arbitrary-precision integer, fold with intAdd, print, take ten.
 
-import core, list, math, text, big in
+import math, text, big in
 
 	stdin
-	> split [lf;]
+	> split [lf]
 	> filter (isEmpty *> not)
 	> map big.intFromString
 	> foldl big.intAdd big.intZero

@@ -1,9 +1,9 @@
 -- Rosetta Code: 99 bottles of beer
 
-import core, list, math, text in
+import math, text in
 
 let
-	bottles = { 0 -> "no more bottles", 1 -> "1 bottle", n -> format "%v bottles" [n;] },
+	bottles = { 0 -> "no more bottles", 1 -> "1 bottle", n -> format "%s bottles" [string n] },
 
 	verse = n -> [
 		flatten [bottles n; " of beer on the wall, "; bottles n; " of beer."];

@@ -12,51 +12,50 @@
 -- when the encoder emitted a run like cScSc. Then the entry is the previous
 -- string plus its own first character.
 
-import core, list, math, text, maybe, hashmap in
+import math, text, hashmap in
 
 let
 	firstCode = 256,
 
 	encodeDictionary = rangeIncl 0 255
-		> foldl (dict -> c -> hashmap.set [c;] c dict) hashmap.empty,
+		> foldl (dict -> c -> hashmap.set [c] c dict) hashmap.empty,
 
 	encode = text ->
 		let
 			rec = dict -> nextCode -> current -> input -> input > {
-				[] -> if (isEmpty current) [] [hashmap.getOr 0 current dict;],
-				[c, rest] ->
-					let candidate = append [c;] current in
+				Empty -> if (isEmpty current) [] [hashmap.getOr 0 current dict],
+				List c rest ->
+					let candidate = append [c] current in
 						hashmap.get candidate dict > {
-							[known] -> rec dict nextCode candidate rest,
-							[] -> [
-								hashmap.getOr 0 current dict,
-								rec (hashmap.set candidate nextCode dict) (succ nextCode) [c;] rest
-							]
+							Some _ -> rec dict nextCode candidate rest,
+							None -> List
+								(hashmap.getOr 0 current dict)
+								(rec (hashmap.set candidate nextCode dict) (succ nextCode) [c] rest)
 						}
 			}
 		in
 			rec encodeDictionary firstCode [] text,
 
 	decodeDictionary = rangeIncl 0 255
-		> foldl (dict -> c -> hashmap.set c [c;] dict) hashmap.empty,
+		> foldl (dict -> c -> hashmap.set c [c] dict) hashmap.empty,
 
 	decode = codes -> codes > {
-		[] -> [],
-		[firstOne, rest] ->
+		Empty -> [],
+		List firstOne rest ->
 			let
 				start = hashmap.getOr [] firstOne decodeDictionary,
 
 				rec = dict -> nextCode -> previous -> input -> input > {
-					[] -> [],
-					[code, more] ->
+					Empty -> [],
+					List code more ->
 						let
 							-- The entry is either already known, or is the one this
 							-- step is about to create: previous plus its own head.
 							entry = hashmap.get code dict
-								> maybe.default (append [head previous;] previous),
-							grown = hashmap.set nextCode (append [head entry;] previous) dict
+								> default (append [head previous] previous),
+							grown = hashmap.set nextCode (append [head entry] previous) dict
 						in
-							[entry, rec grown (succ nextCode) entry more]
+							List entry (rec grown (succ nextCode) entry more)
 				}
 			in
 				prepend start (flatten (rec decodeDictionary firstCode start rest))
@@ -70,10 +69,10 @@ let
 in
 	[
 		prepend "input:    " sample;
-		format "codes:    %v" [codes;];
-		format "expected: %v" [expected;];
-		format "matches:  %v" [equal codes expected;];
+		format "codes:    %s" [string codes];
+		format "expected: %s" [string expected];
+		format "matches:  %s" [string (equal codes expected)];
 		prepend "decoded:  " (decode codes);
-		format "round trips: %v"
-			[["banana"; "aaaaaa"; "x"; ""; sample] > allMatch roundTrip;]
+		format "round trips: %s"
+			[["banana"; "aaaaaa"; "x"; ""; sample] > allMatch roundTrip > string]
 	] > writeList

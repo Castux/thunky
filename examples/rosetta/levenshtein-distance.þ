@@ -8,7 +8,7 @@
 -- cell to my left" is `head` (O(1)) rather than `last` (O(n)) — written the
 -- obvious way, this is O(n^3).
 
-import core, list, math, text in
+import math, text in
 
 let
 	nextRow = target -> above -> ca ->
@@ -17,9 +17,9 @@ let
 
 			cell = row -> [cb, diagonal, up] ->
 				let substitution = add diagonal (if (eq ca cb) 0 1) in
-					[min (min (succ (head row)) (succ up)) substitution, row]
+					List (min (min (succ (head row)) (succ up)) substitution) row
 		in
-			foldl cell [leading;] (zip3 target above (tail above)) > reverse,
+			foldl cell [leading] (zip3 target above (tail above)) > reverse,
 
 	distance = source -> target ->
 		foldl (nextRow target) (rangeIncl 0 (length target)) source > last,
