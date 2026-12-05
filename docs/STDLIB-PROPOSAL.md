@@ -35,12 +35,13 @@ qualification or signature.
 | `hashmap` | keep the unbalanced hash-keyed tree (measured: random-BST shape) | decided |
 | code generation | later; implementation/IMPROVEMENTS.md §11 | TODO |
 | §2 privacy | **recommended: an export list** | open |
-| §3 one container interface | **recommended** | open |
-| §4 `Ordering` and one sort | **recommended** | open |
-| §5 heap | **recommended: keep, carrying its comparator** | open |
-| §6 big split, bit names | **recommended: `bigint`, `bigfloat`, plain names** | open |
-| §7 parsing | **recommended: `toNumber` checks and crashes, `toNumberSafe`** | open |
-| §8 smaller changes | **recommended** | open |
+| §3 one container interface | accepted | to do |
+| §4 `Ordering` and one sort | accepted | to do |
+| §5 heap | accepted: keep, carrying its comparator | to do |
+| §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | to do |
+| §7 parsing | accepted: the short form checks and crashes, plus a `Maybe` form | to do; naming waits on §11 |
+| §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | to do |
+| §11 marking partial functions | proposed | open |
 
 ---
 
@@ -265,13 +266,84 @@ Recommended, each independent:
 
 - **list**: remove `cons` (= the constructor `List`) and `emptyList` (= `[]`);
   `splitEqual` → `chunksOf`; add `size` (= `length`, §3).
-- **maybe**: add `toList`, `fromList` (the first element), `cat` (=
-  `mapFilter id`). Keep `default` and `mapDefault`: renaming them buys little.
+- **maybe**: `default` → `withDefault` (reads better in a pipe:
+  `x > withDefault 0`), `mapDefault` → `fold : b -> (a -> b) -> Maybe a -> b`;
+  add `toList`, `fromList` (the first element), `cat` (= `mapFilter id`).
 - **math**: add `divMod` and `isqrt` (exact integer square root, used by several
   Euler solutions).
 - **json**: remove `typeOf` (matching on the constructors replaces it).
 - **text**: `char` stays, as the partial character-literal idiom.
 - **comb**: unchanged.
+
+---
+
+## 11. Marking partial functions (open)
+
+Every match is exhaustive, so in a well-typed program `crash` is the only
+place a function can fail by itself (the builtins' own run-time errors aside:
+division by zero, an invalid byte for `bwrite`, hashing a function). A
+function is therefore partial exactly when its definition can reach a `crash`,
+directly or through another partial function, and the compiler can compute it:
+a least fixed point over the reference graph, like the one the type checker
+already walks. That makes your lexical marker checkable rather than a
+convention.
+
+**Recommended: a name ending in `!` marks a partial binding, and the compiler
+enforces it both ways.**
+
+- The lexer accepts a trailing `!` in a lowercase identifier (`head!`,
+  `toNumber!`); `!` is not otherwise used, so nothing else changes.
+- A module-level binding whose definition mentions `crash` or a `!` name must
+  end in `!`; one ending in `!` that mentions neither is an error too, so the
+  mark never lies. Through local `let`s and lambdas the mark propagates to the
+  enclosing module binding; local names are free (requiring `go!` for every
+  helper would be noise).
+- Higher-order uses are blamed where the partial function is *named*:
+  `map head! xs` makes the enclosing binding partial, `map` stays total.
+- An escape hatch for cases the author knows cannot happen, which a coverage
+  check cannot see (an index proven in range, a list just checked non-empty):
+  `unreachable "message"`, a builtin like `crash` that does not propagate. It
+  still stops the program, saying an assertion failed.
+- It is not part of the types: it is a separate pass after type checking (it
+  needs the overload choices), so inference, signatures and erasure are
+  unchanged.
+
+This turns §7's and the totality decision's naming around: the `!` form is
+the short partial one, and the unmarked name can be the total one.
+
+| Total | Partial |
+| --- | --- |
+| `head : List a -> Maybe a` | `head! : List a -> a` |
+| `last`, `init`, `tail`, `nth`, `maximum`, `minimum` (`Maybe`) | `last!`, `init!`, … |
+| `maybe.value`? (none: `withDefault`, `fold`) | `value!` |
+| `text.toNumber : String -> Maybe Number` | `toNumber!` |
+| `json.parse : String -> Result Json String` | `parse!` |
+| `heap.top`, `heap.pop` (`Maybe`) | `top!`, `pop!` |
+
+The `…Safe` names disappear; `…Or def` stays. A program written with `head!`
+is as short as before and says it is playing with fire; one that avoids every
+`!` (and `unreachable`) cannot crash except through a builtin's run-time error.
+
+Two consequences to weigh:
+
+- **Laziness.** A partial function crashes when its result is *forced*, not
+  when it is called: `let x = head! [] in 0` does not crash. The mark means
+  "may crash if its result is used", which is the useful reading anyway.
+- **Over-approximation.** `if (isEmpty l) 0 (head! l)` is total but marked
+  partial. The fix is the match it stands for, `{ [] -> 0, List h _ -> h }`,
+  or `headOr 0` — which is the style the mark is meant to encourage. Inside the
+  library, internal `crash "unreachable"` cases (in `big`'s limb arithmetic, for
+  instance) become `unreachable`.
+
+Alternatives:
+
+- **11b. Convention only**: `!` names, unchecked. No compiler work, but the
+  mark can lie, and the check is cheap.
+- **11c. Partiality as an effect in the types** (Koka's `exn`): precise for
+  higher-order code, but every function type gains an effect variable, and
+  under laziness a crash travels inside data (`[head! []]` is a `List Number`)
+  where an arrow effect does not see it. Too heavy for what it adds over 11a.
+- **11d. Keep `…Safe`** as decided before.
 
 ---
 
@@ -281,7 +353,8 @@ Recommended, each independent:
 2. One name per operation across modules (§3); a use is resolved by type.
    Names are reused only with different types, never for the same type.
 3. Short names for the common form, partial where it must be; `…Safe` for the
-   `Maybe`/`Result` form; `…Or def` for a default.
+   `Maybe`/`Result` form; `…Or def` for a default. (Under §11: unmarked names
+   total, `!` for the partial form.)
 4. Predicates `isX` return `Bool`; comparators return `Ordering`.
 5. Abstract types export no constructors; data types' constructors are their
    interface (§2).
