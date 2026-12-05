@@ -1,0 +1,5 @@
+-- Two types declared with one name are told apart by their declaration site.
+let
+  a = let type T = A in A,
+  b = let type T = B in B
+in show (equal a b)

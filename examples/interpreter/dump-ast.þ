@@ -1,9 +1,7 @@
 -- Dump the parsed program on stdin: a parser smoke test.
-import core, list, math, text, parse in
+import text, parse in
 
-let
-	render = [tag, a, b] -> if (eq tag parse.resultOk)
-		(format "ok: %v" [a;])
-		(format "parse error: %s at offset %v" [a; b])
-in
-	parse.parseProgram stdin > render > write
+parse.parseProgram 0 stdin > {
+	Ok tree _ -> prepend "ok: " (string tree),
+	Err message offset -> format "parse error: %s at offset %s" [message; string offset]
+} > write

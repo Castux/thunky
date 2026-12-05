@@ -1,0 +1,6 @@
+tests/cases/type-errors/same-name-types.þ:5:18: type mismatch in argument 2 of equal
+  expected: T@3:16
+  found:    T@4:16
+in show (equal a b)
+                 ^
+Type checker found 1 error

@@ -1,0 +1,3 @@
+tests/cases/errors/crash-lazy-message.þ:3:12: boom
+  f = k -> crash (map (c -> if (equal [c] [k]) c c) "boom")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

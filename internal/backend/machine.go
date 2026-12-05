@@ -526,9 +526,15 @@ func isStructural(op value.PrimOp) bool {
 // failure, then evaluates the kernel.
 func (m *Machine) finishBuiltin(op value.PrimOp, args []value.Value, pos source.SourcePos, stack []StackFrame) value.Value {
 	if isStructural(op) {
+		// A structural kernel may force deeper structure, which may run another
+		// builtin (crash's message may call equal); that one must not leave its
+		// location behind for this one's errors, so it is restored on return.
+		savedPos, savedStack := m.builtinPos, m.builtinStack
 		m.builtinPos = pos
 		m.builtinStack = stack
-		return value.EvalStructuralBuiltin(op, args)
+		result := value.EvalStructuralBuiltin(op, args)
+		m.builtinPos, m.builtinStack = savedPos, savedStack
+		return result
 	}
 	for i := range args {
 		if args[i].Tag != value.NumberTag {

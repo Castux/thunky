@@ -97,10 +97,27 @@ type printer struct {
 	gens    []string
 	used    map[string]bool
 	counter int
+
+	// Two declared types of one name (two local `type T`s) are told apart by
+	// their declaration's position: T@line:col.
+	declOf    map[string]*syntax.TypeDecl
+	ambiguous map[*syntax.TypeDecl]bool
 }
 
 func newPrinter() *printer {
-	return &printer{names: make(map[*TVar]string), used: make(map[string]bool)}
+	return &printer{names: make(map[*TVar]string), used: make(map[string]bool),
+		declOf: make(map[string]*syntax.TypeDecl), ambiguous: make(map[*syntax.TypeDecl]bool)}
+}
+
+func (p *printer) typeName(d *syntax.TypeDecl) string {
+	name := d.Name.Value
+	if p.ambiguous[d] && d.Name.Pos.File != nil {
+		text := d.Name.Pos.File.Text[:d.Name.Pos.Start]
+		line := 1 + strings.Count(text, "\n")
+		col := d.Name.Pos.Start - strings.LastIndex(text, "\n")
+		name = fmt.Sprintf("%s@%d:%d", name, line, col)
+	}
+	return name
 }
 
 func (p *printer) fresh() string {
@@ -127,6 +144,11 @@ func (p *printer) reserve(t Type) {
 			p.used[x.Name] = true
 		}
 	case *TCon:
+		if prev, ok := p.declOf[x.Decl.Name.Value]; ok && prev != x.Decl {
+			p.ambiguous[prev] = true
+			p.ambiguous[x.Decl] = true
+		}
+		p.declOf[x.Decl.Name.Value] = x.Decl
 		for _, a := range x.Args {
 			p.reserve(a)
 		}
@@ -180,9 +202,9 @@ func (p *printer) typ(t Type, prec int) string {
 		return p.gens[x.Index]
 	case *TCon:
 		if len(x.Args) == 0 {
-			return x.Decl.Name.Value
+			return p.typeName(x.Decl)
 		}
-		parts := []string{x.Decl.Name.Value}
+		parts := []string{p.typeName(x.Decl)}
 		for _, a := range x.Args {
 			parts = append(parts, p.typ(a, 2))
 		}

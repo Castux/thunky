@@ -19,13 +19,14 @@ for module in core/*.þ; do
 done
 
 echo "@@@ input"
-# A section is delimited by the next marker line, so an input file that does not
-# end in a newline would run into it. Add one only when it is missing, so an
-# input that does end in a newline keeps exactly one.
+# A section is delimited by the next marker line, and the interpreter joins a
+# section's lines without a final line feed. One is always added after the
+# input, so that the input reaches the program exactly as it is in the file,
+# whether it ends in a newline or not.
 if [ -n "$input" ]; then
     cat "$input"
-    [ -n "$(tail -c1 "$input")" ] && echo
 fi
+echo
 
 echo "@@@ main"
 cat "$program"

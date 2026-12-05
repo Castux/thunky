@@ -1,13 +1,17 @@
 -- Dump the token stream of the program on stdin: a lexer smoke test.
-import core, list, math, text, lex in
+import text, lex in
 
 let
-	source = stdin,
-	kindName = k -> nth k ["number"; "name"; "string"; "symbol"; "keyword"; "end"],
-	row = [kind, value, offset] -> [
-		string offset;
-		kindName kind;
-		if (eq kind lex.tokenNumber) (string value) (format "%s%s%s" [[dquote;]; value; [dquote;]])
-	]
+	describe = {
+		LNumber n -> ["number", string n],
+		LName s   -> ["name", s],
+		LUpper s  -> ["upper", s],
+		LString s -> ["string", flatten [[dquote]; s; [dquote]]],
+		LSymbol s -> ["symbol", s],
+		LKeyword s -> ["keyword", s],
+		LWildcard -> ["wildcard", "_"],
+		LEnd      -> ["end", ""]
+	},
+	row = { Token lexeme offset -> describe lexeme > ([kind, item] -> [string offset; kind; item]) }
 in
-	lex.tokens source > map row > writeTable
+	lex.tokens 0 stdin > map row > writeTable
