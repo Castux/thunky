@@ -27,17 +27,17 @@ the program on their standard input.
 
 ## What it scores
 
-**68 of the 114 conformance cases pass**, compared against the `.expected`
+**68 of the 116 conformance cases pass**, compared against the `.expected`
 files the *compiler* produced — so nothing here is graded against a hand-written
 answer. Every failure is a diagnostic case:
 
 | Failing | Why |
 |---------|-----|
-| 12 `type-errors/`; 5 `errors/` (`apply-non-function`, `bad-write`, `bad-bwrite-type`, `non-number-arith`, `no-pattern-match`); 4 `exhaustiveness/` | the compiler rejects the program before it runs: a type error, or a match that is not exhaustive or has an unreachable case. This checks no types, so it runs the program, and prints what it computes until something cannot go on |
+| 13 `type-errors/`; 5 `errors/` (`apply-non-function`, `bad-write`, `bad-bwrite-type`, `non-number-arith`, `no-pattern-match`); 4 `exhaustiveness/` | the compiler rejects the program before it runs: a type error, or a match that is not exhaustive or has an unreachable case. This checks no types, so it runs the program, and prints what it computes until something cannot go on |
 | 4 `types/` | they run the compiler with `--dump-types`, and expect the inferred signatures |
 | 2 `errors/` (`unbound-name`, `duplicate-binding`) | name resolution errors, which the compiler reports before running; here an unbound name is reported only if it is reached, and a duplicate binding is the later one |
 | 5 `lexing/`, 6 `parsing/` | the message text and format differ from the compiler's |
-| 8 `errors/` (`crash`, `div-by-zero`, `mod-by-zero`, `partial-head`, two `bad-write-…`, two `bad-bwrite-…`) | the same run-time error stops the program, with the same message, but located in the interpreter's source rather than the interpreted program's |
+| 9 `errors/` (`crash`, `crash-lazy-message`, `div-by-zero`, `mod-by-zero`, `partial-head`, two `bad-write-…`, two `bad-bwrite-…`) | the same run-time error stops the program, with the same message, but located in the interpreter's source rather than the interpreted program's |
 
 No case that tests *language semantics* fails. Numbers, strings, tuples, lists,
 declared types and constructors (as values, as functions, in patterns, with
