@@ -82,13 +82,13 @@ Two functions that call each other go in the same `let` group:
 
 ```
 let
-  isEven = { 0 -> 1, n -> sub 1 n > isOdd },
-  isOdd  = { 0 -> 0, n -> sub 1 n > isEven }
+  isEven = { 0 -> True,  n -> sub 1 n > isOdd },
+  isOdd  = { 0 -> False, n -> sub 1 n > isEven }
 in
   show [isEven 4, isOdd 3]    -- [1, 1]
 ```
 
-Both names are in scope for both definitions.
+Both names are in scope for both definitions. (`True` prints as `1`.) The type checker treats the group the same way: it infers `isEven` and `isOdd` together, both `Number -> Bool`.
 
 ---
 
@@ -111,11 +111,11 @@ Shadowing covers the *body* of the inner `let`, and also its own right-hand side
 Since `let` bindings are mutually visible and lazily evaluated, a binding can refer to itself to define an infinite structure:
 
 ```
-let ones = [1, ones] in
+let ones = List 1 ones in
   show ones
 ```
 
-`ones` is a cons cell whose tail is itself — an infinite list of `1`s. Thunky holds this as a suspended thunk and will not crash as long as you only force a finite prefix. Chapter 10 covers laziness in full.
+`ones` is a list cell whose tail is itself — an infinite list of `1`s. Thunky holds this as a suspended thunk and will not crash as long as you only force a finite prefix. Chapter 10 covers laziness in full.
 
 ---
 
@@ -127,8 +127,8 @@ The usual template: base case first, recursive case second.
 
 ```
 let sum = {
-  []     -> 0,
-  [h, t] -> sum t > add h
+  Empty    -> 0,
+  List h t -> sum t > add h
 } in
   sum [1; 2; 3; 4; 5] > show    -- 15
 ```
@@ -137,25 +137,25 @@ let sum = {
 
 ```
 let map = f -> {
-  []     -> [],
-  [h, t] -> [f h, map f t]
+  Empty    -> [],
+  List h t -> List (f h) (map f t)
 } in
   map (mul 2) [1; 2; 3] > show    -- [2; 4; 6]
 ```
 
-`map f` is a partial application — a function waiting for the list.
+`map f` is a partial application — a function waiting for the list. Its inferred type, `map : (a -> b) -> List a -> List b`, is as general as the definition allows: nothing in it depends on what the elements are.
 
 ### `filter` — keep elements satisfying a predicate
 
 ```
 let filter = p -> {
-  []     -> [],
-  [h, t] -> p h > { 1 -> [h, filter p t], 0 -> filter p t }
+  Empty    -> [],
+  List h t -> p h > { True -> List h (filter p t), False -> filter p t }
 } in
   filter (gt 3) [1; 2; 3; 4; 5] > show    -- [4; 5]
 ```
 
-`p h > { 1 -> ..., 0 -> ... }` pipes the boolean result into the dispatch lambda. `gt 3 x` returns `1` if `x > 3`.
+`p h > { True -> ..., False -> ... }` pipes the boolean result into the dispatch lambda. `gt 3 x` returns `True` if `x > 3`.
 
 ---
 
@@ -166,8 +166,8 @@ Naive recursion builds a call stack as deep as the list. The **accumulator patte
 ```
 let
   reverseAcc = acc -> {
-    []     -> acc,
-    [h, t] -> reverseAcc [h, acc] t
+    Empty    -> acc,
+    List h t -> reverseAcc (List h acc) t
   },
   reverse = reverseAcc []
 in
@@ -189,8 +189,7 @@ fix f = f (fix f)
 `fix` returns the fixed point of `f`, enabling recursion without `let`:
 
 ```
-import core in
-  core.fix (fact -> { 1 -> 1, n -> sub 1 n > fact > mul n }) 5 > show
+fix (fact -> { 1 -> 1, n -> sub 1 n > fact > mul n }) 5 > show
 ```
 
 In practice you will always use `let`. `fix` is the theoretical underpinning and is occasionally useful for passing a recursive function as a first-class value.
@@ -261,10 +260,9 @@ The Collatz sequence from `n`: if `n = 1`, stop; if `n` is even, `n / 2`; if odd
 <summary>Solution</summary>
 
 ```
-import core in
 let collatz = {
-  1 -> [1;],
-  n -> [n, core.if (eq 0 (mod 2 n)) (div 2 n) (add 1 (mul 3 n)) > collatz]
+  1 -> [1],
+  n -> List n (if (eq 0 (mod 2 n)) (div 2 n) (add 1 (mul 3 n)) > collatz)
 } in
   collatz 27 > show
 ```
@@ -277,7 +275,7 @@ The Collatz sequence from 27 has 112 elements.
 
 ### Exercise 7.4 — Two ways to carry state
 
-Part 1. Write `scan depth s` that returns `1` if the string `s` has balanced parentheses and `0` otherwise. The current nesting depth is carried as an argument: `(` increases it, `)` decreases it, and a `)` at depth `0` is an immediate failure. At the end of the string the input is balanced exactly when the depth is back to `0`. Test it on `"(a(b)c)"`, `"(()"`, `")("` and `"abc"`.
+Part 1. Write `scan depth s` that returns `True` if the string `s` has balanced parentheses and `False` otherwise. The current nesting depth is carried as an argument: `(` increases it, `)` decreases it, and a `)` at depth `0` is an immediate failure. At the end of the string the input is balanced exactly when the depth is back to `0`. Test it on `"(a(b)c)"`, `"(()"`, `")("` and `"abc"`.
 
 Part 2. State does not have to live in an argument — it can live in *which function is running*. Write `outside` and `inside`, mutually recursive, that between them delete every parenthesised section of a string: `"ab(xx)cd(yyy)e"` becomes `"abcde"`.
 
@@ -285,12 +283,12 @@ Part 2. State does not have to live in an argument — it can live in *which fun
 <summary>Solution</summary>
 
 ```
-import core, text in
+import text in
 let scan = depth -> {
-  [] -> eq 0 depth,
-  [c, t] ->
-    core.if (eq (text.char "(") c)   (scan (add 1 depth) t)
-    < core.if (eq (text.char ")") c) (core.if (eq 0 depth) 0 (scan (sub 1 depth) t))
+  Empty -> eq 0 depth,
+  List c t ->
+    if (eq (text.char "(") c)   (scan (add 1 depth) t)
+    < if (eq (text.char ")") c) (if (eq 0 depth) False (scan (sub 1 depth) t))
     < scan depth t
 } in
   show [scan 0 "(a(b)c)", scan 0 "(()", scan 0 ")(", scan 0 "abc"]
@@ -298,15 +296,15 @@ let scan = depth -> {
 
 Output: `[1, 0, 0, 1]`
 
-The recursion walks the string one code point at a time while the argument `depth` carries the state. `"(()"` ends at depth `1`, so the base case reports `0`; `")("` fails early on the leading `)`.
+The recursion walks the string one code point at a time while the argument `depth` carries the state. `"(()"` ends at depth `1`, so the base case reports `False`; `")("` fails early on the leading `)`.
 
 Part 2 — the same information, held in the call graph instead:
 
 ```
-import core, text in
+import text in
 let
-  outside = { [] -> [], [c, t] -> core.if (eq (text.char "(") c) (inside t) [c, outside t] },
-  inside  = { [] -> [], [c, t] -> core.if (eq (text.char ")") c) (outside t) (inside t) }
+  outside = { Empty -> [], List c t -> if (eq (text.char "(") c) (inside t) (List c (outside t)) },
+  inside  = { Empty -> [], List c t -> if (eq (text.char ")") c) (outside t) (inside t) }
 in
   outside "ab(xx)cd(yyy)e" > write
 ```
@@ -329,8 +327,8 @@ Rewrite `sum` using the accumulator pattern.
 ```
 let
   sumAcc = acc -> {
-    []     -> acc,
-    [h, t] -> sumAcc (add acc h) t
+    Empty    -> acc,
+    List h t -> sumAcc (add acc h) t
   },
   mySum = sumAcc 0
 in
@@ -358,7 +356,7 @@ It prints nothing. It hangs forever, with no error:
 let x = 1 in let x = add 1 x in show x
 ```
 
-The right-hand side of a binding is evaluated in the scope that *includes* the binding itself — that is exactly the rule that makes recursion work. So the `x` inside `add 1 x` is the new `x`, not the outer one, and the definition reads `x = add 1 x`. Forcing it forces itself, forever. Thunky cannot report this as an error because a self-referential binding is legal and useful (`let ones = [1, ones]`).
+The right-hand side of a binding is evaluated in the scope that *includes* the binding itself — that is exactly the rule that makes recursion work. So the `x` inside `add 1 x` is the new `x`, not the outer one, and the definition reads `x = add 1 x`. Forcing it forces itself, forever. Thunky cannot report this as an error because a self-referential binding is legal and useful (`let ones = List 1 ones`). The type checker is no help either: `x = add 1 x` is a perfectly well-typed `Number`.
 
 Shadowing only takes effect for the *body* of the `let`, never for its own right-hand sides. If you want the outer value, use a different name:
 
@@ -376,24 +374,24 @@ Output: `2`
 
 ### Exercise 7.7 — Recursion off the list
 
-Recursion is not a list technique; it follows whatever shape the data has. Represent a binary tree as either `[]` (empty) or a 3-tuple `[value, left, right]`, and write `size` (number of nodes), `total` (sum of the values) and `depth` (longest path from the root). Run all three on the tree with root `5`, left subtree `3`, and right subtree `8` with children `1` and `9`.
+Recursion is not a list technique; it follows whatever shape the data has. Declare a binary tree of numbers, `type Tree = Leaf | Node Number Tree Tree` (a `Leaf` is empty, a `Node` holds a value and two subtrees), and write `size` (number of nodes), `total` (sum of the values) and `depth` (longest path from the root). Run all three on the tree with root `5`, left subtree `3`, and right subtree `8` with children `1` and `9`.
 
 <details>
 <summary>Solution</summary>
 
 ```
-import core in
 let
-  tree = [5, [3, [], []], [8, [1, [], []], [9, [], []]]],
-  size  = { [] -> 0, [v, l, r] -> add 1 (add (size l) (size r)) },
-  total = { [] -> 0, [v, l, r] -> add v (add (total l) (total r)) },
-  depth = { [] -> 0, [v, l, r] -> add 1 (core.if (gt (depth r) (depth l)) (depth l) (depth r)) }
+  type Tree = Leaf | Node Number Tree Tree,
+  tree  = Node 5 (Node 3 Leaf Leaf) (Node 8 (Node 1 Leaf Leaf) (Node 9 Leaf Leaf)),
+  size  = { Leaf -> 0, Node _ l r -> add 1 (add (size l) (size r)) },
+  total = { Leaf -> 0, Node v l r -> add v (add (total l) (total r)) },
+  depth = { Leaf -> 0, Node _ l r -> add 1 (if (gt (depth r) (depth l)) (depth l) (depth r)) }
 in
   show [size tree, total tree, depth tree]
 ```
 
 Output: `[5, 26, 3]`
 
-All three have the same skeleton: one base case for `[]`, one recursive case that pattern-matches the node and combines the results of both subtrees. `gt (depth r) (depth l)` is threshold-first, so it asks "is `depth l` greater than `depth r`?" — making the `core.if` a maximum.
+All three have the same skeleton: one case per constructor — a base case for `Leaf`, a recursive case that pattern-matches the node and combines the results of both subtrees. `gt (depth r) (depth l)` is threshold-first, so it asks "is `depth l` greater than `depth r`?" — making the `if` a maximum.
 
 </details>

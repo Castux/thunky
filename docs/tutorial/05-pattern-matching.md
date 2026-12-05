@@ -1,6 +1,6 @@
 # Chapter 5: Pattern Matching
 
-Pattern matching is the primary control-flow mechanism in Thunky. Where other languages use `if/else`, `switch`, or `instanceof` checks, Thunky uses patterns — structural descriptions of what a value looks like. If the value fits the pattern, the body executes; if not, the next case is tried.
+Pattern matching is the primary control-flow mechanism in Thunky. Where other languages use `if/else`, `switch`, or `instanceof` checks, Thunky uses patterns — structural descriptions of what a value looks like. If the value fits the pattern, the body executes; if not, the next case is tried. Every match must account for every possible value, and the compiler checks that it does.
 
 ---
 
@@ -17,61 +17,80 @@ There are more kinds of patterns.
 A number literal in pattern position matches only that specific number:
 
 ```
-let isZero = { 0 -> 1, n -> 0 } in
+let isZero = { 0 -> True, n -> False } in
   show [isZero 0, isZero 5]    -- [1, 0]
 ```
 
 The `{ ... }` syntax is a **multi-case lambda**. Cases are separated by commas; when the function is applied, the argument is matched against each pattern in order. The first matching case wins.
 
-Number patterns force the argument to be a number. Passing a non-number to a number pattern is a runtime error.
+A number pattern forces the argument to a number and compares. Numbers cannot be listed exhaustively, so a match on numbers always ends with a case that takes the rest — here `n`, which could also be written `_` since its value is not used.
 
 ### Piping into a multi-case lambda
 
 A multi-case lambda is a value — you can pipe a value into it:
 
 ```
-let classify = { 0 -> "zero", 1 -> "one", n -> "many" } in
-  show (5 > classify)    -- "many" (displayed as a list of code points; use write for text)
+let classify = { 0 -> "zero", 1 -> "one", _ -> "many" } in
+  5 > classify > write    -- many
 ```
 
 Or apply it directly:
 
 ```
-let parity = { 0 -> "even", 1 -> "odd" } in
-  4 > mod 2 > parity > write    -- even
+{ 0 -> "even", _ -> "odd" } (mod 2 4) > write    -- even
 ```
 
 ---
 
-## Implementing boolean logic
+## Constructor patterns
 
-Since `0` is false and `1` is true, you can implement conditional logic with pattern matching:
+A value of a declared type is matched by its constructor, with a pattern for
+each field. `Bool` is the simplest:
 
 ```
 let myIf = cond -> thenBranch -> elseBranch ->
-  cond > { 0 -> elseBranch, 1 -> thenBranch }
+  cond > { True -> thenBranch, False -> elseBranch }
 in
-  write (myIf 1 "yes" "no")    -- prints: yes
+  write (myIf (lt 3 1) "yes" "no")    -- prints: yes
 ```
 
-The pipe `cond > { ... }` applies the multi-case lambda to `cond`. This is equivalent to `{ ... } cond`.
+The pipe `cond > { ... }` applies the multi-case lambda to `cond`. This is equivalent to `{ ... } cond`. The standard library's `if` is written exactly this way; you do not need your own.
 
-The standard library provides `if` in the `core` module, which works the same way. You do not need to write your own.
+`Maybe` has a constructor with a field:
+
+```
+let describe = { None -> "nothing", Some _ -> "something" } in
+  [describe (Some 3); describe None] > map write > eval
+```
+
+And lists are matched with `Empty` and `List h t`:
+
+```
+let length = {
+  Empty    -> 0,
+  List _ t -> length t > add 1
+} in
+  show (length [1; 2; 3])    -- 3
+```
+
+`length t > add 1` pipes the recursive result into `add 1`. Same as `add 1 (length t)`, but reading left-to-right.
+
+Note: `length` refers to itself here. This is **recursion** — a name visible in its own definition because of how `let` works. Chapter 7 covers this in full.
+
+A constructor pattern names exactly the constructor's fields: `Some x y` is an error, since `Some` has one.
 
 ---
 
 ## Tuple patterns
 
-A tuple pattern matches a tuple of the right length and extracts its elements:
+A tuple pattern matches a tuple of the same length and extracts its fields:
 
 ```
 let addPair = [a, b] -> add a b in
   show (addPair [3, 4])    -- 7
 ```
 
-`[a, b]` matches a 2-element tuple and binds the elements to `a` and `b`. The pattern `[]` matches only the empty tuple.
-
-Tuple patterns can nest:
+Tuple patterns nest:
 
 ```
 let sumTriple = [[a, b], c] -> add a b > add c in
@@ -81,35 +100,42 @@ let sumTriple = [[a, b], c] -> add a b > add c in
 You can mix number patterns and name patterns:
 
 ```
-let firstIsZero = { [0, b] -> 1, [a, b] -> 0 } in
+let firstIsZero = { [0, _] -> True, _ -> False } in
   show [firstIsZero [0, 99], firstIsZero [5, 0]]    -- [1, 0]
 ```
 
-`[0, b]` matches a 2-tuple whose first element is exactly `0`; `b` captures the second element without constraining it.
+`[0, _]` matches a 2-tuple whose first field is exactly `0`; `_` accepts the second without naming it.
 
 ---
 
-## List patterns
+## Patterns nest to arbitrary depth
 
-Lists are nested 2-tuples (cons cells). A list pattern matches the cons-cell structure:
-
-- `[]` matches the empty list.
-- `[h, t]` — a 2-tuple pattern — matches a non-empty list: `h` binds the head, `t` binds the tail.
-- `[a; b]` — a 2-element list pattern — matches a list of exactly 2 elements.
-
-Implementing `length`:
+Every field of a constructor or tuple pattern is itself a pattern:
 
 ```
-let length = {
-  []     -> 0,
-  [h, t] -> length t > add 1
-} in
-  show (length [1; 2; 3])    -- 3
+-- the first two elements of a list, if it has two
+{ List a (List b _) -> Some [a, b], _ -> None } [7; 8; 9]
 ```
 
-`length t > add 1` pipes the recursive result into `add 1`. Same as `add 1 (length t)`, but reading left-to-right.
+```
+-- a 3-tuple whose middle field is 42
+{ [a, 42, c] -> add a c, _ -> 0 } [1, 42, 2]
+```
 
-Note: `length` refers to itself here. This is **recursion** — a name visible in its own definition because of how `let` works. Chapter 7 covers this in full.
+A nested constructor pattern needs parentheses: `Some (Some x)`, `List (List h _) _`.
+
+Describe the shape of the data you care about directly, without a sequence of conditional checks.
+
+### Naming the whole: `as`
+
+`p as x` matches what `p` matches and also binds the whole value to `x`. It saves rebuilding a value you have just taken apart:
+
+```
+let firstAndAll = { List h _ as l -> [h, length l], Empty -> [0, 0] } in
+  show (firstAndAll [5; 6; 7])    -- [5, 3]
+```
+
+`as` binds loosest, so `List h _ as l` names the whole list; inside a constructor field it needs parentheses: `Some (List h _ as l)`.
 
 ---
 
@@ -121,7 +147,7 @@ A multi-case lambda is written with braces:
 { pattern1 -> body1, pattern2 -> body2, … }
 ```
 
-Cases are tried in order; the first match wins. If no case matches, it is a runtime error.
+Cases are tried in order; the first match wins. Every case takes the same type of argument and returns the same type of result.
 
 Single-case lambdas do not need braces:
 
@@ -139,78 +165,72 @@ Braces are necessary when there are multiple cases.
 
 ## Exhaustiveness
 
-Thunky has no static exhaustiveness check. A non-matching value causes a runtime error. Use a name pattern as the final catch-all:
+**Every match must be total.** A lambda that does not cover every value of its argument type is a compile-time error, and the message names a case it misses:
 
+```thunky-static
+let get = { Some x -> x } in show (get (Some 1))
 ```
-{ 0 -> "zero", 1 -> "one", n -> "many" }
+
+```text
+prog.th:1:13: this match does not cover every value
+  missing: None
+  (add a case for it; for a deliberate failure, end it with crash)
 ```
 
----
+So is a case that can never be reached, because the cases before it already match everything it would:
 
-## Patterns nest to arbitrary depth
-
-You can combine any pattern types at any depth:
-
+```thunky-static
+{ True -> 1, False -> 0, _ -> 2 }
 ```
--- match a list whose first element is a 2-tuple [0, x]
-{
-  [[0, x], t] -> x,
-  [h, t]      -> 0
+
+```text
+prog.th:1:26: unreachable case: the cases before it match every value it matches
+```
+
+The check understands nested and tuple patterns too, so it catches a forgotten combination deep inside a pattern.
+
+When a value really should never reach some case — the head of an empty list, a division by zero you have ruled out — say so with `crash`, which takes a message and stops the program with it, its location, and a trace:
+
+```thunky-static
+let head = {
+  List h _ -> h,
+  Empty    -> crash "head: empty list"
 }
 ```
 
-```
--- match a 3-tuple where the middle element is 42
-[a, 42, c] -> a > add c
-```
-
-Describe the shape of the data you care about directly, without a sequence of conditional checks.
+`crash` has type `String -> a`: it fits wherever the missing case's result would go, and like everything else it runs only if that case is reached.
 
 ---
 
 ## A realistic example: zip
 
-`zip` pairs up elements from two lists. Accepting both lists as a single tuple allows clean pattern matching:
+`zip` pairs up elements from two lists. Matching on a tuple of both lists handles every combination in one flat match:
 
 ```
-let zip = {
-  [[], _]              -> [],
-  [_, []]              -> [],
-  [[h1, t1], [h2, t2]] -> [[h1, h2], zip [t1, t2]]
+let zip = xs -> ys -> [xs, ys] > {
+  [Empty, _]                   -> [],
+  [_, Empty]                   -> [],
+  [List h1 t1, List h2 t2]     -> List [h1, h2] (zip t1 t2)
 } in
-  show (zip [[1; 2; 3], [10; 20; 30]])
+  show (zip [1; 2; 3] [10; 20; 30])
 ```
 
 Output: `[[1, 10]; [2, 20]; [3, 30]]`
 
-`_` is a name pattern used when the value is irrelevant — by convention it signals "deliberately ignored."
-
-To accept curried arguments (which is more useful for partial application):
-
-```
-let zip = xs -> ys ->
-  { [[], _]              -> [],
-    [_, []]              -> [],
-    [[h1, t1], [h2, t2]] -> [[h1, h2], zip t1 t2]
-  } [xs, ys]
-in
-  show (zip [1; 2; 3] [10; 20; 30])
-```
-
-The standard library's `zip` and `zipWith` are written this way.
+The exhaustiveness check reads the three rows together: the first two cover every pair with an empty side, the third every pair with two non-empty ones. Sub-patterns are tried left to right, so `ys` is only forced once `xs` is known not to be empty — exactly what nesting one match inside another would force. The result is a list of tuples: `List [Number, Number]`.
 
 ---
 
 ## Summary
 
-- **Name pattern** (`x`): matches anything, binds the value.
-- **Number pattern** (`0`, `42`): matches only that specific number.
-- **String pattern** (`"inc"`): matches only that exact string.
-- **Tuple pattern** (`[a, b]`, `[]`): matches a tuple of that length.
-- **List pattern** (`[a; b]`): matches a proper list of exactly that length.
+- **Name pattern** (`x`): matches anything, binds the value. **`_`** matches anything and binds nothing.
+- **Number pattern** (`0`, `42`): matches only that number; a match on numbers needs a catch-all.
+- **Constructor pattern** (`True`, `Some x`, `List h t`, `Empty`): matches that constructor, each field against its pattern.
+- **Tuple pattern** (`[a, b]`): matches a tuple of that length.
+- **`p as x`**: matches `p` and names the whole value.
 - Multi-case lambdas: `{ p1 -> e1, p2 -> e2, … }`, tried in order.
 - A multi-case lambda is a value; pipe into it with `>` just like any function.
-- No static exhaustiveness check.
+- Every match must be total and have no unreachable case; deliberate failures use `crash`.
 - Patterns nest arbitrarily.
 
 ---
@@ -254,6 +274,8 @@ in
 
 Output: `[[2, 1], [[2, 1], [4, 3]]]`
 
+`swap` is polymorphic: its inferred type is `[a, b] -> [b, a]`, which is why it can be used on the pairs inside `swapBoth` too.
+
 </details>
 
 ---
@@ -270,10 +292,10 @@ let
   divBy = d -> x -> eq 0 (mod d x),
   fizzBuzz = n ->
     [divBy 3 n, divBy 5 n] > {
-      [1, 1] -> 0,
-      [1, 0] -> 1,
-      [0, 1] -> 2,
-      [0, 0] -> 3
+      [True, True]   -> 0,
+      [True, False]  -> 1,
+      [False, True]  -> 2,
+      [False, False] -> 3
     }
 in
   show [fizzBuzz 15, fizzBuzz 9, fizzBuzz 10, fizzBuzz 7]
@@ -281,7 +303,7 @@ in
 
 Output: `[0, 1, 2, 3]`
 
-The pipe `[divBy 3 n, divBy 5 n] > { ... }` applies the multi-case lambda to the pair of divisibility results.
+The four rows cover the four combinations of two booleans, so the match is total without a catch-all.
 
 </details>
 
@@ -289,28 +311,27 @@ The pipe `[divBy 3 n, divBy 5 n] > { ... }` applies the multi-case lambda to the
 
 ### Exercise 5.4 — Order matters
 
-Consider `let bad = { n -> "any", 0 -> "zero" } in bad 0 > write`. Predict what it prints before running it. Then reorder the cases so that `0` reports `zero` and everything else reports `any`.
+Consider `let bad = { n -> "any", 0 -> "zero" } in bad 0 > write`. Predict what happens before running it. Then reorder the cases so that `0` reports `zero` and everything else reports `any`.
 
 <details>
 <summary>Solution</summary>
 
-```
-let bad = { n -> "any", 0 -> "zero" } in
-  bad 0 > write
+The program does not compile:
+
+```text
+prog.th:1:25: unreachable case: the cases before it match every value it matches
 ```
 
-Output: `any`
-
-The name pattern `n` matches every value, so the `0` case below it is unreachable — it can never be selected. Thunky does not warn about this. Put the specific case first:
+The name pattern `n` matches every value, so the `0` case below it could never be selected. Put the specific case first:
 
 ```
-let good = { 0 -> "zero", n -> "any" } in
+let good = { 0 -> "zero", _ -> "any" } in
   good 0 > write
 ```
 
 Output: `zero`
 
-Rule: order cases from most specific to most general, and keep the catch-all name pattern last.
+Rule: order cases from most specific to most general, with the catch-all last.
 
 </details>
 
@@ -318,75 +339,78 @@ Rule: order cases from most specific to most general, and keep the catch-all nam
 
 ### Exercise 5.5 — Deep patterns
 
-Write `thirdElement` that returns the third element of a list, using nested patterns.
+Write `thirdElement` that returns `Some` of the third element of a list, or `None` if the list is shorter, using nested patterns.
 
 <details>
 <summary>Solution</summary>
 
-A list `[a; b; c; ...]` desugars to `[a, [b, [c, rest]]]`:
+A list `[a; b; c; …]` is `List a (List b (List c rest))`:
 
 ```
-let thirdElement = [a, [b, [x, rest]]] -> x in
-  show (thirdElement [10; 20; 30; 40])
+let thirdElement = {
+  List _ (List _ (List x _)) -> Some x,
+  _ -> None
+} in
+  show [thirdElement [10; 20; 30; 40], thirdElement [1]]
 ```
 
-Output: `30`
+Output: `[Some 30, None]`
 
 </details>
 
 ---
 
-### Exercise 5.6 — String patterns as a dispatch table
+### Exercise 5.6 — A dispatch table
 
-A string literal works as a pattern too: `"inc" -> ...` matches only that exact string. Since strings are lists of code points, this is really a nested list pattern, but you write it as a literal.
-
-Build a tiny command interpreter. `step` maps a command name to a function on numbers — `"inc"`, `"dec"`, `"double"` — with any unrecognised command acting as the identity. Then write `runAll cmds n` that applies every command in `cmds` to the starting value `n`, left to right, with `list.foldl`.
+Build a tiny command interpreter. `step` maps a command name — `"inc"`, `"dec"`, `"double"` — to a function on numbers, with any unrecognised command acting as the identity. Then write `runAll cmds n` that applies every command in `cmds` to the starting value `n`, left to right, with `foldl`. (Strings are not patterns: compare them with `equal`.)
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list in
 let
-  step = { "inc" -> add 1, "dec" -> sub 1, "double" -> mul 2, other -> x -> x },
-  runAll = cmds -> n -> list.foldl (acc -> c -> step c acc) n cmds
+  step = c ->
+    if (equal c "inc") (add 1)
+    < if (equal c "dec") (sub 1)
+    < if (equal c "double") (mul 2)
+    < id,
+  runAll = cmds -> n -> foldl (acc -> c -> step c acc) n cmds
 in
   show (runAll ["inc"; "inc"; "double"; "dec"; "nope"] 5)
 ```
 
 Output: `13`
 
-Each case returns a *function*, so `step c` is the operation to run and `step c acc` applies it. `5 → 6 → 7 → 14 → 13 → 13`. The final `other` case is the catch-all that makes an unknown command harmless.
+Each branch is a *function*, so `step c` is the operation to run and `step c acc` applies it. `5 → 6 → 7 → 14 → 13 → 13`. The chain of `if` reads the left pipe `<` as "else": the final `id` makes an unknown command harmless.
 
 </details>
 
 ---
 
-### Exercise 5.7 — List pattern vs tuple pattern
+### Exercise 5.7 — Your own type
 
-`[a; b]` and `[a, b]` look almost the same but constrain different things. Write a `shape` function that returns `1` for a 2-element list, `2` for a 2-tuple, and `0` for anything else, and use it to find out which of `[1; 2]`, `[1, 2]`, `7` and `[1; 2; 3]` fall into which case. Then swap the first two cases and explain the result.
+Declare a type for a traffic light, `type Light = Red | Amber | Green`, and write `next` that cycles Green → Amber → Red → Green. Then delete one case from `next` and read the error.
 
 <details>
 <summary>Solution</summary>
 
 ```
-let shape = { [a; b] -> 1, [a, b] -> 2, x -> 0 } in
-  show [shape [1; 2], shape [1, 2], shape 7, shape [1; 2; 3]]
+let
+  type Light = Red | Amber | Green,
+  next = { Green -> Amber, Amber -> Red, Red -> Green }
+in
+  show [next Green, next (next Green), next Red]
 ```
 
-Output: `[1, 2, 0, 2]`
+Output: `[Amber, Red, Green]`
 
-`[1; 2]` is `[1, [2, []]]`, so it matches the narrow list pattern first. `[1; 2; 3]` is also a 2-tuple at the top level (`[1, [2; 3]]`), so it lands in the tuple case — a list pattern pins the length, a tuple pattern does not.
+Without the `Red -> Green` case:
 
-Swapping the order makes the list case unreachable, because every 2-element list is also a 2-tuple:
-
-```
-let shape = { [a, b] -> 2, [a; b] -> 1 } in
-  show [shape [1; 2], shape [1, 2]]
+```text
+prog.th:3:12: this match does not cover every value
+  missing: Red
 ```
 
-Output: `[2, 2]`
-
-`[a; b]` is strictly narrower than `[a, b]`: it matches a subset of the same values, so it must come first.
+The compiler knows every constructor of `Light`, so it can name the one you forgot — which is the main reason to declare a type rather than encode the states as numbers.
 
 </details>

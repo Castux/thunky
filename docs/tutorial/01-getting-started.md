@@ -2,7 +2,9 @@
 
 Welcome to Thunky — a small, purely functional, lazily evaluated programming language. This tutorial assumes you know how to program (you've written loops, functions, variables in some language) but have no particular experience with functional or lazy styles. Those ideas will be introduced as you need them.
 
-Thunky is deliberately minimal. There are three runtime types: **numbers**, **tuples**, and **functions**. There are no variables, no loops, no classes, no mutation. A complete program is a single expression. This sounds limiting; by the end of this tutorial you will see it is not.
+Thunky is deliberately minimal. Three kinds of type are built in: **numbers**, **tuples**, and **functions**; everything else, lists and booleans included, is declared in Thunky itself. There are no variables, no loops, no classes, no mutation. A complete program is a single expression. This sounds limiting; by the end of this tutorial you will see it is not.
+
+Thunky is statically typed, but you will rarely write a type: the compiler infers the type of every expression and rejects an ill-typed program before it runs.
 
 ---
 
@@ -14,7 +16,7 @@ Save your code to a file (`.þ` or `.th` both work) and run it:
 thunky myprogram.þ
 ```
 
-Any output the program produces goes to standard output. Compilation errors are reported with source locations; runtime errors include a reduction trace showing where things went wrong.
+Any output the program produces goes to standard output. Compilation errors — syntax, unknown names, type errors — are reported with source locations, and the program does not run; runtime errors include a reduction trace showing where things went wrong.
 
 The rest of this chapter assumes you have Thunky installed and can run programs.
 
@@ -156,24 +158,16 @@ show [1, 2, 3]       -- a 3-element tuple
 ```
 
 ```
-show [42]            -- a 1-element tuple
-```
-
-```
-show []              -- the empty tuple
-```
-
-```
 show [1, [2, 3]]     -- a tuple containing a tuple
 ```
 
-Tuples are the only compound type. Lists, the subject of Chapter 4, are built from tuples. For now, use them to group values you want to print together:
+A tuple has at least two fields, and each field may have its own type. Lists, the subject of Chapter 4, are written with semicolons instead: `[1; 2; 3]`. For now, use tuples to group values you want to print together:
 
 ```
 show [add 3 4, mul 6 7, sub 1 10]    -- [7, 42, 9]
 ```
 
-When you `show` a tuple of numbers, they are printed with commas. When a tuple happens to be shaped like a list (which we haven't covered yet), it prints with semicolons.
+`show` prints a tuple with commas and a list with semicolons, so the two are never confused.
 
 ---
 
@@ -181,7 +175,7 @@ When you `show` a tuple of numbers, they are printed with commas. When a tuple h
 
 - A Thunky program is a single expression.
 - `show` prints a value and returns it.
-- The only primitive type is number; compound data is built with tuples `[a, b, c]`.
+- The only primitive type is number; tuples `[a, b, c]` group values; types are inferred and checked before the program runs.
 - Arithmetic builtins: `add`, `sub`, `mul`, `div`, `fdiv`, `mod`, `sqrt`.
 - Arguments are passed by juxtaposition: `add 3 4`.
 - Parentheses group expressions; they do not create tuples.

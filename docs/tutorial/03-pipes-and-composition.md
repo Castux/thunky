@@ -173,20 +173,27 @@ Output: `2`
 ## Using the standard library: `import`
 
 The examples from here on use functions like `map`, `filter` and `sort`. These
-are not builtins — they live in the standard library, which is **not imported
-automatically**. To reach them, put an import clause in front of your
+are not builtins — they live in the standard library, written in Thunky. Three
+of its modules, `core`, `list` and `maybe`, form the **prelude**, imported
+implicitly into every program:
+
+```
+[3; 1; 4; 1; 5; 9] > sort > show
+```
+
+Every other module must be named in an import clause in front of your
 expression:
 
 ```
-import list in
-  [3; 1; 4; 1; 5; 9] > sort > show
+import math in
+  [3; 1; 4; 1; 5; 9] > map negate > sort > show
 ```
 
-`import list in <expression>` makes the `list` module's names available for the
-whole expression, both qualified as `list.sort` and unqualified as `sort`. You
-can import several modules at once: `import list, math in …`. The library
-modules are `core`, `list`, `math`, `text`, `maybe`, `table`, `hashmap`, `comb`
-and `heap`; Chapter 12 tours them, and Chapter 14 covers writing your own.
+`import math in <expression>` makes the `math` module's names available for the
+whole expression, both qualified as `math.negate` and unqualified as `negate`.
+You can import several modules at once: `import math, text in …`. The other
+library modules include `text`, `table`, `hashmap`, `comb` and `heap`; Chapter
+12 tours them, and Chapter 14 covers writing your own.
 
 That is all you need for now — an import clause at the top, and the names are
 in scope.
@@ -198,7 +205,6 @@ in scope.
 Once you reach the chapters on lists (Chapters 4 and 8), pipes become indispensable. A pipeline like:
 
 ```
-import list in
 [3; 1; 4; 1; 5; 9]
   > filter (gt 2)
   > sort
@@ -209,7 +215,6 @@ import list in
 reads exactly as it executes. Without `>`:
 
 ```
-import list in
 show (take 4 (sort (filter (gt 2) [3; 1; 4; 1; 5; 9])))
 ```
 
@@ -335,25 +340,24 @@ The condition matters: *used once, innermost*. When the argument appears twice, 
 
 ### Exercise 3.5 — The two composes are the same function
 
-`f *> g` and `g <* f` should describe the same function. Verify it: with `f = mul 3` and `g = add 4`, check that both agree on `0`, `1`, `5` and `100`. (Use `list.map` and `equal`.)
+`f *> g` and `g <* f` should describe the same function. Verify it: with `f = mul 3` and `g = add 4`, check that both agree on `0`, `1`, `5` and `100`. (Use `map` and `equal`.)
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list in
 let
   f   = mul 3,
   g   = add 4,
   fwd = f *> g,
   bwd = g <* f
 in
-  show (list.map (x -> equal (fwd x) (bwd x)) [0; 1; 5; 100])
+  show (map (x -> equal (fwd x) (bwd x)) [0; 1; 5; 100])
 ```
 
 Output: `[1; 1; 1; 1]`
 
-Functions cannot be compared directly: `equal fwd bwd` is `0`, because equality on functions is identity, not behaviour. "Same function" therefore has to be tested pointwise, by applying both to a sample of inputs. The result prints with semicolons because `list.map` returns a list, not a tuple.
+`equal` returns a `Bool`, and `True` prints as `1`. Functions cannot be compared directly: `equal fwd bwd` is `False`, because equality on functions is identity, not behaviour. "Same function" therefore has to be tested pointwise, by applying both to a sample of inputs. The result prints with semicolons because `map` returns a list, not a tuple.
 
 </details>
 

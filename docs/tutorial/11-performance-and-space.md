@@ -10,7 +10,7 @@ None of this is premature optimisation. A Thunky program that is a hundred times
 
 "Evaluated" is not one thing. A value can be evaluated *a bit* or *all the way*, and every forcing operation in the language sits somewhere on that scale.
 
-**Weak head normal form** (WHNF) means: reduced just far enough that the outermost constructor is known. For a list, that means you know whether it is `[]` or a cons cell `[head, tail]` — and nothing about what is inside `head` or `tail`. For a number it means you have the number. For a function it means you have the closure.
+**Weak head normal form** (WHNF) means: reduced just far enough that the outermost constructor is known. For a list, that means you know whether it is `Empty` or a cons cell `List head tail` — and nothing about what is inside `head` or `tail`. For a number it means you have the number. For a function it means you have the closure.
 
 **Normal form** means: reduced all the way down. Every element, every element of every element, everything.
 
@@ -21,8 +21,8 @@ Here is the whole ladder:
 | Operation | Forces its subject to |
 |---|---|
 | name pattern `x -> ...` | nothing at all — it only binds |
-| tuple/list pattern `[h, t] -> ...` | WHNF: the shape of the outermost cell; `h` and `t` stay thunks |
-| number or string literal pattern | as far as the comparison needs — a number fully, a string down the spine and code points it inspects |
+| tuple or constructor pattern `[a, b] -> ...`, `List h t -> ...` | WHNF: the outermost cell or constructor; the fields stay thunks |
+| number pattern `0 -> ...` | the number, fully |
 | function position of an application | WHNF, until it is known to be a function |
 | arithmetic / comparison builtin | its numeric arguments, fully (a number's WHNF *is* its normal form) |
 | `seq a b` | WHNF of `a`; `b` is returned untouched |
@@ -33,9 +33,8 @@ Here is the whole ladder:
 You can watch the first two rungs directly. Give a list elements that announce themselves when forced, then match on it:
 
 ```
-import list in
 let xs = list.map peek [1; 2; 3] in
-  xs > { [h, t] -> add 1000 h } > show
+  xs > { List h _ -> add 1000 h, Empty -> 0 } > show
 ```
 
 Output:
@@ -45,12 +44,11 @@ Output:
 1001
 ```
 
-The pattern `[h, t]` forced `xs` only far enough to learn it is a cons cell — that printed nothing. Then `add` forced `h`, which printed `1`. The other two elements were never forced at all.
+The pattern `List h _` forced `xs` only far enough to learn it is a cons cell — that printed nothing. Then `add` forced `h`, which printed `1`. The other two elements were never forced at all.
 
 The far end of the ladder is just as observable. `seq` stops at WHNF; `eval` goes all the way:
 
 ```
-import list in
 let
   whnf = list.map show [1; 1; 1],
   full = list.map show [2; 2; 2]
@@ -81,7 +79,7 @@ seq a b
 
 forces `a` to weak head normal form, throws the result away, and returns `b` — unevaluated. It is the language's one strictness primitive: the only way to say "compute this now" without also saying "compute all of it" (`eval`) or "and print it" (`show`).
 
-It is worth being clear that `seq` is a builtin for **speed, not for expressiveness**. You could write it yourself. A literal pattern has to force its subject in order to test it, and it does so even when the case that eventually matches is a later catch-all:
+It is worth being clear that `seq` is a builtin for **speed, not for expressiveness**. You could write it yourself. A number pattern has to force its subject in order to test it, and it does so even when the case that eventually matches is a later catch-all:
 
 ```
 let
@@ -98,7 +96,7 @@ Output:
 forced
 ```
 
-The `42` printed because the `0 ->` case had to force `x` to compare it against `0`. It did not match, so the `anything ->` case ran and returned `b` — still a thunk — which `write` then forced. That is exactly `seq`'s contract. `seq` exists as a primitive only because this version costs an extra closure application and match on every step, which matters in a fold that runs millions of times.
+The `42` printed because the `0 ->` case had to force `x` to compare it against `0`. It did not match, so the `anything ->` case ran and returned `b` — still a thunk — which `write` then forced. That is exactly `seq`'s contract, restricted to numbers (a pattern fixes its argument's type, while `seq : a -> b -> b` takes anything). `seq` exists as a primitive only because this version costs an extra closure application and match on every step, which matters in a fold that runs millions of times.
 
 ---
 
@@ -141,7 +139,6 @@ Exactly a factor of two, because exactly twice the work was done. Nothing about 
 The same rule applies inside a function body. A function body is a template: each application instantiates it, creating fresh thunks. Two occurrences of a sub-expression in the body are recomputed on every call — unless you bind them:
 
 ```
-import list in
 let score = n -> let s = list.range 1 n > list.sum in add s (mul 2 s) in
   show (score 100000)
 ```
@@ -162,8 +159,8 @@ The other classic failure mode is a lazily accumulated fold. Chapter 10's Exerci
 
 ```thunky-static
 foldl = f -> acc -> {
-	[] -> acc,
-	[h,t] -> foldl f (f acc h) t
+	Empty -> acc,
+	List h t -> foldl f (f acc h) t
 }
 ```
 
@@ -179,8 +176,8 @@ a chain of 200000 nested unevaluated applications, and only the final `show` col
 
 ```thunky-static
 foldlStrict = f -> acc -> seq acc {
-	[] -> acc,
-	[h,t] -> foldlStrict f (f acc h) t
+	Empty -> acc,
+	List h t -> foldlStrict f (f acc h) t
 }
 ```
 
@@ -189,8 +186,7 @@ The incoming accumulator is forced *before* the case lambda is even applied to t
 Measure it. Lazy:
 
 ```
-import list in
-  list.range 0 200000 > list.foldl add 0 > show
+list.range 0 200000 > list.foldl add 0 > show
 ```
 
 Output: `19999900000`
@@ -198,8 +194,7 @@ Output: `19999900000`
 Strict:
 
 ```
-import list in
-  list.range 0 200000 > list.foldlStrict add 0 > show
+list.range 0 200000 > list.foldlStrict add 0 > show
 ```
 
 Output: `19999900000`
@@ -217,8 +212,7 @@ elements    foldl        foldlStrict
 Notice that the gap is not a constant factor — it widens. At 200000 elements `foldl` is 1.7× slower; at two million it is still about 1.7×, but at five million it stops being a factor at all. This program does not finish:
 
 ```thunky-static
-import list in
-  list.range 0 5000000 > list.foldl add 0 > show
+list.range 0 5000000 > list.foldl add 0 > show
 ```
 
 ```text
@@ -248,7 +242,6 @@ An honest accounting. Laziness is not free, and these are the places you pay:
 **`show` and `eval` force everything.** They are normal-form operations, and on a large structure that means the entire structure — built, forced, and held live while it is printed. Compare:
 
 ```
-import list in
 let xs = list.range 1 100000 > list.map (x -> mul x x) in
   seq xs 'the head cell is built; nothing inside it is' > write
 ```
@@ -256,7 +249,6 @@ let xs = list.range 1 100000 > list.map (x -> mul x x) in
 Output: `the head cell is built; nothing inside it is` — in about 0.04 s.
 
 ```
-import list in
 let xs = list.range 1 100000 > list.map (x -> mul x x) in
   eval xs > list.length > show
 ```
@@ -287,7 +279,7 @@ The order matters: (1) is a correctness-of-thinking issue you should apply alway
 
 - **WHNF** = outermost constructor known. **Normal form** = forced all the way down. Every operation forces to one or the other; know which.
 - Name patterns force nothing; structure patterns force one cell; arithmetic forces numbers; `seq` forces to WHNF; `show`, `string` and `eval` force to normal form; `peek` forces to a bounded normal form.
-- `seq a b` forces `a` to WHNF and returns `b`. It is a builtin for speed only — a literal pattern with a catch-all does the same thing.
+- `seq a b` forces `a` to WHNF and returns `b`. It is a builtin for speed only — a number pattern with a catch-all does the same thing, on numbers.
 - Sharing is **per binding, not per call**: each occurrence of an expression is its own thunk. Two occurrences, twice the work.
 - `foldl` on a long list builds an O(n) chain of live thunks; `foldlStrict` runs in constant space. The difference goes from a factor to a cliff as the list grows.
 - Laziness costs thunk allocation, invites accumulator leaks, and turns `show`/`eval` into whole-structure operations. `peek` is the bounded alternative.
@@ -310,7 +302,6 @@ Write one program that does all three, in that order, and finishes by displaying
 <summary>Solution</summary>
 
 ```
-import list in
 let
   xs = list.map peek [1; 2; 3],
   ys = list.map peek [4; 5; 6],
@@ -348,8 +339,7 @@ Then write it a second way, with the `seq` wrapping the recursive call instead o
 The library's placement — force the accumulator, *then* hand the case lambda the list:
 
 ```
-import list in
-let strictSum = acc -> seq acc { [] -> acc, [h, t] -> strictSum (add acc h) t } in
+let strictSum = acc -> seq acc { Empty -> acc, List h t -> strictSum (add acc h) t } in
   list.range 0 200000 > strictSum 0 > show
 ```
 
@@ -358,8 +348,7 @@ Output: `19999900000`
 The obvious placement — force the accumulator inside the cons case, wrapping the recursive call:
 
 ```
-import list in
-let strictSum = acc -> { [] -> acc, [h, t] -> seq acc (strictSum (add acc h) t) } in
+let strictSum = acc -> { Empty -> acc, List h t -> seq acc (strictSum (add acc h) t) } in
   list.range 0 200000 > strictSum 0 > show
 ```
 
@@ -394,7 +383,6 @@ Run it at `n = 100000`, then fix it, then time both.
 As written — the sum appears twice in the body, so it is two thunks and two traversals, on every call:
 
 ```
-import list in
 let score = n -> add (list.range 1 n > list.sum) (mul 2 (list.range 1 n > list.sum)) in
   show (score 100000)
 ```
@@ -404,7 +392,6 @@ Output: `14999850000`
 With the sub-expression named, a nested `let` shares it within the call:
 
 ```
-import list in
 let score = n -> let s = list.range 1 n > list.sum in add s (mul 2 s) in
   show (score 100000)
 ```
@@ -436,8 +423,7 @@ Which fold goes where, and why can neither swap for the other?
 Building a list: `foldr`, because a lazy combiner never demands the rest of the fold.
 
 ```
-import list in
-let myMap = f -> list.foldr (x -> rest -> [f x, rest]) [] in
+let myMap = f -> list.foldr (x -> rest -> List (f x) rest) [] in
   list.upFrom 1 > myMap (mul 3) > list.take 6 > show
 ```
 
@@ -446,14 +432,13 @@ Output: `[3; 6; 9; 12; 15; 18]`
 Reducing to one strict value: `foldlStrict`, because `add` is strict in the accumulator and the list is long.
 
 ```
-import list in
 let mySum = list.foldlStrict add 0 in
   list.range 0 200000 > mySum > show
 ```
 
 Output: `19999900000`
 
-They cannot swap. `foldr` here returns `[f x, <thunk>]` after looking at exactly one cell, so `take 6` never demands the seventh — that is what makes it work on `upFrom 1`. But `foldr add 0` over a long list builds the same O(n) chain `foldl` does, because `add` cannot produce anything without both operands. Conversely `foldlStrict` must reach the end of the list before it returns anything at all, so it can never touch an infinite one.
+They cannot swap. `foldr` here returns `List (f x) <thunk>` after looking at exactly one cell, so `take 6` never demands the seventh — that is what makes it work on `upFrom 1`. But `foldr add 0` over a long list builds the same O(n) chain `foldl` does, because `add` cannot produce anything without both operands. Conversely `foldlStrict` must reach the end of the list before it returns anything at all, so it can never touch an infinite one.
 
 The rule: **`foldr` to build, `foldlStrict` to reduce, plain `foldl` for short lists where neither matters.**
 
@@ -475,7 +460,6 @@ Fix it with `seq`, so that the header prints first and then the sum of `1..10000
 <summary>Solution</summary>
 
 ```
-import list in
 let
   header = write 'sum:',
   result = list.range 1 100000 > list.sum

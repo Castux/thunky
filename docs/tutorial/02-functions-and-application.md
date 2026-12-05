@@ -72,7 +72,13 @@ let add3 = x -> y -> z -> add x (add y z) in
 
 `add3 10 20 30` is parsed as `((add3 10) 20) 30`. `add3 10` returns a function that expects `y`; that result applied to `20` returns a function that expects `z`; and so on.
 
-This pattern — a function returning a function — is called **currying**. All multi-argument functions in Thunky are curried, including the builtins.
+This pattern — a function returning a function — is called **currying**. All multi-argument functions in Thunky are curried, including the builtins. The inferred type says so: `thunky --dump-types` reports
+
+```text
+add3 : Number -> Number -> Number -> Number
+```
+
+where `->` associates to the right, `Number -> (Number -> (Number -> Number))`.
 
 You may have noticed that `add`, `mul`, etc. take their arguments this way too. `add 3 4` is `(add 3) 4`. `add 3` is a perfectly valid, partially-applied function.
 
@@ -113,10 +119,10 @@ The arithmetic builtins are ordered so that partial application produces useful 
 | `sub 1 x` | `x - 1`                      | `sub 1` = "decrement"    |
 | `div 2 x` | `x ÷ 2`                      | `div 2` = "halve"        |
 | `mod 10 x`| `x mod 10`                   | `mod 10` = "last digit"  |
-| `lt 0 x`  | `x < 0` → returns 1 or 0    | `lt 0` = "is negative"   |
+| `lt 0 x`  | `x < 0` → `True` or `False` | `lt 0` = "is negative"   |
 | `gte 18 x`| `x ≥ 18`                     | `gte 18` = "is adult"    |
 
-The comparison builtins (`lt`, `lte`, `gt`, `gte`, `eq`, `neq`) return `1` for true and `0` for false. There is no boolean type — `0` is false, `1` is true (Chapter 5 uses this for conditionals).
+The comparison builtins (`lt`, `lte`, `gt`, `gte`, `eq`, `neq`) return a `Bool`: `True` or `False` (Chapter 5 branches on them). A `Bool` is not a number — `add 1 (lt 0 x)` is a type error — but at run time `True` and `False` are represented as `1` and `0`, which is what `show` prints.
 
 ---
 
@@ -134,7 +140,7 @@ let twice = f -> x -> f (f x) in
   show (twice (add 3) 10)   -- 16
 ```
 
-`apply` takes a function `f` and a value `x`, and applies `f` to `x`. `twice f x` applies `f` to `x` twice.
+`apply` takes a function `f` and a value `x`, and applies `f` to `x`. `twice f x` applies `f` to `x` twice. Neither cares what `x` is, and the inferred types say so with type variables: `apply : (a -> b) -> a -> b`, `twice : (a -> a) -> a -> a`. Each use picks its own `a` and `b`.
 
 This is the basis of **higher-order functions**: functions that take or return other functions. The list library (Chapter 8) is full of them — `map`, `filter`, `foldr`, etc.
 
@@ -160,7 +166,7 @@ in
 
 ## A note on naming
 
-Thunky identifiers can contain letters, digits, and underscores, and must start with a letter or underscore. By convention, function names are `camelCase` and module-level bindings are lowercase.
+Thunky identifiers can contain letters, digits, and underscores, and must start with a letter or underscore. An identifier with an uppercase initial names a type or a constructor (`Number`, `True`), so every value name starts lowercase; `_` alone is a wildcard that binds nothing. By convention, function names are `camelCase`.
 
 ---
 
@@ -220,19 +226,19 @@ Output: `[32, 212, 98.6]`
 
 ### Exercise 2.3 — Predicate factories
 
-Write a function `between` that takes a lower bound `lo`, an upper bound `hi`, and a number `x`, and returns `1` if `lo ≤ x ≤ hi`, `0` otherwise. Use `mul` to combine the two comparisons (since `1 * 1 = 1` and anything times `0` is `0`).
+Write a function `between` that takes a lower bound `lo`, an upper bound `hi`, and a number `x`, and returns `True` if `lo ≤ x ≤ hi`, `False` otherwise. Combine the two comparisons with `and : Bool -> Bool -> Bool`.
 
 <details>
 <summary>Solution</summary>
 
 ```
-let between = lo -> hi -> x -> mul (gte lo x) (lte hi x) in
+let between = lo -> hi -> x -> and (gte lo x) (lte hi x) in
   show [between 0 10 5, between 0 10 15, between 0 10 0]
 ```
 
-Output: `[1, 0, 1]`
+Output: `[1, 0, 1]` — `True` and `False` print as `1` and `0`.
 
-Note: `gte lo x` tests `x ≥ lo` (threshold-first), and `lte hi x` tests `x ≤ hi`.
+Note: `gte lo x` tests `x ≥ lo` (threshold-first), and `lte hi x` tests `x ≤ hi`. The inferred type is `between : Number -> Number -> Number -> Bool`.
 
 </details>
 

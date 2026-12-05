@@ -2,14 +2,16 @@
 
 Thunky ships with a standard library embedded in the binary — no installation needed. This chapter walks through each module with enough detail to use it effectively.
 
-Import modules explicitly:
+`core`, `list` and `maybe` form the **prelude**: every program imports them implicitly. Every other module is imported explicitly:
 
 ```thunky-static
-import core, list, math in
+import math, text in
   ...
 ```
 
-Names from imported modules are available unqualified (just `map`, `sort`, etc.) and also qualified (`list.map`, `list.sort`). When two modules export the same name, the later import wins for unqualified access; use qualified names to disambiguate.
+A module's bindings, types and constructors are available unqualified (`map`, `sort`, `Some`) and also qualified (`list.map`, `maybe.Some`). When two modules export the same name, the later import wins for unqualified access; use qualified names to disambiguate.
+
+Every binding below has a type, listed in the Type column of [the language reference](../LANGUAGE.md#16-standard-library); `thunky --dump-types` prints the inferred types of your own program's bindings in the same form.
 
 ---
 
@@ -20,7 +22,6 @@ Names from imported modules are available unqualified (just `map`, `sort`, etc.)
 ### Identity and composition
 
 ```
-import core in
 show [
   core.id 42,                -- 42 (identity function)
   (core.compose (mul 2) (add 1)) 5,  -- mul 2 (add 1 5) = 12
@@ -35,7 +36,7 @@ show [
 ### `const` and `on`
 
 ```
-import core, math in
+import math in
 let
   alwaysFive = core.const 5,
   compareByAbs = core.on lt math.abs    -- compare by absolute value
@@ -52,7 +53,6 @@ in
 run *two* functions over the *same* argument and combine the results.
 
 ```
-import core, list in
 let mean = core.fork fdiv list.length list.sum in
 show [
   core.ap add (mul 2) 5,    -- add 5 (mul 2 5) = 15
@@ -71,18 +71,17 @@ least as often, when it is not.
 ### Conditionals
 
 ```
-import core, maybe in
 show [
-  core.if 1 "yes" "no",             -- "yes"
-  core.if 0 "yes" "no",             -- "no"
+  core.if True "yes" "no",          -- "yes"
+  core.if False "yes" "no",         -- "no"
   -- the first true branch, or the last value
-  core.if 0 10 < core.if 0 20 < core.if 1 30 < 99,
-  -- some x when the condition holds, none otherwise
-  maybe.when 0 10
+  core.if False 10 < core.if False 20 < core.if True 30 < 99,
+  -- Some x when the condition holds, None otherwise
+  maybe.when False 10
 ]
 ```
 
-`core.if cond t f` — selects `t` if `cond = 1`, `f` if `cond = 0`. Runtime error for any other value.
+`core.if cond t f` — selects `t` if `cond` is `True`, `f` if it is `False`. The condition is a `Bool`: `core.if 1 …` is a type error, and so are branches `t` and `f` of different types.
 
 For more than two branches, chain `if` with the left pipe `<`:
 
@@ -94,33 +93,30 @@ if cond1 val1
 
 `a < b < c` is `a (b c)`, so each `if` receives the rest of the chain as its else branch: this is `if cond1 val1 (if cond2 val2 default)` without the nesting. Each condition is tested in turn and the first true one wins; conditions after it are never evaluated, and neither are the values of branches that lose. Operators do not mix within one chain, so a branch value that contains a `>` pipe needs parentheses.
 
-`maybe.when cond x` is the one-branch conditional that yields a `maybe`: `some x` if `cond` holds, `none` otherwise. For several branches with a `maybe` result, wrap each value and end the `if` chain with `none`: `if c1 (some x1) < if c2 (some x2) < none`.
+`maybe.when cond x` is the one-branch conditional that yields a `Maybe`: `Some x` if `cond` holds, `None` otherwise. For several branches with a `Maybe` result, wrap each value and end the `if` chain with `None`: `if c1 (Some x1) < if c2 (Some x2) < None`.
 
 ### Boolean logic
 
 ```
-import core in
 show [
-  core.and 1 1,    -- 1
-  core.and 1 0,    -- 0
-  core.or  0 1,    -- 1
-  core.not 1       -- 0
+  core.and True True,     -- 1
+  core.and True False,    -- 0
+  core.or  False True,    -- 1
+  core.not True           -- 0
 ]
 ```
 
-`and` and `or` are short-circuiting: if the first argument determines the result, the second is not evaluated. This is pure laziness — not a special instruction.
+The comparison builtins return a `Bool`, and `show` prints one as its run-time representation, `1` or `0`. `and` and `or` are short-circuiting: if the first argument determines the result, the second is not evaluated. This is pure laziness — not a special instruction.
 
 ### Tuple accessors
 
 ```
-import core in
 show [core.first [10, 20], core.second [10, 20]]    -- [10, 20]
 ```
 
 ### `curry` and `uncurry`
 
 ```
-import core in
 let
   sumPair = core.uncurry add,    -- takes a 2-tuple instead of two args
   addCurried = core.curry ([x, y] -> add x y)
@@ -165,76 +161,74 @@ Rounding functions: `math.floor`, `math.ceil`, `math.trunc`, `math.round`.
 
 ## `maybe` — optional values
 
-`maybe` gives you a type-safe way to represent "a value that might not be there", avoiding the need for sentinel values like `-1` or `null`.
+`maybe` represents "a value that might not be there", avoiding sentinel values like `-1` or `null`. It declares
 
-A maybe value is either:
-- `maybe.none` — absent (`[]`, the empty tuple)
-- `maybe.some x` — present (`[x]`, a one-element tuple)
+```thunky-static
+type Maybe a = None | Some a
+```
 
-Since these are just tuples, you can pattern match on them directly:
+so a value of type `Maybe a` is either `None` (absent) or `Some x` (present). The type is distinct from `a`: a `Maybe Number` cannot be passed where a `Number` is expected, so the absent case cannot be forgotten. You take one apart by matching its constructors, and the match must cover both:
 
 ```
-import maybe in
 let
-  result = maybe.some 42
+  result = Some 42
 in
-  show < { [] -> "nothing", [x] -> add x 1 } result    -- 43
+  show < { None -> 0, Some x -> add x 1 } result    -- 43
 ```
 
 ### Constructors and predicates
 
 ```
-import maybe in
 show [
-  maybe.none,             -- []
-  maybe.some 99,          -- [99]
-  maybe.isSome (maybe.some 1),  -- 1
-  maybe.isNone maybe.none       -- 1
+  None,                   -- None
+  Some 99,                -- Some 99
+  maybe.isSome (Some 1),  -- 1
+  maybe.isNone None       -- 1
 ]
 ```
+
+`Some` is an ordinary function too: `map Some [1; 2]` is `[Some 1; Some 2]`.
 
 ### Transforming maybe values
 
 ```
-import maybe in
 show [
-  maybe.fmap (mul 2) (maybe.some 5),   -- [10]  (applied inside)
-  maybe.fmap (mul 2) maybe.none,       -- []    (propagated)
-  maybe.default 0 (maybe.some 42),     -- 42    (extract or default)
-  maybe.default 0 maybe.none           -- 0
+  maybe.fmap (mul 2) (Some 5),   -- Some 10  (applied inside)
+  maybe.fmap (mul 2) None,       -- None     (propagated)
+  maybe.default 0 (Some 42),     -- 42       (extract or default)
+  maybe.default 0 None           -- 0
 ]
 ```
 
-`fmap f m` — applies `f` to the value inside `some`, propagates `none`.
+`fmap f m` — applies `f` to the value inside `Some`, propagates `None`.
 
-`default def m` — extracts the value from `some`, or returns `def` if `none`.
+`default def m` — extracts the value from `Some`, or returns `def` if `None`.
 
 ### Chaining: `andThen`
 
-`andThen f m` applies `f` to the value in `some`, or propagates `none`:
+`andThen f m` applies `f` to the value in `Some`, or propagates `None`; `f` itself returns a `Maybe`:
 
 ```
-import maybe in
 let
-  safeHead = { [] -> maybe.none, [h, t] -> maybe.some h },
-  safeDiv = x -> y -> { 0 -> maybe.none, n -> maybe.some (fdiv n x) } y
+  safeHead = { Empty -> None, List h _ -> Some h },
+  safeDiv = x -> y -> { 0 -> None, n -> Some (fdiv n x) } y
 in
   show [
-    safeHead [10; 20; 30] > maybe.andThen (safeDiv 100),  -- [10]
-    safeHead []           > maybe.andThen (safeDiv 100)   -- []
+    safeHead [10; 20; 30] > maybe.andThen (safeDiv 100),  -- Some 10
+    safeHead []           > maybe.andThen (safeDiv 100)   -- None
   ]
 ```
 
-`andThen` is the maybe equivalent of "and then, if that succeeded, do this". It chains operations that might fail without nested if-checks.
+`andThen` is the `Maybe` equivalent of "and then, if that succeeded, do this". It chains operations that might fail without nested if-checks.
 
 ### Where maybe values come from
 
 Many standard library functions return maybes:
 
-- `list.find p xs` — `some x` for the first match, or `none`
+- `list.find p xs` — `Some x` for the first match, or `None`
 - `list.headSafe xs`, `list.tailSafe xs`, etc.
-- `list.lookup key assoc` — `some value` or `none`
-- `table.get key t` — `some value` or `none`
+- `list.lookup key assoc` — `Some value` or `None`
+- `table.get key t`, `hashmap.get key m`, `json.parse s` — `Some value` or `None`
 
 ---
 
@@ -247,7 +241,6 @@ You have already seen most of `list` in Chapters 4 and 8. Here are the parts not
 `flatMap f xs` maps `f` over `xs` and concatenates the results:
 
 ```
-import list in
 show (list.flatMap (x -> [x; mul x 10]) [1; 2; 3])
 ```
 
@@ -257,11 +250,10 @@ Useful when each element produces a variable-length output.
 
 ### `mapFilter`
 
-`mapFilter f xs` maps `f` over `xs`; `f` returns a `maybe`. Elements where `f` returns `none` are dropped; `some x` contributes `x`:
+`mapFilter f xs` maps `f` over `xs`; `f` returns a `Maybe`. Elements where `f` returns `None` are dropped; `Some x` contributes `x`:
 
 ```
-import list, maybe in
-let safeRecip = { 0 -> maybe.none, x -> maybe.some (fdiv x 1) } in
+let safeRecip = { 0 -> None, x -> Some (fdiv x 1) } in
   show (list.mapFilter safeRecip [1; 0; 2; 0; 4])
 ```
 
@@ -272,7 +264,6 @@ Output: `[1; 0.5; 0.25]` — zeros are dropped automatically.
 Running totals:
 
 ```
-import list in
 show [
   list.scanl add 0 [1; 2; 3; 4],    -- [0; 1; 3; 6; 10] (running sum)
   list.scanr add 0 [1; 2; 3; 4]     -- [10; 9; 7; 4; 0]
@@ -286,21 +277,19 @@ show [
 Groups consecutive elements with the same classifier:
 
 ```
-import list in
 show (list.groupBy equal [1; 1; 2; 2; 3; 1; 1])
 ```
 
-Output: `[[1; 1]; [2; 2]; [3;]; [1; 1]]`
+Output: `[[1; 1]; [2; 2]; [3]; [1; 1]]`
 
-`groupBy f xs` groups consecutive runs where `f head element = 1`.
+`groupBy f xs` groups consecutive runs where `f head element` is `True`.
 
 ### `spans`, `tails`, `inits`
 
 ```
-import list in
 show [
-  list.tails [1; 2; 3],    -- [[1; 2; 3]; [2; 3]; [3;]; []]
-  list.inits [1; 2; 3]     -- [[]; [1;]; [1; 2]; [1; 2; 3]]
+  list.tails [1; 2; 3],    -- [[1; 2; 3]; [2; 3]; [3]; []]
+  list.inits [1; 2; 3]     -- [[]; [1]; [1; 2]; [1; 2; 3]]
 ]
 ```
 
@@ -311,7 +300,6 @@ show [
 `partition p xs` returns `[matching, rest]`:
 
 ```
-import list in
 show (list.partition (gt 3) [1; 2; 3; 4; 5])    -- [[4; 5], [1; 2; 3]]
 ```
 
@@ -322,12 +310,11 @@ Both halves are lists. This is more efficient than calling `filter` twice.
 All the lazy list generators:
 
 ```
-import list in
 show [
   list.take 5 (list.upFrom 1),       -- [1; 2; 3; 4; 5]
   list.take 5 (list.downFrom 10),    -- [10; 9; 8; 7; 6]
   list.take 6 (list.cycle [1; 2; 3]),-- [1; 2; 3; 1; 2; 3]
-  list.take 4 (list.repeat "x")      -- ["x"; "x"; "x"; "x"]
+  list.take 4 (list.repeat 0)        -- [0; 0; 0; 0]
 ]
 ```
 
@@ -374,12 +361,13 @@ show [
 ### Building a message with `format`
 
 Assembling a line out of `flatten` and `string` gets noisy as soon as there is
-more than one value in it. `format` takes a template instead: `%s` inserts a
-value that is already a string, `%v` inserts any value rendered with `string`.
+more than one value in it. `format` takes a template instead, and a list of
+strings: each `%s` inserts the next one. A list holds values of one type, so
+anything that is not already a string is rendered with `string` first.
 
 ```
 import text in
-text.format "%s scored %v out of %v" ["Ada"; 449; 461] > write
+text.format "%s scored %s out of %s" ["Ada"; string 449; string 461] > write
 ```
 
 Output:
@@ -388,14 +376,14 @@ Output:
 Ada scored 449 out of 461
 ```
 
-Any `%` that does not begin `%s` or `%v` is an ordinary character, so `"5% of"`
-needs nothing special; write `%%s` or `%%v` for those two characters literally.
+Any `%` that does not begin `%s` is an ordinary character, so `"5% of"`
+needs nothing special; write `%%s` for those two characters literally.
 Since string literals may span lines, one template can hold a whole block:
 
 ```
 import text in
 text.format "sample:  %s
-%v characters, %v distinct" ["abracadabra"; 11; 5] > write
+%s characters, %s distinct" ["abracadabra"; string 11; string 5] > write
 ```
 
 Output:
@@ -408,12 +396,11 @@ sample:  abracadabra
 ### Printing lists and tables
 
 A program that ends by printing several lines does not need to write them one at
-a time. `writeList` prints one element per line, turning numbers into digits and
-leaving strings alone:
+a time. `writeList` prints one string per line; other values go through `string`:
 
 ```
 import text in
-text.writeList ["first"; "second"; 42]
+text.writeList ["first"; "second"; string 42]
 ```
 
 Output:
@@ -431,9 +418,9 @@ entry. Columns that hold only numbers are right-aligned:
 import text in
 text.writeTable [
   ["word"; "count"];
-  ["the"; 1204];
-  ["quick"; 37];
-  ["extraordinarily"; 5]
+  ["the"; string 1204];
+  ["quick"; string 37];
+  ["extraordinarily"; string 5]
 ]
 ```
 
@@ -446,9 +433,9 @@ quick            37
 extraordinarily  5
 ```
 
-Each row is a list of cells, written with semicolons — `["the"; 1204]`. As
-Chapter 4 describes, `["x", "y"]` is the same value as the list `["x"; 121]`,
-so the separator is what selects a row of two cells.
+Each row is a list of string cells, written with semicolons —
+`["the"; string 1204]`. With a comma, `["the", "x"]` would be a pair, not a
+row, and the call would not type-check.
 
 A column is right-aligned when every cell in it reads as a number. `"count"` is
 text, so that column is left-aligned here; a table without the header row would
@@ -473,7 +460,7 @@ show [
 ### Parsing
 
 ```
-import list, text in
+import text in
 show [
   text.stringToInt "123",                 -- 123
   text.stringToFloat "3.14",              -- 3.14
@@ -487,7 +474,7 @@ show [
 ### A practical example: CSV row parser
 
 ```
-import text, list in
+import text in
 let parseCSV = row -> text.split "," row > list.map text.trim in
   parseCSV "  Alice , 30 , engineer " > list.map write > eval
 ```
@@ -507,22 +494,22 @@ as its list of code points. `write` prints them as text.
 
 ## `table` — association lists
 
-A table is a list of `[key, value]` pairs. Keys are compared with structural equality.
+A table is a list of `[key, value]` pairs, `alias Table k v = List [k, v]`. Keys are compared with structural equality. Like any list it is homogeneous — every key has one type, every value another — so a record whose fields have different types is a tuple or a declared type, not a table.
 
 ```
 import table in
 
 let
   t = table.empty
-    > table.set "name" "Alice"
-    > table.set "age"  30
-    > table.set "role" "engineer"
+    > table.set "ada" 449
+    > table.set "bob" 312
+    > table.set "cy"  461
 in
   show [
-    table.get "name" t,              -- ["Alice"]
-    table.getOr "unknown" "city" t,  -- "unknown"
-    table.keys t,                    -- ["role"; "age"; "name"]
-    table.containsKey "age" t        -- 1
+    table.get "ada" t,           -- Some 449
+    table.getOr 0 "dan" t,       -- 0
+    table.values t,              -- [461; 312; 449]
+    table.containsKey "bob" t    -- 1
   ]
 ```
 
@@ -553,18 +540,18 @@ import hashmap in
 
 let
   h = hashmap.empty
-    > hashmap.set "name" "Alice"
-    > hashmap.set "age"  30
-    > hashmap.set "role" "engineer"
+    > hashmap.set "ada" 449
+    > hashmap.set "bob" 312
+    > hashmap.set "cy"  461
 in
   show [
-    hashmap.get "name" h,       -- ["Alice"]  (some)
-    hashmap.getOr 0 "age" h,    -- 30
-    hashmap.get "city" h        -- []          (none)
+    hashmap.get "ada" h,        -- Some 449
+    hashmap.getOr 0 "bob" h,    -- 312
+    hashmap.get "dan" h         -- None
   ]
 ```
 
-Results from `get` are `maybe` values — the same `[x]` / `[]` convention as the rest of the library.
+Results from `get` are `Maybe` values, like the rest of the library's lookups. The map itself is a `HashMap k v`, a declared tree type (`Tip | Bin …`); go through the functions below rather than its constructors.
 
 ### API
 
@@ -573,7 +560,7 @@ Results from `get` are `maybe` values — the same `[x]` / `[]` convention as th
 | `empty` | the empty hashmap |
 | `singleton k v` | single-entry hashmap |
 | `fromList pairs` | build from `[[k, v]; ...]` list |
-| `get k m` | `some v` if `k` is present, `none` otherwise |
+| `get k m` | `Some v` if `k` is present, `None` otherwise |
 | `getOr def k m` | value for `k`, or `def` if absent |
 | `set k v m` | insert or replace the entry for `k` (O(log n)) |
 | `remove k m` | remove the entry for `k` (O(log n)) |
@@ -588,7 +575,7 @@ Results from `get` are `maybe` values — the same `[x]` / `[]` convention as th
 Tallying occurrences is the canonical hashmap pattern:
 
 ```
-import hashmap, list, text in
+import hashmap, text in
 
 let
   tally  = list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
@@ -615,7 +602,7 @@ Both modules use `equal` for key comparison so they support the same key types. 
 ## `comb` — combinatorics
 
 ```
-import list, comb in
+import comb in
 show [
   comb.choose 2 [1; 2; 3; 4],         -- all 2-element subsets, as lists [a; b]
   comb.pairs [1; 2; 3; 4],             -- the same selections, as tuples [a, b]
@@ -626,7 +613,7 @@ show [
 
 `subsets l` — the power set (all subsets, shortest first).
 
-`pairs` and `cross` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so `choose 2` elements need the list pattern `[a; b]`.
+`pairs` and `cross` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so its results are taken apart with `List` patterns, and the match must also cover the shorter lists the type allows (Exercise 12.8).
 
 These operations can produce exponentially many results, so use `take` if you only need a few.
 
@@ -637,7 +624,7 @@ These operations can produce exponentially many results, so use `take` if you on
 A leftist heap provides O(log n) insertion, merge, and pop.
 
 ```
-import heap, list in
+import heap in
 
 let
   h = [5; 2; 8; 1; 9; 3] > heap.fromList gt    -- min-heap (gt comparator)
@@ -649,7 +636,7 @@ in
   ]
 ```
 
-Comparator semantics: `cmp a b = 1` means `a` beats `b` (goes to root).
+A heap is a `Heap a`, declared as `Leaf | Node rank value left right`. Comparator semantics: `cmp a b = True` means `a` beats `b` (goes to root).
 - `lt` → max-heap (largest at root)
 - `gt` → min-heap (smallest at root)
 
@@ -680,7 +667,8 @@ import bit, text in
 ```
 
 **`big`** — arbitrary-precision integers and floats, for when 2⁵³ is not enough.
-Values are opaque: build them with `intFromNumber` / `intFromString`, combine
+Values have their own types, `BigInt` and `BigFloat`, so they cannot be mixed
+up with plain numbers: build them with `intFromNumber` / `intFromString`, combine
 them with `intAdd` and friends, and read them back with `intToString`.
 
 ```
@@ -692,19 +680,20 @@ That is 2¹⁰⁰ exactly, all thirty-one digits of it. `big` also carries float
 a chosen precision — `floatSqrt`, `floatDiv`, `floatToString` — which is how the
 Project Euler solutions that need a thousand digits of a square root get them.
 
-**`json`** — a parser and printer. A parsed value is a tagged 2-tuple —
-`["number", n]`, `["object", pairs]`, and so on — so a JSON document is ordinary
-Thunky data you can pattern-match on. `get`, `at` and `path` reach into it
-without unpacking the tags by hand. Both `parse` and the accessors return
-maybe values, since either can fail, which is why `maybe.value` appears twice
-here.
+**`json`** — a parser and printer. A parsed value is a `Json`, a declared type
+with one constructor per JSON type — `JNumber n`, `JObject pairs`, and so on —
+so a JSON document is ordinary Thunky data you can pattern-match on, and a match
+that forgets a case does not compile. `get`, `at` and `path` reach into it
+without matching by hand; a `path` is a list of steps, `Key "name"` or
+`Index 1`. Both `parse` and the accessors return `Maybe` values, since either
+can fail, which is why `maybe.value` appears twice here.
 
 ```
-import json, maybe, text in
+import json, text in
 let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > maybe.value in
 [
-  json.path ["name";] doc > maybe.value > json.stringify;      -- "Ada"
-  json.path ["scores"; 1] doc > maybe.value > json.stringify   -- 9
+  json.path [Key "name"] doc > maybe.value > json.stringify;              -- "Ada"
+  json.path [Key "scores"; Index 1] doc > maybe.value > json.stringify    -- 9
 ] > text.unlines > write
 ```
 
@@ -722,7 +711,7 @@ The full interface of all three is in
 |--------|-----------------|
 | `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix` |
 | `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, rounding |
-| `maybe` | Optional values: `none`, `some`, `fmap`, `andThen`, `default`, `value`, `orElse`, `when` |
+| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `default`, `value`, `orElse`, `when` |
 | `list` | Complete list library: construction, higher-order, folding, slicing, sorting, infinite lists |
 | `text` | Strings: `char`, constants, formatting, classification, parsing |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `merge` |
@@ -731,7 +720,7 @@ The full interface of all three is in
 | `heap` | Priority queues: `insert`, `top`, `pop`, `sortAsc`, `sortDesc` |
 | `bit` | 32-bit bitwise operations: `bAnd`, `bOr`, `bXor`, `shiftLeft`, `popCount`, `toHex` |
 | `big` | Arbitrary precision: `intFromString`, `intAdd`, `intPow`, `intToString`, `floatSqrt` |
-| `json` | `parse`, `stringify`, `get`, `at`, `path` over tagged 2-tuples |
+| `json` | `parse`, `stringify`, `get`, `at`, `path` over the `Json` type |
 
 ---
 
@@ -739,20 +728,20 @@ The full interface of all three is in
 
 ### Exercise 12.1 — Maybe chaining
 
-Write a function `safeSqrt` that returns `maybe.some (sqrt x)` if `x ≥ 0`, `maybe.none` otherwise. Then chain it with a function that multiplies by 10, and test on `[4, -1, 9, -4]`.
+Write a function `safeSqrt` that returns `Some (sqrt x)` if `x ≥ 0`, `None` otherwise. Then chain it with a function that multiplies by 10, and test on `[4; -1; 9; -4]`.
 
 <details>
 <summary>Solution</summary>
 
 ```
-import maybe, list, math, core in
+import math in
 let
-  safeSqrt = x -> core.if (gte 0 x) (maybe.some (sqrt x)) maybe.none
+  safeSqrt = x -> if (gte 0 x) (Some (sqrt x)) None
 in
-  list.map (x -> safeSqrt x > maybe.fmap (mul 10)) [4; math.negate 1; 9; math.negate 4] > show
+  map (x -> safeSqrt x > maybe.fmap (mul 10)) [4; math.negate 1; 9; math.negate 4] > show
 ```
 
-Output: `[[20]; []; [30]; []]`
+Output: `[Some 20; None; Some 30; None]`
 
 </details>
 
@@ -766,7 +755,7 @@ Using `text.split`, `list.sortWith`, and `table`, write a program that counts th
 <summary>Solution</summary>
 
 ```
-import text, list, table, core in
+import text, table in
 
 let
   words = text.split " " "the cat sat on the mat the cat sat",
@@ -788,26 +777,24 @@ Note: `core.on gt second` compares pairs by their second element (the count), de
 
 The string `"12,,7,abc,30,4x,0"` is a comma-separated field list in which some fields are not numbers: one is empty, one is letters, one is a number with a letter stuck to it. Split it, and in a single pass keep only the fields that are entirely digits, converted to numbers. Then sum them.
 
-Write a `toNumber` that returns a `maybe` — `maybe.some` for a valid field, `maybe.none` otherwise — and let `list.mapFilter` do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `maybe` is what makes "no value" distinct from "the value zero".
+Write a `toNumber` that returns a `Maybe` — `Some` for a valid field, `None` otherwise — and let `list.mapFilter` do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `Maybe` is what makes "no value" distinct from "the value zero".
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list, text, maybe in
+import text in
 let
-  toNumber = s -> {
-      1 -> maybe.some (text.stringToInt s),
-      0 -> maybe.none
-    } (mul (gt 0 (list.length s)) (list.allMatch text.isDigit s)),
+  toNumber = s ->
+    maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) (text.stringToInt s),
   fields = text.split "," "12,,7,abc,30,4x,0"
 in
-  show [fields > list.mapFilter toNumber, fields > list.mapFilter toNumber > list.sum]
+  show [fields > mapFilter toNumber, fields > mapFilter toNumber > sum]
 ```
 
 Output: `[[12; 7; 30; 0], 49]`
 
-A field is valid when it is non-empty (`gt 0 (list.length s)`, i.e. `length s > 0`) *and* every character is a digit; `mul` on two 0/1 values is logical and. The matcher `{ 1 -> …, 0 -> … }` is applied to that flag, which is why the validity test appears after the branches rather than before.
+A field is valid when it is non-empty (`gt 0 (length s)`, i.e. `length s > 0`) *and* every character is a digit. `maybe.when` wraps the conversion in `Some` when that holds and gives `None` otherwise; laziness means `stringToInt` never runs on an invalid field.
 
 </details>
 
@@ -817,20 +804,20 @@ A field is valid when it is non-empty (`gt 0 (list.length s)`, i.e. `length s > 
 
 Write `topK k xs` returning the `k` largest elements of `xs` in descending order, using `heap` rather than `list.sort`. Test it with `topK 3 [5; 17; 2; 99; 4; 42; 8]`.
 
-Remember the comparator convention: `cmp a b = 1` means `a` wins the root, so `lt` builds a *max*-heap.
+Remember the comparator convention: `cmp a b = True` means `a` wins the root, so `lt` builds a *max*-heap.
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list, heap in
-let topK = k -> xs -> xs > heap.fromList lt > (h -> list.take k (heap.toList lt h)) in
+import heap in
+let topK = k -> xs -> xs > heap.fromList lt > (h -> take k (heap.toList lt h)) in
   show (topK 3 [5; 17; 2; 99; 4; 42; 8])
 ```
 
 Output: `[99; 42; 17]`
 
-`heap.toList` is lazy — it is defined as `[top h, toList cmp (pop cmp h)]`, one cons cell per pop — so `list.take k` performs exactly `k` pops and the remaining `n - k` elements are never ordered at all. With `lt` as the comparator the root is the largest element, so the pops come out descending and no reversal is needed.
+`heap.toList` is lazy — each `Node` becomes `List value (toList cmp (merge cmp left right))`, one cons cell per pop — so `take k` performs exactly `k` pops and the remaining `n - k` elements are never ordered at all. With `lt` as the comparator the root is the largest element, so the pops come out descending and no reversal is needed.
 
 </details>
 
@@ -848,7 +835,7 @@ Hint: `string n` gives you the digit characters as a list of code points. Use `l
 A comma follows position `i` when the number of characters remaining after it is non-zero and divisible by 3:
 
 ```
-import list, text, core in
+import text in
 
 let
   commaFormat = n ->
@@ -857,11 +844,11 @@ let
       sLen = s > list.length,
       step = i -> c ->
         let after = sub (add i 1) sLen in   -- sLen - i - 1  (digits remaining)
-          core.if (mul (gt 0 after) (eq 0 (mod 3 after)))
+          if (and (gt 0 after) (eq 0 (mod 3 after)))
             [c; text.char ","]
-            [c;]
+            [c]
     in
-      s > list.mapIndex step > list.flatten
+      s > mapIndex step > flatten
 in
   commaFormat 1234567 > write
 ```
@@ -882,7 +869,7 @@ Output: `1,234,567`
 <summary>Solution</summary>
 
 ```
-import list, text in
+import text in
 let
   row = [name, score] -> flatten [
     text.padRight 8 text.space name;
@@ -915,7 +902,7 @@ Rewrite the word-frequency counter from Exercise 12.2 using `hashmap` instead of
 <summary>Solution</summary>
 
 ```
-import hashmap, list, text, core in
+import hashmap, text in
 
 let
   sentence = "the cat sat on the mat the cat sat on the mat and the cat",
@@ -927,7 +914,7 @@ in
   top5 > show
 ```
 
-Output: `[["the", 5]; ["cat", 3]; ["mat", 2]; ["sat", 2]; ["on", 2]]`
+Output: `[["the", 5]; ["cat", 3]; ["mat", 2]; ["on", 2]; ["sat", 2]]` (ties come out in hash order)
 
 `hashmap.updateOr w (add 1) 1 m` increments `w`'s count if present, inserts 1 if not. `core.on gt core.second` compares pairs by their second element (the count) in descending order.
 
@@ -945,10 +932,13 @@ Use `comb.choose 3` to enumerate every 3-element subset of `[1 … 20]`, then ke
 <summary>Solution</summary>
 
 ```
-import list, comb in
+import comb in
 let triples =
   comb.choose 3 (list.rangeIncl 1 20)
-    > list.filter ([a; b; c] -> eq (add (mul a a) (mul b b)) (mul c c))
+    > filter {
+        List a (List b (List c _)) -> eq (add (mul a a) (mul b b)) (mul c c),
+        _ -> False
+      }
 in
   show [triples, list.length triples]
 ```

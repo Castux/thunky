@@ -1,41 +1,45 @@
 # Chapter 14: Modules
 
-So far every program has been a single file. As programs grow, you want to split code into reusable units. Thunky's module system is simple: a module is a file of bindings, and importing it makes those bindings available.
+So far every program has been a single file. As programs grow, you want to split code into reusable units. Thunky's module system is simple: a module is a file of declarations, and importing it makes those declarations — bindings, types and constructors — available.
 
 > **Running this chapter's examples.** Every example here spans two files — a
 > module and the program that imports it — so, unlike the rest of the tutorial,
 > these blocks have no Run button: the browser has no filesystem to put
 > `vec2.þ` in. Save them next to each other and run them with the `thunky`
-> command line. Examples that import only standard-library modules (`list`,
-> `math`, `text`, …) still run in place, since those are embedded in the binary.
+> command line. Examples that import only standard-library modules (`math`,
+> `text`, …) still run in place, since those are embedded in the binary.
 
 ---
 
 ## What a module is
 
-A **module** is a `.þ` (or `.th`) file that begins with an optional import clause and then the `module` keyword, followed by a comma-separated list of bindings:
+A **module** is a `.þ` (or `.th`) file that begins with an optional import clause and then the `module` keyword, followed by a comma-separated list of declarations:
 
 ```thunky-static
 -- stats.þ
-import math, list in
-
 module
 
-mean   = xs -> fdiv (list.length xs) (list.sum xs),
+mean   = xs -> fdiv (length xs) (sum xs),
 median = xs ->
   let
-    sorted = list.sort xs,
-    n      = list.length sorted,
+    sorted = sort xs,
+    n      = length sorted,
     mid    = div 2 n
-  in list.nth mid sorted,
+  in nth mid sorted,
 variance = xs ->
   let
     m  = mean xs,
-    ds = list.map (x -> pow 2 (sub m x)) xs
+    ds = map (x -> pow 2 (sub m x)) xs
   in mean ds
 ```
 
-Every binding in a module is automatically **public** — there is no concept of private bindings.
+Every declaration in a module is automatically **public** — there is no concept of private bindings.
+
+---
+
+## The prelude
+
+`length`, `sum`, `sort` and `map` above come from `list`, which the module never imports. Every program and every module implicitly imports the **prelude** — `core`, `list` and `maybe` — before its own import clause, so the everyday functions and the types `Bool`, `List`, `String` and `Maybe` are always in scope, both unqualified (`map`) and qualified (`list.map`). Every other library module (`math`, `text`, `json`, …) is imported explicitly.
 
 ---
 
@@ -56,9 +60,16 @@ length    = v -> sqrt (lengthSq v),
 normalize = v -> let l = length v in scale (fdiv l 1) v
 ```
 
-Watch out: the module-level binding `add` shadows the builtin `add` for every other binding in the module, including itself. The module's `add` takes two 2-tuples, while the builtin `add` takes numbers — calling `add ax bx` inside `vec2.add` would recurse infinitely instead of adding the numbers.
+This does not compile. The module-level binding `add` shadows the builtin `add` for every other binding in the module, including itself, so `add ax bx` inside `vec2.add` is a recursive call on the fields of a pair — which would have to be pairs themselves, and pairs of pairs, forever:
 
-To avoid this, use a name that does not clash with any builtin:
+```text
+vec2.þ:5:13: type mismatch in recursive use
+  expected: a -> b -> c
+  found:    [a, a] -> [b, b] -> [c, c]
+  (a would have to contain itself)
+```
+
+Use a name that does not clash with any builtin:
 
 ```thunky-static
 -- vec2.þ
@@ -75,7 +86,7 @@ normalize = v -> let l = length v in scale (fdiv l 1) v
 
 Now `vadd` does not shadow anything, and `add` inside `vadd`'s body refers to the builtin.
 
-Note: `length` is not a builtin — it lives in `list` — so there is nothing to shadow here. But if you import `list` alongside `vec2`, the unqualified `length` refers to whichever was imported last; use `vec2.length` and `list.length` to be explicit.
+`length` is not a builtin, but it does clash with the prelude's `list.length`. Inside the module, its own `length` wins (later scopes shadow earlier ones), which is what `normalize` wants. In a program that imports `vec2`, the unqualified `length` is `vec2`'s too; use `vec2.length` and `list.length` to be explicit.
 
 ---
 
@@ -95,7 +106,7 @@ in
 
 Output: `[[4, 6], 5, 11]`
 
-The runtime looks for `vec2.þ` (or `vec2.th`) in the **current working directory** first, then falls back to the embedded standard library. So placing your module next to your program is sufficient.
+For `import vec2`, the runtime looks for `vec2.þ` (or `vec2.th`) in the **directory of the program being run**, then in the **current working directory**, then in the embedded standard library. So placing your module next to your program is sufficient, wherever you run it from.
 
 ---
 
@@ -113,36 +124,78 @@ and qualified:
 show (vec2.length [3, 4])
 ```
 
-Unqualified access uses the **last import's definition** when names clash. If you import `list` and then `vec2`, and both export `length`, the unqualified `length` refers to `vec2.length`. Use qualified names to be explicit:
+Unqualified access uses the **last definition in scope** when names clash: the prelude first, then the import clause in order, then the unit's own declarations. `vec2` is imported after the prelude, so the unqualified `length` is `vec2.length`. Use qualified names to be explicit:
 
 ```thunky-static
-import list, vec2 in
+import vec2 in
   show [list.length [1; 2; 3], vec2.length [3, 4]]
 ```
+
+A clash is never silent at run time: calling `vec2.length` on a list is a type error, not a wrong answer.
+
+---
+
+## Types in modules
+
+A module's declaration list may also hold type declarations, aliases and signatures (`name : Type`):
+
+```thunky-static
+-- shape.þ
+module
+
+type Shape = Circle Number | Rect Number Number,
+alias Point = [Number, Number],
+
+area : Shape -> Number,
+area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h },
+
+origin : Point,
+origin = [0, 0]
+```
+
+An importer gets the types and constructors exactly as it gets the bindings: unqualified (`Circle 2`, `Shape` in a signature) or qualified (`shape.Circle 2`, `shape.Shape`):
+
+```thunky-static
+import shape in
+
+let
+  describe : Shape -> String,
+  describe = { Circle _ -> "circle", Rect _ _ -> "rectangle" }
+in
+  show [area (Circle 1), shape.area (shape.Rect 2 3), length (describe (Rect 1 1))]
+```
+
+Output: `[3.14159, 6, 9]`
+
+Code outside the module can construct and match a `Shape` like any type of its own, and its matches must be exhaustive too. Add a `Triangle` to `Shape`, and every importer's match that does not handle it becomes a compile error naming the missing case — the compiler lists the places to update.
+
+Signatures are optional: `shape.þ` type-checks without them, and `thunky --dump-types main.þ` prints the inferred type of every binding of the program and of the modules it imports explicitly, as lines ready to paste in. In a module, the signatures are its documented interface; every public binding of the standard library has one.
 
 ---
 
 ## The import clause in modules
 
-Modules can themselves import other modules. Those imported bindings are available to the module's code but are **not re-exported** — importing `vec2` does not give you `math` just because `vec2` imports `math`.
+Modules can themselves import other modules. Those imported declarations are available to the module's code but are **not re-exported** — importing `vec2` does not give you `math` just because `vec2` imports `math`.
 
 Transitive dependencies are loaded once and cached, but they are not in scope for the importer unless explicitly listed in their own `import` clause:
 
 ```thunky-static
 import vec2 in
-  show (math.abs (negate 5))    -- ERROR: math is not in scope here
+  show (math.abs (math.negate 5))    -- ERROR: math is not in scope here
 ```
 
 ```thunky-static
 import math, vec2 in
-  show (math.abs (negate 5))    -- OK
+  show (math.abs (math.negate 5))    -- OK
 ```
+
+The prelude is the exception that is not one: it is in scope everywhere because every unit imports it, not because it is re-exported.
 
 ---
 
 ## Circular imports
 
-Circular imports between modules are permitted. Each module is loaded exactly once regardless of import order. Because all bindings are created before any is evaluated (laziness), mutually recursive definitions across modules resolve correctly.
+Circular imports between modules are permitted. Each module is loaded exactly once regardless of import order. Because all bindings are created before any is evaluated (laziness), mutually recursive definitions across modules resolve correctly, and the type checker treats the bindings of all modules as one dependency graph for the same reason.
 
 For example, if `a.þ` imports `b` and `b.þ` imports `a`, Thunky handles this without issue. The names from both modules are in scope for both.
 
@@ -150,16 +203,18 @@ For example, if `a.þ` imports `b` and `b.þ` imports `a`, Thunky handles this w
 
 ## Shadowing the standard library
 
-Because the runtime checks the current directory first, you can replace a standard library module by placing a file with the same name next to your program:
+Because the runtime checks the program's directory and the current directory first, you can replace a standard library module by placing a file with the same name next to your program:
 
 ```thunky-static
--- list.þ   (in your project directory)
+-- comb.þ   (in your project directory)
 module
 
-take = n -> xs -> ...     -- your custom version
+choose = n -> xs -> ...     -- your custom version
 ```
 
-This replaces the built-in `list` module for that run — it does not extend it, so anything your file does not define is simply gone. Useful for experimentation, debugging, or providing an optimized version. Exercise 13.4 walks through what that looks like in practice.
+This replaces the built-in `comb` module for that run — it does not extend it, so anything your file does not define is simply gone. Useful for experimentation, debugging, or providing an optimized version. Exercise 14.4 walks through what that looks like in practice.
+
+The replacement is global: every module that imports `comb` gets yours. A module the library itself depends on is therefore a poor candidate — a local `math.þ` replaces the `math` that `list` imports, and a local `list.þ` replaces part of the prelude, so that even list literals have no constructors to build with.
 
 ---
 
@@ -169,37 +224,42 @@ Let us build a complete `stats.þ` module and use it.
 
 ```thunky-static
 -- stats.þ
-import math, list, core in
-
 module
 
+mean : List Number -> Number,
 mean = xs ->
-  fdiv (list.length xs) (list.sum xs),
+  fdiv (length xs) (sum xs),
 
+variance : List Number -> Number,
 variance = xs ->
   let m = mean xs in
-    list.map (x -> pow 2 (sub m x)) xs > mean,
+    map (x -> pow 2 (sub m x)) xs > mean,
 
+stddev : List Number -> Number,
 stddev = xs -> sqrt (variance xs),
 
+median : List Number -> Number,
 median = xs ->
   let
-    sorted = list.sort xs,
-    n      = list.length sorted,
+    sorted = sort xs,
+    n      = length sorted,
     mid    = div 2 n
   in
-    list.nth mid sorted,
+    nth mid sorted,
 
+mode : List a -> a,
 mode = xs ->
   let
-    withCounts = list.nub xs > list.map (x -> [list.count (equal x) xs, x]),
-    best       = list.foldl
-      ([bc, bx] -> [c, x] -> core.if (gt bc c) [c, x] [bc, bx])
-      (list.head withCounts)
-      (list.tail withCounts)
+    withCounts = nub xs > map (x -> [count (equal x) xs, x]),
+    best       = foldl
+      ([bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx])
+      (head withCounts)
+      (tail withCounts)
   in
     second best
 ```
+
+`mode` works on any list, since it only compares elements with `equal`; its signature says so with the type variable `a`.
 
 And a program that uses it:
 
@@ -217,6 +277,8 @@ show [
 ]
 ```
 
+Output: `[4.8, 4, 2.4819347291981715, 4]`
+
 ---
 
 ## Designing a module
@@ -227,7 +289,9 @@ A few guidelines:
 
 **Use qualified names at call sites.** When the module name provides context (`vec2.normalize`, `stats.mean`), qualified access is clearer than importing everything unqualified and losing track of where things come from.
 
-**Avoid name collisions.** If your module exports `length`, callers that also import `list` will have a conflict. Prefer specific names (`vecLength`, or just always use qualified access).
+**Avoid name collisions.** If your module exports `length`, it shadows the prelude's `length` in every program that imports it. Prefer specific names (`vecLength`, or just always use qualified access). The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
+
+**Give the public bindings signatures.** They cost nothing at run time, document the interface where a reader looks for it, and turn a change in a binding's type into an error in the module rather than in some importer.
 
 **Import only what you need.** Thunky does not have selective imports (`import {take, drop} from list`), but you can use qualified access to limit what leaks into unqualified scope.
 
@@ -237,32 +301,36 @@ A few guidelines:
 
 ```thunky-static
 -- matrix.þ
-import list in
-
 module
 
 -- A matrix is a list of rows, where each row is a list of numbers.
+alias Matrix = List (List Number),
 
-make    = rows -> rows,
-rows    = m -> list.length m,
-cols    = m -> m > list.head > list.length,
-get     = r -> c -> m -> list.nth c (list.nth r m),
-row     = r -> list.nth r,
-col     = c -> list.map (list.nth c),
+make      : List (List Number) -> Matrix,
+make      = rows -> rows,
+rows      = m -> length m,
+cols      = m -> m > head > length,
+get       = r -> c -> m -> nth c (nth r m),
+row       = r -> nth r,
+col       = c -> map (nth c),
 
 transpose = list.transpose,
 
-addMat = list.zipWith (list.zipWith add),
+addMat = zipWith (zipWith add),
 
+mulMat : Matrix -> Matrix -> Matrix,
 mulMat = a -> b ->
   let bt = transpose b in
-    list.map (rowA -> list.map (rowB -> list.zipWith mul rowA rowB > list.sum) bt) a,
+    map (rowA -> map (rowB -> zipWith mul rowA rowB > sum) bt) a,
 
+identity : Number -> Matrix,
 identity = n ->
-  list.range 0 n > list.map (i -> list.range 0 n > list.map (j -> eq i j)),
+  range 0 n > map (i -> range 0 n > map (j -> if (eq i j) 1 0)),
 
-scalarMul = s -> list.map (list.map (mul s))
+scalarMul = s -> map (map (mul s))
 ```
+
+`transpose = list.transpose` is qualified on purpose: the module's own `transpose` shadows the prelude's, so an unqualified `transpose` on the right would be the binding itself.
 
 Using it:
 
@@ -273,18 +341,20 @@ let
   a = matrix.make [[1; 2]; [3; 4]],
   b = matrix.make [[5; 6]; [7; 8]]
 in
-  show [matrix.mulMat a b, matrix.transpose a]
+  show [matrix.mulMat a b, matrix.transpose a, matrix.identity 2]
 ```
+
+Output: `[[[19; 22]; [43; 50]], [[1; 3]; [2; 4]], [[1; 0]; [0; 1]]]`
 
 ---
 
 ## Summary
 
-- A module file starts with `module` and contains a comma-separated list of bindings.
-- All bindings are public.
-- Import with `import name1, name2, ... in`.
-- Names are available unqualified and as `module.name`.
-- The current directory is searched before the embedded stdlib.
+- A module file starts with `module` and contains a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
+- All declarations are public.
+- Import with `import name1, name2, ... in`. The prelude — `core`, `list`, `maybe` — is imported implicitly.
+- Names, types and constructors are available unqualified and as `module.name` / `module.Name`.
+- The program's directory, then the current directory, are searched before the embedded stdlib.
 - Circular imports are fine.
 - Transitive imports are not re-exported.
 
@@ -292,7 +362,7 @@ in
 
 ## Exercises
 
-### Exercise 13.1 — Write a `geometry` module
+### Exercise 14.1 — Write a `geometry` module
 
 Write a module `geometry.þ` that provides:
 - `circleArea r` — area of a circle with radius `r`.
@@ -328,11 +398,13 @@ show [
 ]
 ```
 
+Output: `[78.53981625, 24, 12, 5]`
+
 </details>
 
 ---
 
-### Exercise 13.2 — Module with internal helpers
+### Exercise 14.2 — Module with internal helpers
 
 Write a `roman.þ` module that converts positive integers to Roman numerals. The module should export only `toRoman`; the mapping table and the conversion loop are internal implementation details (they can still be defined, just not expected to be used externally).
 
@@ -342,10 +414,9 @@ Write a `roman.þ` module that converts positive integers to Roman numerals. The
 `roman.þ`:
 
 ```thunky-static
-import list, text in
-
 module
 
+toRoman : Number -> String,
 toRoman = n ->
   let
     table = [
@@ -354,14 +425,14 @@ toRoman = n ->
       [10, "X"]; [9, "IX"]; [5, "V"]; [4, "IV"]; [1, "I"]
     ],
     convert = remaining -> {
-      [] -> [],
-      [[val, sym], rest] ->
+      Empty -> [],
+      List [val, sym] rest ->
         prepend
-          (list.replicate (div val remaining) sym)
+          (replicate (div val remaining) sym)
           (convert (mod val remaining) rest)
     }
   in
-    convert n table > list.flatten
+    convert n table > flatten
 ```
 
 `main.þ`:
@@ -371,24 +442,27 @@ import roman in
 write (roman.toRoman 2024)    -- MMXXIV
 ```
 
+Keeping the helpers inside `toRoman`'s `let` is the only real privacy Thunky has: a `let` binding is not a module declaration, so no importer can reach it.
+
 </details>
 
 ---
 
-### Exercise 13.3 — Extend a library module
+### Exercise 14.3 — Extend a library module
 
-Write `listx.þ`, a module that imports `list` and adds three functions the standard library does not have:
+Write `listx.þ`, a module that imports `math` and adds four functions the standard library does not have:
 
 - `sumSquares xs` — the sum of the squares of `xs`.
 - `average xs` — the arithmetic mean.
 - `chunk n xs` — split `xs` into consecutive lists of at most `n` elements.
+- `evens xs` — the even elements of `xs` (use `math.even`).
 
 Then write a program that uses them. Start with this one, which looks reasonable but does not compile — read the diagnostic and fix it:
 
 ```thunky-static
 -- main.þ
 import listx in
-  show (listx.sumSquares (list.range 1 4))
+  show (listx.sumSquares (math.digits 1234))
 ```
 
 <details>
@@ -398,97 +472,99 @@ import listx in
 
 ```thunky-static
 -- listx.þ
-import list in
+import math in
 
 module
 
-sumSquares = xs -> xs > list.map (x -> mul x x) > list.sum,
-average    = xs -> fdiv (list.length xs) (list.sum xs),
+sumSquares = xs -> xs > map (x -> mul x x) > sum,
+average    = xs -> fdiv (length xs) (sum xs),
 chunk      = n -> {
-  [] -> [],
-  xs -> [list.take n xs, chunk n (list.drop n xs)]
-}
+  Empty -> [],
+  xs -> List (take n xs) (chunk n (drop n xs))
+},
+evens      = filter math.even
 ```
 
 The program above fails, and it is worth seeing exactly how:
 
 ```text
-main.þ:2:27: module list was not imported
-  show (listx.sumSquares (list.range 1 4))
+main.þ:3:27: module math was not imported
+  show (listx.sumSquares (math.digits 1234))
                           ^^^^
-Analyzer found 1 errors
+Analyzer found 1 error
 ```
 
-`listx` imports `list`, but that import belongs to `listx` alone — it is not re-exported to whoever imports `listx`. The `listx.sumSquares` call is fine; it is the `list.range` in *your* file that has nothing to refer to. Import `list` yourself:
+`listx` imports `math`, but that import belongs to `listx` alone — it is not re-exported to whoever imports `listx`. The `listx.sumSquares` call is fine; it is the `math.digits` in *your* file that has nothing to refer to. Import `math` yourself:
 
 ```thunky-static
 -- main.þ
-import list, listx in
+import math, listx in
   show [
-    listx.sumSquares (list.range 1 4),
+    listx.sumSquares (math.digits 1234),
     listx.average [2; 4; 9],
-    listx.chunk 3 (list.rangeIncl 1 8)
+    listx.chunk 3 (rangeIncl 1 8),
+    listx.evens (rangeIncl 1 8)
   ]
 ```
 
-Output: `[14, 5, [[1; 2; 3]; [4; 5; 6]; [7; 8]]]`
+Output: `[30, 5, [[1; 2; 3]; [4; 5; 6]; [7; 8]], [2; 4; 6; 8]]`
 
-Note `average`: `fdiv a b` is `b / a`, so `fdiv (list.length xs) (list.sum xs)` is sum ÷ length.
+`rangeIncl` needs no import: it is in the prelude. Note `average`: `fdiv a b` is `b / a`, so `fdiv (length xs) (sum xs)` is sum ÷ length.
 
 </details>
 
 ---
 
-### Exercise 13.4 — Shadow the standard library on purpose
+### Exercise 14.4 — Shadow the standard library on purpose
 
-The runtime searches the current directory before the embedded stdlib, so a local `list.þ` *replaces* the built-in `list` — it does not extend it. Demonstrate this: write a `list.þ` that exports a single, deliberately wrong `length`, then a program that calls `list.length [1; 2; 3]`. What happens if you then try to call `list.map`?
+The runtime searches the program's directory before the embedded stdlib, so a local `comb.þ` *replaces* the built-in `comb` — it does not extend it. Demonstrate this: write a `comb.þ` that exports a single, deliberately wrong `permutations`, then a program that calls `comb.permutations [1; 2; 3]`. What happens if you then try to call `comb.choose`?
 
 <details>
 <summary>Solution</summary>
 
-`list.þ`:
+`comb.þ`:
 
 ```thunky-static
--- list.þ
+-- comb.þ
 module
 
-length = xs -> 999
+permutations = l -> [l]
 ```
 
 `main.þ`:
 
 ```thunky-static
 -- main.þ
-import list in
-  show (list.length [1; 2; 3])
+import comb in
+  show (comb.permutations [1; 2; 3])
 ```
 
-Output: `999`
+Output: `[[1; 2; 3]]` — one ordering instead of six.
 
-Adding a call to `list.map` fails at analysis time:
+Adding a call to `comb.choose` fails before anything runs:
 
 ```text
-main.þ:2:9: no definition for map in module list
-  show (list.map (add 1) [1; 2; 3])
+main.þ:3:9: no definition for choose in module comb
+  show (comb.choose 2 [1; 2; 3])
         ^^^^
-Analyzer found 1 errors
+Analyzer found 1 error
 ```
 
-Shadowing is total: the local file *is* the `list` module for this run, and everything the real one exported is gone. That makes it a sharp tool — good for swapping in an instrumented or optimized version of a module you control, risky for a module whose full surface you are relying on. Delete `list.þ` and the built-in comes back with no other change.
+Shadowing is total: the local file *is* the `comb` module for this run, and everything the real one exported is gone. That makes it a sharp tool — good for swapping in an instrumented or optimized version of a module you control, risky for a module whose full surface you are relying on, and for a module the library itself imports (`math`, or a prelude module) it breaks the library too. Delete `comb.þ` and the built-in comes back with no other change.
 
 </details>
 
 ---
 
-### Exercise 13.5 — Final project: mini interpreter
+### Exercise 14.5 — Final project: mini interpreter
 
-Write a `calc.þ` module that evaluates simple arithmetic expressions represented as tagged tuples:
+Write a `calc.þ` module that declares a type for simple arithmetic expressions:
 
-- `[0, n]` — a number literal with value `n`
-- `[1, left, right]` — addition of two sub-expressions
-- `[2, left, right]` — multiplication of two sub-expressions
+- `Num n` — a number literal with value `n`
+- `Add left right` — addition of two sub-expressions
+- `Mul left right` — multiplication of two sub-expressions
 
-Export a function `eval` that takes such an expression and returns the number it represents.
+Export a function `evaluate` that takes such an expression and returns the number it represents.
 
 Then write a program that constructs and evaluates a few expressions.
 
@@ -500,10 +576,13 @@ Then write a program that constructs and evaluates a few expressions.
 ```thunky-static
 module
 
-eval = {
-  [0, n]          -> n,
-  [1, left, right] -> add (eval left) (eval right),
-  [2, left, right] -> mul (eval left) (eval right)
+type Expr = Num Number | Add Expr Expr | Mul Expr Expr,
+
+evaluate : Expr -> Number,
+evaluate = {
+  Num n            -> n,
+  Add left right   -> add (evaluate left) (evaluate right),
+  Mul left right   -> mul (evaluate left) (evaluate right)
 }
 ```
 
@@ -513,16 +592,12 @@ eval = {
 import calc in
 
 let
-  num = n -> [0, n],
-  add = a -> b -> [1, a, b],
-  mul = a -> b -> [2, a, b],
-
   -- (3 + 4) * (2 + 5)
-  expr = mul (add (num 3) (num 4)) (add (num 2) (num 5))
+  expr = Mul (Add (Num 3) (Num 4)) (Add (Num 2) (Num 5))
 in
-  show (calc.eval expr)    -- 49
+  show (calc.evaluate expr)    -- 49
 ```
 
-This is a tiny expression tree interpreter — the pattern of representing computation as data and then interpreting it is called a **tagless or tagged encoding**. It is foundational to interpreter design, DSLs, and serialization.
+The constructors are imported with the type, so the program builds expressions directly, and `show expr` would print it as written: `Mul (Add (Num 3) (Num 4)) (Add (Num 2) (Num 5))`. Representing computation as data — a declared type with one constructor per operation — and then interpreting it is the core of interpreter design, DSLs and serialization. Because `evaluate`'s match must be exhaustive, adding a `Sub` constructor to `Expr` makes `evaluate` fail to compile until it handles subtraction.
 
 </details>

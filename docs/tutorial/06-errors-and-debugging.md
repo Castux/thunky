@@ -2,23 +2,24 @@
 
 You can now write real programs, which means you will start breaking them. This chapter is about reading what Thunky tells you when you do.
 
-Thunky's diagnostics are short and precise, but one of them is actively misleading if you do not know how the language works: a runtime error usually points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of failures that account for most of the mistakes beginners make.
+Most mistakes are caught before the program runs: the type checker rejects a value of the wrong kind where it is used, and a match that forgets a case where it is written. What is left for run time — a deliberate `crash`, such as the head of an empty list, or a division by zero — has one trait worth knowing in advance: it often points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of mistakes that account for most of the errors beginners meet.
 
 ---
 
-## The three kinds of failure
+## The four kinds of failure
 
-A program passes through three stages, and each can reject it:
+A program passes through four stages, and each can reject it:
 
 | Stage | Catches | Message shape |
 |-------|---------|---------------|
 | **Lexer / parser** | Malformed syntax | `expected X, found Y instead` |
 | **Analyzer** | Names that resolve to nothing | `no definition for x`, then `Analyzer found N errors` |
-| **Runtime** | Type and shape mismatches, non-exhaustive matches | `argument to add is not a number`, `no pattern matched value …` |
+| **Type checker** | Values of the wrong type, matches that miss a case | `type mismatch in …`, `this match does not cover every value`, then `Type checker found N errors` |
+| **Runtime** | A deliberate `crash`, a division by zero | the message, then `while reducing: …` |
 
-All three print `file:line:column:` followed by the message, then quote the offending line with a caret underline. All three exit with status `1`.
+All four print `file:line:column:` followed by the message, then quote the offending line with a caret underline. All four exit with status `1`.
 
-The important difference: the first two happen **before anything runs**, so the program produces no output at all. A runtime error happens *during* evaluation, so whatever was printed before the failure stays printed.
+The important difference: the first three happen **before anything runs**, so the program produces no output at all. A runtime error happens *during* evaluation, so whatever was printed before the failure stays printed.
 
 ### Lex and parse errors
 
@@ -54,7 +55,7 @@ show (add 1 "abc)
 ```
 
 ```text
-prog.th:1:13: unexpected character '"'
+prog.th:1:13: unterminated string literal
 show (add 1 "abc)
             ^
 ```
@@ -71,27 +72,26 @@ show (add 1 y)
 prog.th:1:13: no definition for y
 show (add 1 y)
             ^
-Analyzer found 1 errors
+Analyzer found 1 error
 ```
 
 The analyzer collects *all* such errors before giving up, so the trailing count tells you how many places to fix. A misspelled member of a module gets a more specific message:
 
 ```thunky-static
-import list in
-  show (list.lenght [1; 2])
+show (list.lenght [1; 2])
 ```
 
 ```text
-prog.th:2:9: no definition for lenght in module list
-  show (list.lenght [1; 2])
-        ^^^^
+prog.th:1:7: no definition for lenght in module list
+show (list.lenght [1; 2])
+      ^^^^
 ```
 
 Note the caret sits under `list`, the start of the qualified name, not under the typo.
 
-### Runtime errors
+### Type errors
 
-Everything else is caught while the program runs. Thunky is dynamically typed: `add` discovers that its argument is a string only when it tries to add it.
+Once every name is resolved, the type checker infers the type of every expression and checks that each use agrees with it.
 
 ```thunky-static
 let
@@ -103,13 +103,54 @@ in
 ```
 
 ```text
-prog.th:2:12: argument to mul is not a number
+prog.th:2:18: type mismatch in argument 2 of mul
+  expected: Number
+  found:    List Number
   scaled = mul 3 "12",
-           ^^^^^^^^^^
-while reducing: report → taxed → scaled
+                 ^^^^
+Type checker found 1 error
 ```
 
-The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `report`, which needed `taxed`, which needed `scaled`, and that is where it broke."
+A type error names **what was being checked** (argument 2 of `mul`), **what that position expects** (`Number`), and **what it was given** (`List Number`, which is what a string is). It is located at the argument itself, and nothing ran: `taxed` and `report` were never computed.
+
+When the clash is buried inside larger types, a last line in parentheses names the innermost pair that did not match:
+
+```thunky-static
+show (sort ["b"; "a"])
+```
+
+```text
+prog.th:1:12: type mismatch in argument 1 of sort
+  expected: List Number
+  found:    List (List Number)
+  (Number does not match List Number)
+```
+
+`sort` orders numbers; its argument is a list of strings. In the types, `a`, `b`, … stand for "any type": `expected: a -> b` means "some function".
+
+The type checker reports every error it can find independently, so fixing them one by one from the top is rarely necessary — but an error can make a later one disappear or appear, so rerun after a fix.
+
+### Runtime errors
+
+What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`, a division by zero. The standard library's partial functions end in a `crash` case for exactly these (Chapter 5), and `crash` stops the program with its message:
+
+```thunky-static
+let
+  prices    = [10; 20; 30; 40],
+  expensive = filter (gt 100) prices,
+  priciest  = head expensive
+in
+  show priciest
+```
+
+```text
+core/list.þ:41:11: head: empty list
+	Empty -> crash "head: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^
+while reducing: priciest
+```
+
+The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `priciest`, and that is where it broke." With more named steps between, it reads `a → b → c`: `a` needed `b`, which needed `c`.
 
 There is no ordinary call stack to report. A thunk is *built* in one place and *forced* in a completely different one, so the machine's own stack does not mirror your program's structure at all. Instead the runtime records the names of the bindings whose evaluation was in progress. Anonymous intermediate values are skipped, which is why the trace is a short skeleton of named steps rather than a hundred frames.
 
@@ -119,84 +160,82 @@ There is no ordinary call stack to report. A thunk is *built* in one place and *
 
 This is the one idea in the chapter worth memorising.
 
-Because evaluation is lazy, a bad value travels. You can build it in your code, pass it through three functions, and have it explode inside the fourth — and the error is reported at the fourth, because that is where somebody finally looked at it.
+Because evaluation is lazy, a value travels. You can build it in your code, pass it through three functions, and have the fourth find it unusable — and the error is reported at the fourth, because that is where somebody finally looked at it.
 
-```thunky-static
-import list in
-  show (list.map (add 1) [1; "two"; 3])
-```
-
-```text
-core/list.þ:133:12: argument to add is not a number
-	[h,t] -> [f h, map f t]
-	          ^^^
-```
-
-Your program is not mentioned anywhere. The blame is on line 133 of `core/list.þ` — inside the standard library's `map` — because that is where `f h` is applied to the offending element. The mistake, of course, is `"two"` in *your* list.
+In the example above, your program is not mentioned in the location at all. The blame is on `core/list.þ`, inside the standard library's `head`, because that is where the empty list was taken apart. The mistake, of course, is in *your* code: the filter kept nothing.
 
 **When a location points into `core/`, the bug is in the value you passed in, not in the library.** Work backwards:
 
-1. Read the *message*, not the location. `argument to add is not a number` means something that should have been a number was not.
+1. Read the *message*, not the location. `head: empty list` names the function and what it was given.
 2. Read the trace, if there is one. It names the bindings in your code that led here.
-3. Look at the library function named in the quoted line — here `map` — and ask which of *your* arguments it was chewing on.
+3. Ask which of *your* values the library function was chewing on.
 
-The trace is what makes step 2 possible. Give the intermediate values names and it appears:
+The trace is what makes step 2 possible. Without names there is none:
 
 ```thunky-static
-import list in
-let
-  prices = [10; 20; "30"; 40],
-  total  = list.sum prices,
-  avg    = fdiv (list.length prices) total
-in
-  show avg
+show (head (filter (gt 100) [10; 20]))
 ```
 
 ```text
-core/list.þ:178:11: argument to add is not a number
-	[h,t] -> f h (foldr f acc t)
-	         ^^^^^^^^^^^^^^^^^^
-while reducing: avg → total
+core/list.þ:41:11: head: empty list
+	Empty -> crash "head: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^
 ```
 
-Still located in `core/list.þ` — this time in `foldr`, which is what `sum` is built from — but now the trace hands you `total`, and `total` is one line of your own code away from `prices`. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
+Everything here is an anonymous subexpression, so there is nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
 
-Note that the first example produced *no* trace at all: everything in it was an anonymous subexpression, so there was nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at.
+The other way out is not to crash at all. `headSafe` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake.
 
 ---
 
 ## A catalogue of the common failures
 
-Nearly every error a beginner hits is one of these seven.
+Nearly every error a beginner hits is one of these.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `no pattern matched value [x]` from `core/list.þ` | `[x]` is a 1-tuple, not a list | write `[x;]` |
-| `argument to eq is not a number` | `eq` is arithmetic | use `equal` |
-| `argument to lt is not a number` | `list.sort` compares numbers | use `text.sortStrings` |
-| `cannot apply N, it is not a function` | two expressions juxtaposed | combine them into one |
-| `no pattern matched value …` from your own file | non-exhaustive multi-case lambda | add a catch-all case |
+| `type mismatch in list element` | values of different types in one list | use a tuple `[a, b]` |
+| `expected: Maybe …, found: List …` | `[x]` written for an optional value | `Some x` (and `None` for `[]`) |
+| `expected: Number, found: List Number` in `eq` | `eq` is arithmetic | use `equal` |
+| `… of sort`, `found: List (List Number)` | `sort` compares numbers | use `text.sortStrings` |
+| `… is applied to too many arguments` | two expressions juxtaposed | combine them into one |
+| `this match does not cover every value` | a missing case | add it, or end with `crash` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
-| *hangs, no message at all* | a `let` binding shadowing itself | rename the binding |
+| a `crash` message from `core/` | a partial function given the value it rejects | use the `…Safe` or `…Or` variant |
+| *hangs, no message at all* | a `let` binding defined in terms of itself | rename the binding |
 
 The last one has no diagnostic and gets its own section below. The rest, in order:
 
-### `[x]` versus `[x;]`
+### Mixed lists
 
 ```thunky-static
-import list in
-  show (list.length [5])
+show (map (add 1) [1; "two"; 3])
 ```
 
 ```text
-core/list.þ:23:2: no pattern matched value [5]
-	[] -> 0,
-	^^^^^^^^
+prog.th:1:23: type mismatch in list element (the elements before it decide the list's type)
+  expected: Number
+  found:    List Number
+show (map (add 1) [1; "two"; 3])
+                      ^^^^^
 ```
 
-`[5]` is a one-element **tuple**. A list is `[]` or a cons cell `[head, tail]`, and a 1-tuple is neither, so `length` runs out of cases. The caret is on the *first* case, `[] -> 0`, which is simply where the match started; it does not mean the empty-list case is at fault.
+Every element of a list has the same type, and the first one decides it. When values of different types belong together, the container is a tuple, `[1, "two", 3]`; when they should all be numbers, the string is the mistake.
 
-The fix is the trailing semicolon — `[5;]` — and this is worth checking first any time an error surfaces in `core/list.þ`.
+### `[x]` versus `Some x`
+
+`[x]` is a one-element list. An optional value is a `Maybe`: `Some x`, or `None`.
+
+```thunky-static
+let firstOr = def -> { None -> def, Some x -> x } in
+  show (firstOr 0 [5])
+```
+
+```text
+prog.th:2:19: type mismatch in argument 2 of firstOr
+  expected: Maybe Number
+  found:    List Number
+```
 
 ### `eq` on text
 
@@ -205,28 +244,18 @@ show (eq "ab" "ab")
 ```
 
 ```text
-prog.th:1:7: argument to eq is not a number
+prog.th:1:10: type mismatch in argument 1 of eq
+  expected: Number
+  found:    List Number
 show (eq "ab" "ab")
-      ^^^^^^^^^^^^
+         ^^^^
 ```
 
-`eq` is a numeric primitive. Strings are lists of code points, so `eq` is being handed a cons cell. Use `equal`, the structural comparison, for anything that is not a bare number (Chapter 4).
+`eq` is a numeric primitive. Strings are lists of code points, so use `equal`, the structural comparison, for anything that is not a bare number (Chapter 4).
 
 ### Sorting text
 
-```thunky-static
-import list in
-  show (list.sort ["b"; "a"])
-```
-
-```text
-core/list.þ:379:24: argument to lt is not a number
-	( x -> [ts,fs] -> if (p x) [[x,ts],fs] [ts,[x,fs]] )
-	                      ^^^
-while reducing: cond
-```
-
-`list.sort` orders numbers with `lt`. To sort strings, use `text.sortStrings`, which compares code point by code point:
+`sort` orders numbers with `lt`, so a list of strings is the wrong type for it (see above). Use `text.sortStrings`, which compares code point by code point:
 
 ```
 import text in
@@ -234,15 +263,6 @@ import text in
 ```
 
 Output: `a b`
-
-Both fixes together:
-
-```
-import list, text in
-  show [list.length [5;], equal "ab" "ab"]
-```
-
-Output: `[1, 1]`
 
 ### Applying a non-function
 
@@ -254,15 +274,13 @@ show 2
 ```
 
 ```text
-1
-prog.th:1:1: cannot apply 1, it is not a function
-show 1
-^^^^^^
+prog.th:2:1: show is applied to too many arguments
+  its type: Number -> Number
+show 2
+^^^^
 ```
 
-The whole file is the single expression `(show 1) (show 2)`. The `1` gets printed — `show 1` really did run — and then the result, the number `1`, is applied to something, which is not a thing numbers do. Note the partial output: a runtime error does not retract what was already written.
-
-If you want two things printed, build one expression that produces both. `eval` forces every element of a list:
+The whole file is the single expression `show 1 (show 2)`, and `show` takes one argument. If you want two things printed, build one expression that produces both. `eval` forces every element of a list:
 
 ```
 eval [show 1; show 2]
@@ -275,9 +293,9 @@ Output:
 2
 ```
 
-### Non-exhaustive multi-case lambdas
+### A missing case
 
-Thunky performs no exhaustiveness check (Chapter 5). A value that matches no case fails at runtime:
+A match must cover every value of its argument's type (Chapter 5):
 
 ```thunky-static
 let describe = { 0 -> "none", 1 -> "one" } in
@@ -285,15 +303,17 @@ let describe = { 0 -> "none", 1 -> "one" } in
 ```
 
 ```text
-prog.th:1:18: no pattern matched value 7
+prog.th:1:18: this match does not cover every value
+  missing: _
+  (add a case for it; for a deliberate failure, end it with crash)
 let describe = { 0 -> "none", 1 -> "one" } in
                  ^^^^^^^^^^^^^^
 ```
 
-Here the location *is* in your file, and the caret spans the case list. The message tells you the value that got through — `7`. Add a catch-all name pattern last:
+`missing: _` means "any other number". Add a catch-all case last:
 
 ```
-let describe = { 0 -> "none", 1 -> "one", n -> "many" } in
+let describe = { 0 -> "none", 1 -> "one", _ -> "many" } in
   write (describe 7)
 ```
 
@@ -301,34 +321,32 @@ Output: `many`
 
 ### Imports are not transitive
 
-`text` imports `list` for its own use. That does not make `list` available to you:
+`text` imports `math` for its own use. That does not make `math` available to you:
 
 ```thunky-static
 import text in
-  show (list.length "ab")
+  show (math.succ 1)
 ```
 
 ```text
-prog.th:2:9: module list was not imported
-  show (list.length "ab")
+prog.th:2:9: module math was not imported
+  show (math.succ 1)
         ^^^^
-Analyzer found 1 errors
+Analyzer found 1 error
 ```
 
-A module's imports are private to it; nothing is re-exported. Every file states its own dependencies:
+A module's imports are private to it; nothing is re-exported. Every file states its own dependencies — apart from the prelude, `core`, `list` and `maybe`, which every file imports implicitly:
 
 ```
-import list, text in
-  show (list.length "ab")
+import math, text in
+  show (math.succ 1)
 ```
 
 Output: `2`
 
-This is an analyzer error, not a runtime one, so it costs you nothing but a moment.
-
 ---
 
-## The silent failure: a `let` binding that shadows itself
+## The silent failure: a `let` binding that refers to itself
 
 One mistake produces no diagnostic whatsoever. The program simply never finishes:
 
@@ -340,7 +358,7 @@ let x = add 1 x in
 
 No output. No error. No exit. You have to interrupt it yourself.
 
-The reason is how `let` scopes its bindings: **inside a `let`, a binding's right-hand side sees the new binding, not the outer one.** All the names in a `let` are mutually visible — that is exactly what makes recursion work (Chapter 7). So the `x` in `add 1 x` refers to the `x` being defined, not to the `1` above. The definition reads `x = x + 1`, which is a demand for `x` that can only be satisfied by computing `x`, forever.
+The reason is how `let` scopes its bindings: **inside a `let`, a binding's right-hand side sees the new binding, not the outer one.** All the names in a `let` are mutually visible — that is exactly what makes recursion work (Chapter 7). So the `x` in `add 1 x` refers to the `x` being defined, not to the `1` above. The definition reads `x = x + 1`, which is a demand for `x` that can only be satisfied by computing `x`, forever. It is perfectly well typed — `x` is a `Number` — so nothing before run time can object.
 
 The same shape is fine and idiomatic in an imperative language, and it is the single most common way a Thunky beginner writes an infinite loop.
 
@@ -363,17 +381,16 @@ Output: `2`
 `peek` prints its argument and returns it unchanged. It is the same idea as `show`, with two differences that matter:
 
 - Its output is **bounded**: at most 100 elements per list and 50 levels of nesting, with the remainder elided as `…`. `show` is unbounded and will happily try to print an infinite list forever. Chapter 10 explains why that distinction becomes essential once you start building infinite structures.
-- It is meant to be *temporary*. Because it returns its argument untouched, you can splice it into the middle of any expression without changing what the program computes.
+- It is meant to be *temporary*. Because it returns its argument untouched, you can splice it into the middle of any expression without changing what the program computes — or its type: `peek : a -> a`.
 
 That second property is the whole technique. Take a pipeline:
 
 ```
-import list in
-  [1; 2; 3; 4; 5]
-    > list.map (mul 3)
-    > list.filter (gt 6)
-    > list.sum
-    > show
+[1; 2; 3; 4; 5]
+  > map (mul 3)
+  > filter (gt 6)
+  > sum
+  > show
 ```
 
 Output: `36`
@@ -381,13 +398,12 @@ Output: `36`
 Drop a `peek` between two stages and you see what flows across that boundary:
 
 ```
-import list in
-  [1; 2; 3; 4; 5]
-    > list.map (mul 3)
-    > peek
-    > list.filter (gt 6)
-    > list.sum
-    > show
+[1; 2; 3; 4; 5]
+  > map (mul 3)
+  > peek
+  > filter (gt 6)
+  > sum
+  > show
 ```
 
 Output:
@@ -403,28 +419,49 @@ The result is still `36`. Remove the line and the program is exactly as it was.
 
 ---
 
+## Asking for a type
+
+When a type error is hard to read, ask what the checker believes. `thunky --dump-types prog.th` prints every binding of the program with its inferred type, one per line, without running it:
+
+```thunky-static
+let
+  double = x -> mul 2 x,
+  pairUp = x -> [x, x]
+in
+  show [double 3, pairUp 1]
+```
+
+```text
+prog.th:2:3: double : Number -> Number
+prog.th:3:3: pairUp : a -> [a, a]
+```
+
+A binding whose type is not what you meant is usually where the mistake is. Writing the intended type as a signature, `double : Number -> Number`, makes the checker report a disagreement at the definition instead of at a distant use (Chapter 7).
+
+---
+
 ## A debugging method
 
 When a program is wrong rather than merely broken, work in this order.
 
-1. **Read the message before the location.** The location is where the value was consumed; the message tells you what kind of value was expected. That is usually enough to identify the culprit on its own.
+1. **Read the message before the location.** For a type error, compare *expected* and *found*; for a runtime error, the location is where the value was consumed and the message what was wrong with it.
 2. **Bisect with `peek`.** Put one `peek` in the middle of the pipeline. If what it prints is already wrong, the bug is upstream; if it is right, the bug is downstream. Repeat on the half that is wrong. Three or four `peek`s locate almost anything.
-3. **When numbers come out wrong, check argument order first.** Comparators and the non-commutative arithmetic builtins are threshold-first: `lt 4 x` is `x < 4`, `sub 1 n` is `n - 1`, `div 2 n` is `n / 2`. `list.filter (lt 3)` keeps the elements *below* three. Reversing one of these produces a program that runs cleanly and returns nonsense, which is much harder to spot than a crash.
-4. **When a list function complains, check `;` versus `,` first.** `[x]`, `[x, y]` and `[x; y]` are three different values, and only the last is a list of the length it looks like.
-5. **Name your intermediate values.** A `let` binding costs nothing at runtime and turns a bare `core/list.þ` location into a trace that names your own code.
+3. **When numbers come out wrong, check argument order first.** Comparators and the non-commutative arithmetic builtins are threshold-first: `lt 4 x` is `x < 4`, `sub 1 n` is `n - 1`, `div 2 n` is `n / 2`. `filter (lt 3)` keeps the elements *below* three. Reversing one of these produces a program that type-checks, runs cleanly and returns nonsense, which is much harder to spot than a crash.
+4. **When a list is rejected, check `;` versus `,` first.** `[x, y]` is a pair, `[x; y]` a list, and `[x]` a one-element list.
+5. **Name your intermediate values.** A `let` binding costs nothing at runtime, turns a bare `core/list.þ` location into a trace that names your own code, and gives `--dump-types` something to report.
 
 ---
 
 ## Summary
 
-- Three stages can reject a program — parser, analyzer, runtime — and all three exit with status `1`. Only a runtime error can happen after output has already been printed.
+- Four stages can reject a program — parser, analyzer, type checker, runtime — and all four exit with status `1`. Only a runtime error can happen after output has already been printed.
 - `found eof` means an opener was never closed; the real mistake is above the reported position.
-- The analyzer reports every unresolved name, then `Analyzer found N errors`.
-- A runtime error is located where the bad value was **consumed**, not where it was created. Locations in `core/` mean the value you passed in was the wrong shape.
+- The analyzer reports every unresolved name; the type checker reports every type error and missed case, with what it expected and what it found.
+- A runtime error is a `crash` (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
 - `while reducing: a → b → c` is the reduction trace: the named bindings that were being forced. Naming intermediates with `let` makes it informative.
-- The usual suspects: `[x]` instead of `[x;]`, `eq` instead of `equal`, `list.sort` instead of `text.sortStrings`, two expressions juxtaposed, a missing catch-all case, and a missing `import`.
+- The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `sort` instead of `text.sortStrings`, two expressions juxtaposed, a missing case, and a missing `import`.
 - A `let` binding whose right-hand side mentions its own name hangs with no diagnostic at all.
-- `peek` prints bounded output and returns its argument, so it can be spliced anywhere without changing the result.
+- `peek` prints bounded output and returns its argument, so it can be spliced anywhere without changing the result; `--dump-types` shows what the checker inferred.
 
 ---
 
@@ -432,20 +469,18 @@ When a program is wrong rather than merely broken, work in this order.
 
 ### Exercise 6.1 — Name the stage
 
-For each of these three broken programs, say which stage rejects it — parser, analyzer, or runtime — and predict the message. Then run them.
+For each of these three broken programs, say which stage rejects it — parser, analyzer, type checker or runtime — and predict the message. Then run them.
 
 ```thunky-static
 show (mul 2 (add 3 4)
 ```
 
 ```thunky-static
-import list in
-  show (list.lenght [1; 2])
+show (list.lenght [1; 2])
 ```
 
 ```thunky-static
-import list in
-  show (list.sum [1; 2; "3"])
+show (sum [1; 2; "3"])
 ```
 
 <details>
@@ -454,8 +489,7 @@ import list in
 All three corrected, in one program:
 
 ```
-import list in
-  show [mul 2 (add 3 4), list.length [1; 2], list.sum [1; 2; 3]]
+show [mul 2 (add 3 4), list.length [1; 2], sum [1; 2; 3]]
 ```
 
 Output: `[14, 2, 6]`
@@ -469,21 +503,23 @@ prog.th:2:1: expected ), found eof instead
 The second is an **analyzer** error — `lenght` is not a member of `list`:
 
 ```text
-prog.th:2:9: no definition for lenght in module list
-  show (list.lenght [1; 2])
-        ^^^^
-Analyzer found 1 errors
+prog.th:1:7: no definition for lenght in module list
+show (list.lenght [1; 2])
+      ^^^^
+Analyzer found 1 error
 ```
 
-The third is a **runtime** error, and the only one whose location is not in your file:
+The third is a **type** error, located at the string:
 
 ```text
-core/list.þ:178:11: argument to add is not a number
-	[h,t] -> f h (foldr f acc t)
-	         ^^^^^^^^^^^^^^^^^^
+prog.th:1:18: type mismatch in list element (the elements before it decide the list's type)
+  expected: Number
+  found:    List Number
+show (sum [1; 2; "3"])
+                 ^^^
 ```
 
-`sum` is `foldr add 0`, so the string reaches `add` inside `foldr`.
+None of the three reaches the runtime.
 
 </details>
 
@@ -491,41 +527,39 @@ core/list.þ:178:11: argument to add is not a number
 
 ### Exercise 6.2 — Blame in the standard library
 
-Predict the error this program produces, then fix it. Where does the location point, and which line of the program does the trace lead you to?
+Predict the error this program produces, then fix it so that it prints `0` when there are no readings above the threshold. Where does the location point, and which line of the program does the trace lead you to?
 
 ```thunky-static
-import list in
 let
-  readings = [7],
-  total    = list.sum readings
+  readings = [3; 7; 5],
+  high     = filter (gt 10) readings,
+  peak     = maximum high
 in
-  show total
+  show peak
 ```
 
 <details>
 <summary>Solution</summary>
 
-```
-import list in
-let
-  readings = [7;],
-  total    = list.sum readings
-in
-  show total
-```
-
-Output: `7`
-
-The broken version fails inside `foldr`'s first case:
-
 ```text
-core/list.þ:177:2: no pattern matched value [7]
-	[] -> acc,
-	^^^^^^^^^^
-while reducing: total
+core/list.þ:497:11: maximum: empty list
+	Empty -> crash "maximum: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+while reducing: peak
 ```
 
-The location is in `core/list.þ`, but the trace names `total`, and `total` is defined in terms of `readings` — that is the path back to the real mistake. `[7]` is a 1-tuple: neither `[]` nor a cons cell, so `foldr` has no case for it. The fix is `[7;]`.
+The location is in `core/list.þ`, but the trace names `peak`, and `peak` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default:
+
+```
+let
+  readings = [3; 7; 5],
+  high     = filter (gt 10) readings,
+  peak     = maximumOr 0 high
+in
+  show peak
+```
+
+Output: `0`
 
 </details>
 
@@ -536,16 +570,14 @@ The location is in `core/list.þ`, but the trace names `total`, and `total` is d
 This pipeline is meant to sum the elements greater than 3, which would be `9`. It prints `3` instead. Add one `peek` to find which stage is at fault, then fix it.
 
 ```thunky-static
-import list in
-  [1; 2; 3; 4; 5] > list.filter (lt 3) > list.sum > show
+[1; 2; 3; 4; 5] > filter (lt 3) > sum > show
 ```
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list in
-  [1; 2; 3; 4; 5] > list.filter (lt 3) > peek > list.sum > show
+[1; 2; 3; 4; 5] > filter (lt 3) > peek > sum > show
 ```
 
 Output:
@@ -558,11 +590,12 @@ Output:
 The `peek` shows the filter keeping the *small* elements, so the bug is in the predicate rather than in `sum`. Comparators are threshold-first: `lt 3 x` means `x < 3`. The predicate for "greater than 3" is `gt 3`:
 
 ```
-import list in
-  [1; 2; 3; 4; 5] > list.filter (gt 3) > list.sum > show
+[1; 2; 3; 4; 5] > filter (gt 3) > sum > show
 ```
 
 Output: `9`
+
+The type checker could not help here: `lt 3` and `gt 3` have the same type.
 
 </details>
 
@@ -570,22 +603,40 @@ Output: `9`
 
 ### Exercise 6.4 — Text is not numbers
 
-This program is supposed to report whether the first fruit is `"fig"`, and print the fruits in alphabetical order. Both halves are broken, but only one message appears at a time. Predict both, then repair it.
+This program is supposed to report whether the first fruit is `"fig"`, and print the fruits in alphabetical order. Both halves are broken. Predict the errors, then repair it.
 
 ```thunky-static
-import list in
 let fruits = ["pear"; "fig"; "apple"] in
-  show [eq "fig" (list.head fruits), list.sort fruits]
+  show [eq "fig" (head fruits), sort fruits]
 ```
 
 <details>
 <summary>Solution</summary>
 
+Both are type errors, and the checker reports both in one run:
+
+```text
+prog.th:2:12: type mismatch in argument 1 of eq
+  expected: Number
+  found:    List Number
+  show [eq "fig" (head fruits), sort fruits]
+           ^^^^^
+prog.th:2:38: type mismatch in argument 1 of sort
+  expected: List Number
+  found:    List (List Number)
+  (Number does not match List Number)
+  show [eq "fig" (head fruits), sort fruits]
+                                     ^^^^^^
+Type checker found 2 errors
 ```
-import list, text in
+
+`eq` and `sort` work on numbers; strings need `equal` and `text.sortStrings`:
+
+```
+import text in
 let fruits = ["pear"; "fig"; "apple"] in
   eval [
-    show (equal "fig" (list.head fruits));
+    show (equal "fig" (head fruits)),
     write (fruits > text.sortStrings > text.join ", ")
   ]
 ```
@@ -597,26 +648,7 @@ Output:
 apple, fig, pear
 ```
 
-The first run reports the sort, not the comparison:
-
-```text
-core/list.þ:379:24: argument to lt is not a number
-	( x -> [ts,fs] -> if (p x) [[x,ts],fs] [ts,[x,fs]] )
-	                      ^^^
-while reducing: cond
-```
-
-Evaluation stops at the first failure, and which of two independent failures gets there first is not something you should reason about — fix it and rerun, and the second one surfaces:
-
-```text
-prog.th:3:9: argument to eq is not a number
-  show [eq "fig" (list.head fruits), text.sortStrings fruits]
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
-```
-
-`list.sort` orders with `lt`, which is numeric; `text.sortStrings` compares strings lexicographically. `eq` is likewise a numeric primitive and rejects a code-point list; `equal` is the structural comparison. `text.join` turns the sorted list back into one string so `write` can print it as text, and `eval` forces both elements so both lines are printed.
-
-The result is `0`, not `1` — the first fruit is `"pear"`.
+`text.join` turns the sorted list back into one string so `write` can print it as text, and `eval` forces both fields so both lines are printed. They are a tuple, not a list: `show` returns its `Bool` argument and `write` its `String`, two different types. The result is `0`, not `1`: the first fruit is `"pear"`.
 
 </details>
 
@@ -637,7 +669,7 @@ What happens when you run this? Explain precisely why, and give two different fi
 
 It hangs, forever, printing nothing at all — not a single diagnostic.
 
-The second `let` introduces a *new* `n`, and inside a `let` a binding's right-hand side sees the new binding, not the outer one. So `n = mul 2 n` is a definition of `n` in terms of itself with no base case: forcing it demands itself.
+The second `let` introduces a *new* `n`, and inside a `let` a binding's right-hand side sees the new binding, not the outer one. So `n = mul 2 n` is a definition of `n` in terms of itself with no base case: forcing it demands itself. It is well typed — `n : Number` — so the checker accepts it.
 
 Fix one — use a distinct name:
 

@@ -8,15 +8,14 @@ fold that most of them are made of.
 
 ## Common list operations
 
-Import `list` to use the standard library. All the functions below are in `list`.
+`list` is part of the prelude: its functions are in scope in every program, unqualified (`map`) and qualified (`list.map`). This chapter writes them qualified, to show where each one lives.
 
 ### Construction
 
 ```
-import list in
 show [
   list.cons 1 [2; 3],       -- [1; 2; 3]
-  list.singleton 42,         -- [42;]
+  list.singleton 42,         -- [42]
   list.replicate 3 0         -- [0; 0; 0]
 ]
 ```
@@ -24,22 +23,22 @@ show [
 ### Inspection
 
 ```
-import list in
 show [
   [1; 2; 3] > list.length,    -- 3
   [10; 20; 30] > list.head,   -- 10
   [10; 20; 30] > list.tail,   -- [20; 30]
   [10; 20; 30] > list.last,   -- 30
-  [] > list.isEmpty            -- 1
+  [] > list.isEmpty            -- 1 (True)
 ]
 ```
+
+`isEmpty` returns a `Bool`; `show` prints `True` as `1`. `head`, `tail` and `last` are partial: on an empty list they stop the program with a message.
 
 ### Transformation
 
 Pipe naturally describes "do this, then that":
 
 ```
-import list in
 [1; 2; 3; 4; 5]
   > list.map (mul 2)
   > list.filter (gt 4)
@@ -51,7 +50,6 @@ Output: `[6; 8; 10]`
 `map (mul 2)` doubles each element; `filter (gt 4)` keeps elements greater than 4.
 
 ```
-import list in
 show [
   [1; 2; 3] > list.reverse,
   [1; 2; 3] > list.append [4; 5],
@@ -70,19 +68,16 @@ Output: `[[3; 2; 1], [1; 2; 3; 4; 5], [0; 1; 2; 3]]`
 `foldl f z xs` reduces left-to-right: `f (f (f z x1) x2) x3`.
 
 ```
-import list in
 [1; 2; 3; 4] > list.foldr add 0 > show    -- 10
 ```
 
 ```
-import list in
 [1; 2; 3; 4] > list.foldl add 0 > show    -- 10
 ```
 
 ### Aggregation
 
 ```
-import list in
 show [
   [1; 2; 3; 4; 5] > list.sum,       -- 15
   [1; 2; 3; 4; 5] > list.product,   -- 120
@@ -94,44 +89,38 @@ show [
 ### Slicing
 
 ```
-import list in
 [1; 2; 3; 4; 5] > list.take 3 > show           -- [1; 2; 3]
 ```
 
 ```
-import list in
 [1; 2; 3; 4; 5] > list.drop 3 > show           -- [4; 5]
 ```
 
 ```
-import list in
 [1; 2; 3; 4; 5] > list.takeWhile (lt 4) > show -- [1; 2; 3]
 ```
 
 ```
-import list in
 [10; 20; 30; 40; 50] > list.slice 1 4 > show   -- [20; 30; 40]
 ```
 
-`takeWhile p xs` keeps elements from the front while predicate `p` holds. `lt 4 x = 1` when `x < 4`.
+`takeWhile p xs` keeps elements from the front while predicate `p` holds. `lt 4 x` is `True` when `x < 4`.
 
 ### Searching and indexing
 
 ```
-import list in
 show [
-  [1; 2; 3; 4] > list.contains 3,    -- 1
+  [1; 2; 3; 4] > list.contains 3,    -- 1 (True)
   [10; 20; 30] > list.nth 2,         -- 30 (zero-based)
-  [1; 2; 4; 5] > list.find (gt 3)    -- [4] (some 4)
+  [1; 2; 4; 5] > list.find (gt 3)    -- Some 4
 ]
 ```
 
-`find` returns a **maybe value**: `[x]` if found, `[]` if not. Chapter 12 covers `maybe`.
+`find` returns a `Maybe`: `Some x` if found, `None` if not. Chapter 12 covers `maybe`.
 
 ### Sorting
 
 ```
-import list in
 show [
   [3; 1; 4; 1; 5; 9] > list.sort,           -- [1; 1; 3; 4; 5; 9]
   [3; 1; 4; 1; 5; 9] > list.sortWith gt     -- [9; 5; 4; 3; 1; 1]
@@ -143,7 +132,6 @@ show [
 ### Concatenation and grouping
 
 ```
-import list in
 show [
   list.prepend [1; 2] [3; 4],              -- [1; 2; 3; 4]
   list.intersperse 0 [1; 2; 3],            -- [1; 0; 2; 0; 3]
@@ -154,7 +142,6 @@ show [
 ### Zipping
 
 ```
-import list in
 show [
   list.zip [1; 2; 3] [10; 20; 30],              -- [[1, 10]; [2, 20]; [3, 30]]
   list.zipWith add [1; 2; 3] [10; 20; 30]        -- [11; 22; 33]
@@ -168,7 +155,7 @@ show [
 **Count words in a string:**
 
 ```
-import list, text in
+import text in
 "the quick brown fox jumps over the lazy dog"
   > text.split " "
   > list.length
@@ -180,22 +167,23 @@ Output: `9`
 **Unique words, sorted:**
 
 ```
-import list, text in
+import text in
 "the cat sat on the mat the cat sat"
   > text.split " "
   > list.nub
   > text.sortStrings    -- list.sort only compares numbers
-  > show
+  > text.unwords
+  > write
 ```
 
-Output: `["cat"; "mat"; "on"; "sat"; "the"]`
+Output: `cat mat on sat the`
 
 **Top-5 by absolute value:**
 
 ```
-import list, math, core in
+import math in
 [3; math.negate 8; 1; math.negate 4; 7; math.negate 2; 9; 5]
-  > list.sortWith (core.on gt math.abs)
+  > list.sortWith (on gt math.abs)
   > list.take 5
   > show
 ```
@@ -209,18 +197,17 @@ Pipelines read top-to-bottom in execution order. The value enters at the top and
 An association list is a list of `[key, value]` pairs. `list.lookup` searches it:
 
 ```
-import list in
 let phonebook = [["Alice", "555-1234"]; ["Bob", "555-5678"]] in
-  phonebook > list.lookup "Bob" > show    -- ["555-5678"]
+  phonebook > list.lookup "Bob" > default "unknown" > write    -- 555-5678
 ```
 
-Returns a `maybe` value. The `table` module (Chapter 12) adds higher-level operations.
+`lookup` returns a `Maybe`, here `Some "555-5678"`; `default` unwraps it, with a fallback for `None`. The pairs are tuples, so keys and values may have different types: `phonebook : List [String, String]`. The `table` module (Chapter 12) adds higher-level operations.
 
 ---
 
 ## Summary
 
-- Import `list` to use the standard library on lists.
+- `list` is in the prelude: `map` and `list.map` are both always in scope.
 - `map`, `filter` and `foldr` are the three workhorses; most of the rest is built from `foldr`.
 - Pipelines with `>` let list transformations read in execution order.
 
@@ -236,22 +223,21 @@ Returns a `maybe` value. The `table` module (Chapter 12) adds higher-level opera
 <summary>Solution</summary>
 
 ```
-import core in
 let
-  myFoldr   = f -> z -> { [] -> z, [h, t] -> f h (myFoldr f z t) },
-  myMap     = f -> myFoldr (h -> acc -> [f h, acc]) [],
-  myFilter  = p -> myFoldr (h -> acc -> core.if (p h) [h, acc] acc) [],
-  myLength  = myFoldr (h -> add 1) 0,
+  myFoldr   = f -> z -> { Empty -> z, List h t -> f h (myFoldr f z t) },
+  myMap     = f -> myFoldr (h -> acc -> List (f h) acc) [],
+  myFilter  = p -> myFoldr (h -> acc -> if (p h) (List h acc) acc) [],
+  myLength  = myFoldr (_ -> add 1) 0,
   mySum     = myFoldr add 0,
-  myAppend  = ys -> myFoldr (h -> acc -> [h, acc]) ys,
-  myReverse = myFoldr (h -> acc -> myAppend [h;] acc) []
+  myAppend  = ys -> myFoldr List ys,
+  myReverse = myFoldr (h -> acc -> myAppend [h] acc) []
 in
   show [myMap (mul 2) [1; 2; 3], myFilter (gt 2) [1; 2; 3; 4], myLength [1; 2; 3; 4; 5], mySum [1; 2; 3; 4; 5], myReverse [1; 2; 3]]
 ```
 
 Output: `[[2; 4; 6], [3; 4], 5, 15, [3; 2; 1]]`
 
-`myFoldr f z` replaces every cons cell `[h, t]` with `f h` applied to the folded tail, and the final `[]` with `z`. Rebuilding cons cells unchanged (`myAppend`) or transformed (`myMap`) gives back a list; collapsing them to a number (`myLength`, `mySum`) gives an aggregate. `myLength`'s function ignores its element with `h -> add 1`. Note that `myReverse` is quadratic — the accumulator version from Chapter 7 is the one to use in practice.
+`myFoldr f z` replaces every cell `List h t` with `f h` applied to the folded tail, and the final `Empty` with `z` — its type, `myFoldr : (a -> b -> b) -> b -> List a -> b`, says exactly that. Rebuilding cells unchanged (`myAppend`, which passes the constructor `List` itself as `f`) or transformed (`myMap`) gives back a list; collapsing them to a number (`myLength`, `mySum`) gives an aggregate. `myLength`'s function ignores its element with `_ -> add 1`. Note that `myReverse` is quadratic — the accumulator version from Chapter 7 is the one to use in practice.
 
 </details>
 
@@ -267,13 +253,13 @@ Write `rle` that converts a list to `[count, element]` pairs for consecutive run
 ```
 let
   rleRun = x -> count -> {
-    []     -> [count, []],
-    [h, t] -> equal x h > { 1 -> rleRun x (add 1 count) t,
-                             0 -> [count, [h, t]] }
+    Empty           -> [count, []],
+    List h t as xs  -> equal x h > { True  -> rleRun x (add 1 count) t,
+                                     False -> [count, xs] }
   },
   rle = {
-    []     -> [],
-    [h, t] -> rleRun h 1 t > ([count, rest] -> [[count, h], rle rest])
+    Empty    -> [],
+    List h t -> rleRun h 1 t > ([count, rest] -> List [count, h] (rle rest))
   }
 in
   rle [1; 1; 2; 3; 3; 3] > show
@@ -281,7 +267,7 @@ in
 
 Output: `[[2, 1]; [1, 2]; [3, 3]]`
 
-`rleRun h 1 t > ([count, rest] -> ...)` pipes the helper's result through a destructuring lambda.
+`rleRun` returns a pair, the run's length and the rest of the list; `rleRun h 1 t > ([count, rest] -> ...)` pipes it through a destructuring lambda. `as xs` names the whole list matched by `List h t`, so the rest is handed back without rebuilding it.
 
 </details>
 
@@ -295,7 +281,6 @@ Using only `list` module functions and pipes (no explicit recursion), compute th
 <summary>Solution</summary>
 
 ```
-import list in
 [1; 2; 3; 4; 5; 6; 7; 8; 9; 10]
   > list.filter (x -> eq 1 (mod 2 x))
   > list.map (pow 2)
@@ -319,10 +304,10 @@ Output: `165`
 <summary>Solution</summary>
 
 ```
-import list, text in
+import text in
 let words = s ->
-  s > list.groupBy (a -> b -> eq (text.isSpace a) (text.isSpace b))
-    > list.filter (g -> eq 0 (text.isSpace (list.head g)))
+  s > list.groupBy (a -> b -> equal (text.isSpace a) (text.isSpace b))
+    > list.filter (g -> not (text.isSpace (list.head g)))
 in
   words "  the quick   brown fox " > list.map write > eval
 ```
