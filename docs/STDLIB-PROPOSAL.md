@@ -39,9 +39,9 @@ qualification or signature.
 | §4 `Ordering` and one sort | accepted | to do |
 | §5 heap | accepted: keep, carrying its comparator | to do |
 | §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | to do |
-| §7 parsing | accepted: the short form checks and crashes, plus a `Maybe` form | to do; naming waits on §11 |
+| §7 parsing | accepted: the short form checks and crashes, plus a `Maybe` form | to do; naming waits on §9 |
 | §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | to do |
-| §11 marking partial functions | proposed | open |
+| §9 marking partial functions | proposed | open |
 
 ---
 
@@ -277,7 +277,7 @@ Recommended, each independent:
 
 ---
 
-## 11. Marking partial functions (open)
+## 9. Marking partial functions (open)
 
 Every match is exhaustive, so in a well-typed program `crash` is the only
 place a function can fail by itself (the builtins' own run-time errors aside:
@@ -288,7 +288,7 @@ a least fixed point over the reference graph, like the one the type checker
 already walks. That makes your lexical marker checkable rather than a
 convention.
 
-**Recommended: a name ending in `!` marks a partial binding, and the compiler
+**Recommended (9a): a name ending in `!` marks a partial binding, and the compiler
 enforces it both ways.**
 
 - The lexer accepts a trailing `!` in a lowercase identifier (`head!`,
@@ -337,23 +337,23 @@ Two consequences to weigh:
 
 Alternatives:
 
-- **11b. Convention only**: `!` names, unchecked. No compiler work, but the
+- **9b. Convention only**: `!` names, unchecked. No compiler work, but the
   mark can lie, and the check is cheap.
-- **11c. Partiality as an effect in the types** (Koka's `exn`): precise for
+- **9c. Partiality as an effect in the types** (Koka's `exn`): precise for
   higher-order code, but every function type gains an effect variable, and
   under laziness a crash travels inside data (`[head! []]` is a `List Number`)
-  where an arrow effect does not see it. Too heavy for what it adds over 11a.
-- **11d. Keep `…Safe`** as decided before.
+  where an arrow effect does not see it. Too heavy for what it adds over 9a.
+- **9d. Keep `…Safe`** as decided before.
 
 ---
 
-## 9. Conventions (for LANGUAGE.md §16)
+## 10. Conventions (for LANGUAGE.md §16)
 
 1. Data last, threshold first (unchanged); `compare a b` too.
 2. One name per operation across modules (§3); a use is resolved by type.
    Names are reused only with different types, never for the same type.
 3. Short names for the common form, partial where it must be; `…Safe` for the
-   `Maybe`/`Result` form; `…Or def` for a default. (Under §11: unmarked names
+   `Maybe`/`Result` form; `…Or def` for a default. (Under §9: unmarked names
    total, `!` for the partial form.)
 4. Predicates `isX` return `Bool`; comparators return `Ordering`.
 5. Abstract types export no constructors; data types' constructors are their
@@ -361,7 +361,7 @@ Alternatives:
 
 ---
 
-## 10. Order of work, if accepted
+## 11. Order of work, if accepted
 
 1. Export lists (§2): parser, resolver; make the library's internals private.
 2. `Ordering`, `compare`, the merge sort (§4); `text.compare`.
@@ -369,4 +369,4 @@ Alternatives:
    (§5).
 4. `bigint`/`bigfloat`, `bit` names (§6); parsing (§7); the smaller changes (§8).
 5. Port examples, tests and docs (compiler-guided); regenerate the reference
-   tables with `--dump-types`; write the conventions (§9).
+   tables with `--dump-types`; write the conventions (§10).
