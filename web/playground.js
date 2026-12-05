@@ -3,7 +3,7 @@
 
 "use strict";
 
-const DEFAULT_PROGRAM = `import list, math, core in
+const DEFAULT_PROGRAM = `import math in
 
 let
 \t-- Primality test: n is prime when no divisor exists in [2, sqrt n]

@@ -27,7 +27,8 @@ Syntax highlighting for three editors, all recognising `.th` and `.þ`:
 | [`micro/thunky.yaml`](micro/thunky.yaml) | micro | copy to `~/.config/micro/syntax/` |
 | [`zed/`](zed/) | Zed | install as a dev extension |
 
-The nano and micro files are regex-based and colour keywords, builtins, literals,
+The nano and micro files are regex-based and colour keywords, builtins, types and
+constructors (an uppercase initial), literals,
 comments and operators. The Zed extension is a real tree-sitter integration, and
 it is split across two repositories:
 
@@ -45,5 +46,11 @@ Zed keeps building the old parser. The highlight queries Zed applies are
 `queries/highlights.scm`; the two are identical today and should be kept that
 way.
 
-All three grammars are current: same keywords, same operators, same builtin list
-as [`docs/LANGUAGE.md`](../docs/LANGUAGE.md).
+The nano and micro files, and the playground's CodeMirror mode
+(`web/thunky-mode.js`), are current for Thunky 2: the keywords `type`, `alias`
+and `as`, uppercase names as types and constructors, the `:` and `|` symbols,
+and the full builtin list of [`docs/LANGUAGE.md`](../docs/LANGUAGE.md). **The
+Zed grammar is not yet updated for Thunky 2**: `tree-sitter-thunky` has no rules
+for type declarations, signatures, annotations or constructor patterns, so
+those parse as errors until the grammar is extended there and the commit is
+bumped here.

@@ -16,16 +16,19 @@ rules:
   - constant.string: "'[^']*'"
 
   # Keywords
-  - statement: "\\b(let|in|module|import)\\b"
+  - statement: "\\b(let|in|module|import|type|alias|as)\\b"
+
+  # Types and constructors: an uppercase initial
+  - type: "\\b[A-Z][a-zA-Z0-9_]*\\b"
 
   # Built-in functions
-  - identifier: "\\b(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin)\\b"
+  - identifier: "\\b(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash)\\b"
 
   # Numeric literals
   - constant.number: "\\b[0-9]+(\\.[0-9]+)?\\b"
 
   # Lambda arrow and pipe/compose operators
-  - special: "(->|<\\*|\\*>|>|<)"
+  - special: "(->|<\\*|\\*>|>|<|\\|)"
 
   # Punctuation
-  - symbol.operator: "[=,;.]"
+  - symbol.operator: "[=,;.:]"

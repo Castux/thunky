@@ -1,7 +1,8 @@
 // CodeMirror 5 mode for Thunky. Mirrors the real lexer
 // (internal/syntax/lexer.go): line comments `--`, strings '...' or "..." with
-// no escapes, the four keywords, identifiers, numbers, and the arrow plus the
-// pipe and compose operators.
+// no escapes, the keywords, identifiers (an uppercase initial is a type or a
+// constructor), numbers, the arrow, the pipe and compose operators, and the
+// `:` and `|` of signatures and type declarations.
 
 CodeMirror.defineMode("thunky", () => {
     // The primitives the resolver puts in the root scope (value/prims.go).
@@ -12,7 +13,7 @@ CodeMirror.defineMode("thunky", () => {
         "eq", "neq", "lt", "lte", "gt", "gte",
         "equal", "eval", "seq", "hash", "string",
         "peek", "show", "write", "bwrite",
-        "stdin", "bstdin",
+        "stdin", "bstdin", "crash",
     ]);
 
     return {
@@ -20,12 +21,15 @@ CodeMirror.defineMode("thunky", () => {
             if (stream.match(/^--.*/)) return "comment";
             if (stream.match(/^('[^']*'|"[^"]*")/)) return "string";
             if (stream.match(/^\d+(\.\d+)?/)) return "number";
-            if (stream.match(/^(let|in|import|module)\b/)) return "keyword";
+            if (stream.match(/^(let|in|import|module|type|alias|as)\b/)) return "keyword";
 
             const word = stream.match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
-            if (word) return BUILTINS.has(word[0]) ? "builtin" : "variable";
+            if (word) {
+                if (/^[A-Z]/.test(word[0])) return "type";
+                return BUILTINS.has(word[0]) ? "builtin" : "variable";
+            }
 
-            if (stream.match(/^(->|<\*|\*>|>|<)/)) return "operator";
+            if (stream.match(/^(->|<\*|\*>|>|<|:|\|)/)) return "operator";
             stream.next();
             return null;
         },

@@ -15,19 +15,22 @@ color green "\"[^\"]*\""
 color green "'[^']*'"
 
 # Keywords
-color cyan "\<(let|in|module|import)\>"
+color cyan "\<(let|in|module|import|type|alias|as)\>"
+
+# Types and constructors: an uppercase initial
+color brightblue "\<[A-Z][A-Za-z0-9_]*\>"
 
 # Built-in functions
-color magenta "\<(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin)\>"
+color magenta "\<(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash)\>"
 
 # Numeric literals (integer and fractional)
 color yellow "\<[0-9]+(\.[0-9]+)?\>"
 
 # Lambda arrow and pipe/compose operators
-color red "(->|<\*|\*>|>|<)"
+color red "(->|<\*|\*>|>|<|\|)"
 
 # Brackets and grouping
 color white "[][(){}]"
 
 # Punctuation
-color white "[=,;.]"
+color white "[=,;.:]"
