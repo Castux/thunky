@@ -11,6 +11,7 @@ import (
 	"github.com/Castux/thunky/internal/core"
 	"github.com/Castux/thunky/internal/source"
 	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/internal/types"
 )
 
 // Browser entry point. The JS host stores the program in globals before
@@ -18,7 +19,7 @@ import (
 //
 //	__thunky_source — the program text (required)
 //	__thunky_path   — a display name for diagnostics (default "playground.th")
-//	__thunky_dump   — "", "ast", "core" or "bytecode": emit that stage instead
+//	__thunky_dump   — "", "ast", "types", "core" or "bytecode": emit that stage instead
 //	                    of running
 //	__thunky_modules — an object of local modules, { name: source }, searched
 //	                    before the embedded library (see LoadEmbeddedModules)
@@ -64,8 +65,18 @@ func main() {
 
 	resolution := syntax.Resolve(program, modules)
 	if resolution.Errors > 0 {
-		fmt.Fprintf(os.Stderr, "Analyzer found %d errors\n", resolution.Errors)
+		reportErrorCount("Analyzer", resolution.Errors)
 		os.Exit(exitError)
+	}
+
+	checker := types.Check(program, modules, resolution)
+	if checker.Errors > 0 {
+		reportErrorCount("Type checker", checker.Errors)
+		os.Exit(exitError)
+	}
+	if dump == "types" {
+		fmt.Print(checker.DumpTypes(map[string]bool{path: true}))
+		return
 	}
 
 	mainCore, moduleCores := core.Lower(program, modules, resolution)

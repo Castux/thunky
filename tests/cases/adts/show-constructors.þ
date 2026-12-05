@@ -1,0 +1,4 @@
+-- show prints constructors as they are written, parenthesizing compound
+-- fields and negative numbers.
+let type T = A | B Number | C T T | D (List T) in
+show [A, B 1, B (sub 2 0), C (B 1) A, D [A; B 2], C (C A A) (D [])]

@@ -1,0 +1,5 @@
+-- crash stops the program with its message, located, with the trace.
+let
+  safeDiv = n -> { 0 -> crash "division by zero, deliberately", d -> div d n },
+  result = safeDiv 10 0
+in show result

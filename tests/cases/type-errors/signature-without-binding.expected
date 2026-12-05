@@ -1,0 +1,4 @@
+tests/cases/type-errors/signature-without-binding.þ:2:5: signature for f has no binding in the same list
+let f : Number, g = 1 in show g
+    ^
+Analyzer found 1 error

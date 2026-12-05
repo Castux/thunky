@@ -1,0 +1,4 @@
+tests/cases/type-errors/type-arity.þ:2:9: type Maybe takes 1 argument, given 0
+let f : Maybe -> Number, f = x -> 1 in show (f None)
+        ^^^^^
+Type checker found 1 error

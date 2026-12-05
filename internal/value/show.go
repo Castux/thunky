@@ -93,8 +93,6 @@ func writeConsOrList(builder *strings.Builder, cons *Cons, depth int, maxDepth i
 		} else if ending == Cyclic {
 			builder.WriteString("; ")
 			builder.WriteString(tailName)
-		} else if ending == ProperList && len(heads) == 1 {
-			builder.WriteString(";")
 		}
 		builder.WriteByte(']')
 		return

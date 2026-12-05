@@ -1,4 +1,3 @@
--- Non-exhaustive match raises a located runtime error.
-import core in
+-- A match that does not cover its argument type is a compile-time error.
 let f = { 1 -> 10, 2 -> 20 } in
 f 3 > eval

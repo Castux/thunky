@@ -1,0 +1,2 @@
+-- An alias is only a name for its expansion, so it cannot refer to itself.
+let alias Loop = List Loop, x = 1 in show x

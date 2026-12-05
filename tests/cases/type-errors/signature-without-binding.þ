@@ -1,0 +1,2 @@
+-- A signature needs a binding of the same name in the same list.
+let f : Number, g = 1 in show g

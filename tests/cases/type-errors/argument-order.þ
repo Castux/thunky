@@ -1,0 +1,2 @@
+-- The list where the function should be: wrong argument order.
+map [1; 2; 3] (add 1) > show

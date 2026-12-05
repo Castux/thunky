@@ -1,0 +1,7 @@
+-- (e : T) annotates any expression; it is checked and erased.
+let
+  xs = ([] : List Number),
+  f = (x -> x : a -> a),
+  n = (f 3 : Number)
+in
+  [xs, n, f "z"]

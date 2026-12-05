@@ -11,6 +11,8 @@
 #
 # A sibling <name>.in, if present, is fed as standard input (raw bytes), and again
 # as the program's input-file argument; both runs must match the golden output.
+# A sibling <name>.flags, if present, holds command-line flags passed before the
+# path (e.g. --dump-types, for the inference goldens).
 #
 # These are distinct from the in-language standard-library unit tests in
 # examples/core_tests.þ.
@@ -66,8 +68,11 @@ while IFS= read -r mf; do
 
 	in="$base.in"
 	[ -f "$in" ] || in=/dev/null
+	flags=""
+	[ -f "$base.flags" ] && flags=$(cat "$base.flags")
 
-	"$BIN" "$mf" <"$in" >"$tmp" 2>&1
+	# shellcheck disable=SC2086 # flags are deliberately word-split
+	"$BIN" $flags "$mf" <"$in" >"$tmp" 2>&1
 	code=$?
 
 	if [ "$bless" -eq 1 ]; then

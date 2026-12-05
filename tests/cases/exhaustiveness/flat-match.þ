@@ -1,0 +1,8 @@
+-- Matching a tuple of two values flattens nested matches; this one is total.
+let
+  both = a -> b -> [a, b] > {
+    [Some x, Some y] -> Some (add x y),
+    [_, None] -> None,
+    [None, _] -> None
+  }
+in show [both (Some 1) (Some 2), both None (Some 2), both (Some 1) None]

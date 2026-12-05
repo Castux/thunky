@@ -1,3 +1,2 @@
--- Tuple arities 1, 3, 4 and nested tuples (never arity 2 -> that is a cons).
-import core in
-show [[1]; [1, 2, 3]; [1, 2, 3, 4]; [[1, 2], [3, 4, 5]]]
+-- Tuple arities 2, 3, 4 and nested tuples. A tuple has at least two fields.
+show [[1, 2], [1, 2, 3], [1, 2, 3, 4], [[1, 2], [3, 4, 5]]]

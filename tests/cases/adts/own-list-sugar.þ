@@ -1,0 +1,7 @@
+-- List literals mean the List and Empty in scope: a module that declares its
+-- own pair gets literals of that type. (Here a local declaration shadows the
+-- prelude's.)
+let
+  type Seq a = Empty | List a (Seq a),
+  size = { Empty -> 0, List _ t -> add 1 (size t) }
+in show [size [1; 2; 3], size "ab"]

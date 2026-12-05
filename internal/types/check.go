@@ -21,6 +21,7 @@ type Checker struct {
 
 	tyvars    []map[string]*TVar // signature variables in scope, innermost last
 	expanding []*syntax.AliasDecl
+	badSigs   map[*syntax.Binding]bool // signatures that failed to convert
 
 	Errors int
 
@@ -79,6 +80,8 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 		res:   res,
 		env:   make(map[syntax.Node]*Scheme),
 		ctors: make(map[*syntax.Ctor]*Scheme),
+
+		badSigs: make(map[*syntax.Binding]bool),
 	}
 
 	names := make([]string, 0, len(modules))
@@ -141,12 +144,16 @@ func (c *Checker) checkGroups(binds []*syntax.Binding, top bool) {
 		if c.isFull(b) {
 			b := b
 			c.env[b] = errorScheme
-			c.guard(func() {
+			if !c.guard(func() {
 				c.level++
 				t, _ := c.signatureType(c.res.Sigs[b].Type)
 				c.level--
 				c.env[b] = c.generalize(t)
-			})
+			}) {
+				// The signature is broken and already reported: its binding
+				// keeps the error scheme, and its body is checked on its own.
+				c.badSigs[b] = true
+			}
 		}
 	}
 
@@ -197,6 +204,10 @@ func (c *Checker) checkComponent(comp []*syntax.Binding, top bool) {
 			}
 		}
 		for _, b := range comp {
+			if c.badSigs[b] {
+				c.infer(b.Expression)
+				continue
+			}
 			if c.isFull(b) {
 				expected, own := c.instantiateRigid(c.env[b])
 				c.tyvars = append(c.tyvars, own)
@@ -316,7 +327,7 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 	case *syntax.TupleExpr:
 		elems := make([]Type, len(e.SubExpressions))
 		for i, sub := range e.SubExpressions {
-			elems[i] = c.infer(sub)
+			elems[i] = c.inferRecover(sub)
 		}
 		return &TTuple{Elems: elems}
 
@@ -328,7 +339,7 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 			if i > 0 {
 				what = "list element (the elements before it decide the list's type)"
 			}
-			c.unifyAt(syntax.NodePos(sub), elem, c.infer(sub), what)
+			c.guard(func() { c.unifyAt(syntax.NodePos(sub), elem, c.infer(sub), what) })
 		}
 		return c.listOf(ctors, elem, syntax.NodePos(e))
 
@@ -355,6 +366,17 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 	panic(fmt.Sprintf("types: unexpected expression %T", expr))
 }
 
+// inferRecover infers a sub-expression whose failure need not abandon its
+// enclosing binding: after reporting, it stands for an unknown type, so the
+// check goes on and reports the independent errors around it.
+func (c *Checker) inferRecover(e syntax.Expression) Type {
+	var t Type
+	if !c.guard(func() { t = c.infer(e) }) {
+		return c.newVar()
+	}
+	return t
+}
+
 // listOf is the type of a list literal over the given constructors, whose
 // elements have type elem: the result type of the Cons constructor applied to
 // elem.
@@ -370,18 +392,20 @@ func (c *Checker) listOf(ctors syntax.ListCtors, elem Type, pos source.SourcePos
 func (c *Checker) inferLambda(lam *syntax.Lambda) Type {
 	arg, res := c.newVar(), c.newVar()
 	for i, lc := range lam.Cases {
-		pt := c.inferPattern(lc.Pattern)
-		what := "pattern"
-		if i > 0 {
-			what = "pattern (the cases before it decide the argument's type)"
-		}
-		c.unifyAt(syntax.NodePos(lc.Pattern), arg, pt, what)
-		bt := c.infer(lc.Expression)
-		what = "case result"
-		if i > 0 {
-			what = "case result (the cases before it decide the result's type)"
-		}
-		c.unifyAt(syntax.NodePos(lc.Expression), res, bt, what)
+		c.guard(func() {
+			pt := c.inferPattern(lc.Pattern)
+			what := "pattern"
+			if i > 0 {
+				what = "pattern (the cases before it decide the argument's type)"
+			}
+			c.unifyAt(syntax.NodePos(lc.Pattern), arg, pt, what)
+			bt := c.infer(lc.Expression)
+			what = "case result"
+			if i > 0 {
+				what = "case result (the cases before it decide the result's type)"
+			}
+			c.unifyAt(syntax.NodePos(lc.Expression), res, bt, what)
+		})
 	}
 	c.checkExhaustive(lam)
 	return &TFun{From: arg, To: res}
@@ -475,7 +499,7 @@ func (c *Checker) inferOperation(op *syntax.Operation) Type {
 		t := c.infer(ops[0])
 		headType := t
 		for i, arg := range ops[1:] {
-			t = c.apply(t, ops[0], headType, i+1, c.infer(arg), syntax.NodePos(arg), false)
+			t = c.apply(t, ops[0], headType, i+1, c.inferRecover(arg), syntax.NodePos(arg), false)
 		}
 		return t
 	case ">":

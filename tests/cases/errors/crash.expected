@@ -1,0 +1,4 @@
+tests/cases/errors/crash.þ:3:25: division by zero, deliberately
+  safeDiv = n -> { 0 -> crash "division by zero, deliberately", d -> div d n },
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+while reducing: result

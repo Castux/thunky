@@ -1,3 +1,5 @@
-tests/cases/errors/apply-non-function.þ:4:1: cannot apply 5, it is not a function
+tests/cases/errors/apply-non-function.þ:3:3: x is not a function
+  its type: Number
 x 3 > eval
-^^^
+  ^
+Type checker found 1 error

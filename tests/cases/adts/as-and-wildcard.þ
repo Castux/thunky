@@ -1,0 +1,5 @@
+-- `p as x` names the whole value; `_` matches without binding and may repeat.
+let
+  firstTwo = { List a (List b _) as l -> [a, b, length l], _ -> [0, 0, 0] },
+  ignore = [_, _] -> 1
+in show [firstTwo [7; 8; 9], ignore [1, 2]]

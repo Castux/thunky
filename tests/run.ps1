@@ -51,10 +51,11 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'build failed'; exit 1 }
 # Invoke-MF runs the binary, feeding inFile as raw stdin, and returns the combined
 # stdout+stderr as a byte array plus the exit code. Reading the raw BaseStream
 # avoids any console-encoding transformation.
-function Invoke-MF([string]$relPath, [string]$inFile, [string]$argFile = '') {
+function Invoke-MF([string]$relPath, [string]$inFile, [string]$argFile = '', [string]$flags = '') {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $bin
     $psi.Arguments = "`"$relPath`""
+    if ($flags) { $psi.Arguments = "$flags " + $psi.Arguments }
     if ($argFile) { $psi.Arguments += " `"$argFile`"" }
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
@@ -117,8 +118,11 @@ $cases | ForEach-Object {
     $inFile = "$base.in"
     $expectedFile = "$base.expected"
     $exitFile = "$base.exit"
+    $flagsFile = "$base.flags"
+    $flags = ''
+    if (Test-Path $flagsFile) { $flags = (Get-Content -Raw $flagsFile).Trim() }
 
-    $r = Invoke-MF $rel $inFile
+    $r = Invoke-MF $rel $inFile '' $flags
 
     if ($Bless) {
         [System.IO.File]::WriteAllBytes($expectedFile, $r.Bytes)
@@ -144,7 +148,7 @@ $cases | ForEach-Object {
     # A case with an input is also run with it as the input-file argument (stdin
     # closed): output and exit code must match the piped run.
     if ((Test-Path $inFile) -and $reasons.Count -eq 0) {
-        $a = Invoke-MF $rel '' ($rel.Substring(0, $rel.Length - 1) + 'in')
+        $a = Invoke-MF $rel '' ($rel.Substring(0, $rel.Length - 1) + 'in') $flags
         if (-not (Bytes-Equal $a.Bytes $expected) -or ($a.Code -ne $expectedExit)) {
             $reasons += "input-arg(exit $($a.Code), expected $expectedExit)"
         }

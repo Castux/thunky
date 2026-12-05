@@ -1,4 +1,4 @@
--- Brackets are overloaded but unambiguous: [] empty, [a] 1-tuple, [a;] 1-list,
--- [a; b] list, [a, b] pair (cons). A PEG picks one form by ordered choice.
-import core in
-show [ []; [1]; [2;]; [3; 4]; [5, 6] ]
+-- Brackets: the separator decides. [] is the empty list, [a] and [a;] are
+-- one-element lists, [a; b] a list, [a, b] a pair (a tuple has at least two
+-- fields).
+show [ [[]; [1]; [2;]; [3; 4]], [5, 6] ]

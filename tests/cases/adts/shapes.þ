@@ -1,0 +1,9 @@
+-- A user-declared sum type, matched by constructor.
+let
+  type Shape = Circle Number | Rect Number Number,
+  area = {
+    Circle r -> mul 3 (mul r r),
+    Rect w h -> mul w h
+  }
+in
+  [Circle 1; Rect 2 3; Rect 4 0.5] > map area > show

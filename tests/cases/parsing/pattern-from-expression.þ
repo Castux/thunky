@@ -1,4 +1,4 @@
 -- A lambda's pattern is parsed as an expression and reinterpreted as a pattern,
--- so the same bracket forms mean the same thing on both sides of `->`.
-import core in
-show [ ([a, b] -> a) [7, 8]; ([x;] -> x) [9;] ]
+-- so a tuple reads the same on both sides of `->`; lists are taken apart with
+-- their constructors.
+show [ ([a, b] -> a) [7, 8], { List x Empty -> x, _ -> 0 } [9] ]

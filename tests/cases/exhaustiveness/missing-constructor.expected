@@ -1,0 +1,6 @@
+tests/cases/exhaustiveness/missing-constructor.þ:2:13: this match does not cover every value
+  missing: None
+  (add a case for it; for a deliberate failure, end it with crash)
+let get = { Some x -> x } in show (get (Some 1))
+            ^^^^^^
+Type checker found 1 error

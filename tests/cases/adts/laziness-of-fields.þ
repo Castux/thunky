@@ -1,0 +1,8 @@
+-- Constructor fields are lazy, like tuple fields: an infinite structure is
+-- fine as long as only a finite part is demanded.
+let
+  type Stream a = Cons a (Stream a),
+  nats = n -> Cons n (nats (add 1 n)),
+  takeS = { 0 -> _ -> [], n -> { Cons x rest -> List x (takeS (sub 1 n) rest) } },
+  boom = Some (crash "never forced")
+in show [takeS 5 (nats 0), isSome boom]

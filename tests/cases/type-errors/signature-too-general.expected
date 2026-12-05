@@ -1,0 +1,7 @@
+tests/cases/type-errors/signature-too-general.þ:4:12: first2 does not match its signature
+  signature:  a -> a
+  definition: Number -> Number
+  (a is a variable of the signature: the definition must work for every a, not only Number)
+  first2 = x -> add x 1
+           ^^^^^^^^^^^^
+Type checker found 1 error

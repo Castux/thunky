@@ -1,0 +1,6 @@
+tests/cases/type-errors/argument-order.þ:2:5: type mismatch in argument 1 of map
+  expected: a -> b
+  found:    List Number
+map [1; 2; 3] (add 1) > show
+    ^^^^^^^^^
+Type checker found 1 error

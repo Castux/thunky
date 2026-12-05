@@ -1,0 +1,11 @@
+-- Every binding is generalized: no annotation is needed for polymorphism.
+let
+  twice = x -> [x, x],
+  compose2 = f -> g -> x -> f (g x),
+  mapPair = f -> [a, b] -> [f a, f b],
+  len = { Empty -> 0, List _ t -> add 1 (len t) },
+  pick = b -> { True -> b, False -> 0 },
+  nums = map twice [1; 2],
+  strs = map twice ["a"; "b"]
+in
+  [nums, strs, len "abc", compose2 (add 1) (mul 2) 5, mapPair len ["ab", "c"]]

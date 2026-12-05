@@ -1,0 +1,2 @@
+-- Every match must be total: here None is missing.
+let get = { Some x -> x } in show (get (Some 1))

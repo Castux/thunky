@@ -1,3 +1,3 @@
--- A 2-tuple is a cons; the empty tuple is also the empty list.
-import core in
-show [[1, 2]; []; [3, 4]]
+-- A 2-tuple is not a list cell, and the empty list is not a tuple: show tells
+-- them apart.
+show [[1, 2], [], [3, [4]], [5, [6, []]]]

@@ -1,10 +1,9 @@
--- List patterns (normalized to nested cons patterns by the analyzer). A trailing
--- ';' marks a one-element list; two-or-more elements need no trailing ';'.
-import core, list in
+-- List patterns: lists are taken apart with their constructors, Empty and
+-- List, nested to any depth.
 let describe = {
-  [] -> 0,
-  [x;] -> 1,
-  [x; y] -> 2,
-  rest -> 99
+  Empty -> 0,
+  List _ Empty -> 1,
+  List _ (List _ Empty) -> 2,
+  _ -> 99
 } in
-show [describe []; describe [7;]; describe [7; 8]; describe [7; 8; 9]]
+show [describe [], describe [7], describe [7; 8], describe [7; 8; 9]]

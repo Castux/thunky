@@ -1,0 +1,5 @@
+-- A signature's variables are rigid: the definition must work for every a.
+let
+  first2 : a -> a,
+  first2 = x -> add x 1
+in first2 3 > show

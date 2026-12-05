@@ -1,0 +1,7 @@
+-- A local signature cannot claim a variable is free that is fixed outside.
+let
+  outer = x -> let
+    inner : b -> b,
+    inner = y -> x
+  in inner
+in show 1

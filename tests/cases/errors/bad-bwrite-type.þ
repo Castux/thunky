@@ -1,3 +1,2 @@
--- bwrite of a list with a non-number element is a runtime error.
-import core in
+-- bwrite of a list with a non-number element is a type error.
 bwrite [72; 105; 'z']

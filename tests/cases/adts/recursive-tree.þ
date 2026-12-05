@@ -1,0 +1,13 @@
+-- A recursive, polymorphic type: insertion into a binary search tree.
+let
+  type Tree a = Leaf | Node (Tree a) a (Tree a),
+  insert = x -> {
+    Leaf -> Node Leaf x Leaf,
+    Node l v r as t -> if (lt v x) (Node (insert x l) v r)
+      < if (gt v x) (Node l v (insert x r))
+      < t
+  },
+  toList = { Leaf -> [], Node l v r -> prepend (toList l) (List v (toList r)) },
+  tree = foldr insert Leaf [5; 2; 8; 1; 9; 2]
+in
+  show [toList tree, length (toList tree)]

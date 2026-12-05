@@ -1,0 +1,4 @@
+tests/cases/exhaustiveness/unreachable.þ:2:34: unreachable case: the cases before it match every value it matches
+let f = { True -> 1, False -> 0, _ -> 2 } in show (f True)
+                                 ^
+Type checker found 1 error

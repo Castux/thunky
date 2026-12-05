@@ -1,0 +1,6 @@
+-- The check sees through nesting and tuples.
+let f = {
+  [Empty, _] -> 0,
+  [_, Empty] -> 1,
+  [List _ Empty, List _ _] -> 2
+} in show (f [[1], [2]])

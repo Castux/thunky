@@ -4,4 +4,4 @@ let x = 1, x = 2 in show x
 tests/cases/errors/duplicate-binding.þ:3:5: here
 let x = 1, x = 2 in show x
     ^
-Analyzer found 1 errors
+Analyzer found 1 error

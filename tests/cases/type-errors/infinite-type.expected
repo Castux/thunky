@@ -1,0 +1,7 @@
+tests/cases/type-errors/infinite-type.þ:2:19: type mismatch in argument 1 of f
+  expected: a
+  found:    a -> b
+  (a would have to contain itself)
+let self = f -> f f in show 1
+                  ^
+Type checker found 1 error

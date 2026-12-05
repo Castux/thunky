@@ -1,0 +1,3 @@
+-- Strings are not patterns: compare them with equal.
+let greet = s -> if (equal s "hi") 1 < if (equal s "bye") 2 < 0 in
+show [greet 'hi'; greet 'bye'; greet 'yo']

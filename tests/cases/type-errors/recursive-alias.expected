@@ -1,0 +1,4 @@
+tests/cases/type-errors/recursive-alias.þ:2:11: alias Loop is recursive; declare a type instead
+let alias Loop = List Loop, x = 1 in show x
+          ^^^^
+Type checker found 1 error

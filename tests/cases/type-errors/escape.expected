@@ -1,0 +1,7 @@
+tests/cases/type-errors/escape.þ:5:13: inner does not match its signature
+  signature:  b -> b
+  definition: b -> a
+  (type variable b of a signature would escape its scope)
+    inner = y -> x
+            ^^^^^^
+Type checker found 1 error

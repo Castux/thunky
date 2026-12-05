@@ -19,6 +19,7 @@ import (
 	"github.com/Castux/thunky/internal/backend"
 	"github.com/Castux/thunky/internal/core"
 	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/internal/types"
 	"github.com/Castux/thunky/internal/value"
 )
 
@@ -32,16 +33,16 @@ func TestConstantSpace(t *testing.T) {
 	cases := []struct{ name, src, want string }{
 		// The composition `filter p *> headSafe`: the suspended match in headSafe
 		// used to retain the unmemoised application, and through it the list.
-		{"find", fmt.Sprintf("list.range 0 %d > list.find (eq %d)", spaceN, last), fmt.Sprintf("[%d]", last)},
+		{"find", fmt.Sprintf("list.range 0 %d > list.find (eq %d)", spaceN, last), fmt.Sprintf("Some %d", last)},
 		// filter's else branch is returned through core.if's pattern variable f.
-		{"filter", fmt.Sprintf("list.range 0 %d > list.filter (eq %d)", spaceN, last), fmt.Sprintf("[%d;]", last)},
+		{"filter", fmt.Sprintf("list.range 0 %d > list.filter (eq %d)", spaceN, last), fmt.Sprintf("[%d]", last)},
 		{"anyMatch", fmt.Sprintf("list.range 0 %d > list.anyMatch (eq %d)", spaceN, last), "1"},
 		// No list at all: one update frame per iteration was the whole leak.
 		{"if-loop", fmt.Sprintf("let loop = n -> if (eq 0 n) 0 (loop (sub 1 n)) in loop %d", spaceN), "0"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, peak := runSampled(t, "import core, list in "+c.src)
+			got, peak := runSampled(t, c.src)
 			if got != c.want {
 				t.Fatalf("result %s, want %s", got, c.want)
 			}
@@ -108,12 +109,18 @@ func compile(t *testing.T, src string) *backend.Machine {
 			load(imp.Value)
 		}
 	}
+	for _, name := range syntax.Prelude {
+		load(name)
+	}
 	for _, imp := range prog.Imports {
 		load(imp.Value)
 	}
 	resolution := syntax.Resolve(prog, modules)
 	if resolution.Errors > 0 {
 		t.Fatal("does not resolve")
+	}
+	if types.Check(prog, modules, resolution).Errors > 0 {
+		t.Fatal("does not type-check")
 	}
 	mainCore, moduleCores := core.Lower(prog, modules, resolution)
 	return backend.NewMachine(backend.Compile(mainCore, moduleCores, prog, modules))

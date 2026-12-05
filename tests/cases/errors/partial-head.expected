@@ -1,0 +1,3 @@
+core/list.þ:35:11: head: empty list
+	Empty -> crash "head: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^

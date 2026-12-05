@@ -1,0 +1,12 @@
+-- Signatures pin a binding's type; a hole leaves part of it to inference.
+-- A signature also makes polymorphic recursion possible.
+let
+  type Nest a = Flat a | Deep (Nest [a, a]),
+  depth : Nest a -> Number,
+  depth = { Flat _ -> 0, Deep n -> add 1 (depth n) },
+  idNum : Number -> Number,
+  idNum = x -> x,
+  parse : String -> Maybe [_, String],
+  parse = s -> Some [length s, s]
+in
+  [depth (Deep (Deep (Flat [[1, 2], [3, 4]]))), idNum 3, parse "ab"]

@@ -11,6 +11,7 @@ import (
 	"github.com/Castux/thunky/internal/core"
 	"github.com/Castux/thunky/internal/source"
 	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/internal/types"
 	"github.com/Castux/thunky/internal/value"
 )
 
@@ -44,8 +45,10 @@ var cases = []struct {
 	{"[a, [b, c]] -> mul a (add b c)", "uncurry (mul *> compose *> flip compose add *> uncurry)", []string{"[2, [3, 4]]"}},
 	{"x -> [x, 1]", "flip pair 1", []string{"7"}},
 	{"x -> y -> [y, x]", "flip pair", []string{"1 2"}},
-	{"x -> [x]", "some", []string{"7"}},
-	{"x -> [x; 2; 3]", "flip cons [2; 3]", []string{"1"}},
+	{"x -> [x]", "singleton", []string{"7"}},
+	{"x -> Some x", "Some", []string{"7"}},
+	{"x -> [x; 2; 3]", "flip List [2; 3]", []string{"1"}},
+	{"{ Some x -> add 1 x, None -> 0 }", "{ Some x -> add 1 x, None -> 0 }", []string{"(Some 2)", "None"}},
 	{"x -> [x, x, x]", "x -> [x, x, x]", []string{"1"}},
 	{"x -> {0 -> x, n -> n}", "flip { 0 -> id, n -> const n }", []string{"7 0", "7 3"}},
 	{"xs -> map (add 1) (map (mul 2) xs)", "map (mul 2 *> add 1)", []string{"[1; 2; 3]"}},
@@ -97,7 +100,7 @@ func TestRoundTrip(t *testing.T) {
 			}
 			for _, args := range c.args {
 				in, out := body(c.in), body(got)
-				prog := fmt.Sprintf("import core, list, maybe, math in equal ((%s) %s) ((%s) %s)", in, args, out, args)
+				prog := fmt.Sprintf("import math in equal ((%s) %s) ((%s) %s)", in, args, out, args)
 				if res, err := run(prog); err != nil {
 					t.Errorf("%s on %s: %v\n  program: %s", c.in, args, err, prog)
 				} else if res != "1" {
@@ -147,14 +150,17 @@ func run(src string) (res string, err error) {
 		}
 		return nil
 	}
-	for _, imp := range prog.Imports {
-		if err := load(imp.Value); err != nil {
+	for _, name := range append(append([]string{}, syntax.Prelude...), importNames(prog)...) {
+		if err := load(name); err != nil {
 			return "", err
 		}
 	}
 	resolution := syntax.Resolve(prog, modules)
 	if resolution.Errors > 0 {
 		return "", fmt.Errorf("does not resolve")
+	}
+	if types.Check(prog, modules, resolution).Errors > 0 {
+		return "", fmt.Errorf("does not type-check")
 	}
 	mainCore, moduleCores := core.Lower(prog, modules, resolution)
 	machine := backend.NewMachine(backend.Compile(mainCore, moduleCores, prog, modules))
@@ -168,4 +174,12 @@ func run(src string) (res string, err error) {
 		}
 	}()
 	return value.StringifyValueFull(machine.Run()), nil
+}
+
+func importNames(prog *syntax.Program) []string {
+	var names []string
+	for _, imp := range prog.Imports {
+		names = append(names, imp.Value)
+	}
+	return names
 }

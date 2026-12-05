@@ -1,3 +1,6 @@
-Hitests/cases/errors/bad-bwrite-type.þ:3:1: bwrite expects a list of numbers, found a non-number element
+tests/cases/errors/bad-bwrite-type.þ:2:18: type mismatch in list element (the elements before it decide the list's type)
+  expected: Number
+  found:    List Number
 bwrite [72; 105; 'z']
-^^^^^^^^^^^^^^^^^^^^^
+                 ^^^
+Type checker found 1 error

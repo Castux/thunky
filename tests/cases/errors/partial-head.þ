@@ -1,0 +1,2 @@
+-- The library's partial functions crash explicitly on the case they omit.
+show (head (filter (lt 0) [1; 2; 3]))

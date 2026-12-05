@@ -1,0 +1,2 @@
+-- The error is reported at the argument, naming the function and position.
+map (add 1) ["a"; "b"] > show

@@ -1,0 +1,6 @@
+tests/cases/type-errors/one-element-tuple.þ:3:59: type mismatch in argument 1 of headOrZero
+  expected: Maybe Number
+  found:    List Number
+let headOrZero = { Some x -> x, None -> 0 } in headOrZero [5] > show
+                                                          ^^^
+Type checker found 1 error

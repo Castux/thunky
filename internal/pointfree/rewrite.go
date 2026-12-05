@@ -154,6 +154,10 @@ func rule(head Term, args []Term) (Term, bool) {
 			if isComb(f, "applyTo") {
 				return apps(comb("id"), rest...), true
 			}
+			// flip List Empty x = [x]: the one-element list
+			if isComb(f, "List") && len(rest) >= 1 && isComb(rest[0], "Empty") {
+				return apps(comb("singleton"), rest[1:]...), true
+			}
 			// flip const a b = b, so flip const = const id
 			if isComb(f, "const") {
 				return apps(comb("const"), append([]Term{comb("id")}, rest...)...), true

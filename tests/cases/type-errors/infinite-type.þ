@@ -1,0 +1,2 @@
+-- A function applied to itself has no finite type.
+let self = f -> f f in show 1

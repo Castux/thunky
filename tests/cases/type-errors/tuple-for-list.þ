@@ -1,0 +1,2 @@
+-- A comma makes a tuple, not a list.
+sum [1, 2, 3] > show

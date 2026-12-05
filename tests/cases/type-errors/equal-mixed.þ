@@ -1,0 +1,2 @@
+-- equal : a -> a -> Bool shares one variable between its arguments.
+show (equal 1 "1")

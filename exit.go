@@ -101,3 +101,13 @@ func catchInternalError() {
 		r, repoURL, debug.Stack())
 	os.Exit(exitInternal)
 }
+
+// reportErrorCount prints how many errors a stage found, before the compiler
+// gives up on the program.
+func reportErrorCount(stage string, n int) {
+	if n == 1 {
+		fmt.Fprintf(os.Stderr, "%s found 1 error\n", stage)
+	} else {
+		fmt.Fprintf(os.Stderr, "%s found %d errors\n", stage, n)
+	}
+}

@@ -1,0 +1,2 @@
+-- Numbers are never exhausted by literals.
+let f = { 0 -> "zero", 1 -> "one" } in show (f 0)

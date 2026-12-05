@@ -1,0 +1,2 @@
+-- A case no value can reach is an error too.
+let f = { True -> 1, False -> 0, _ -> 2 } in show (f True)

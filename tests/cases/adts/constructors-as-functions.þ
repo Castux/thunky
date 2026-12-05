@@ -1,0 +1,3 @@
+-- A constructor is a curried function: partially applied, mapped, piped.
+let type P = P Number Number in
+show [map (P 0) [1; 2], [1; 2] > map Some, 3 > Some, zipWith P [1; 2] [3; 4]]

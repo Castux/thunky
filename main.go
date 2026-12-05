@@ -230,13 +230,13 @@ func main() {
 	if dump.types || dump.core || dump.bytecode || !dump.any() {
 		resolution := syntax.Resolve(program, modules)
 		if resolution.Errors > 0 {
-			fmt.Fprintf(os.Stderr, "Analyzer found %d errors\n", resolution.Errors)
+			reportErrorCount("Analyzer", resolution.Errors)
 			os.Exit(exitError)
 		}
 
 		checker := types.Check(program, modules, resolution)
 		if checker.Errors > 0 {
-			fmt.Fprintf(os.Stderr, "Type checker found %d errors\n", checker.Errors)
+			reportErrorCount("Type checker", checker.Errors)
 			os.Exit(exitError)
 		}
 		if dump.types {

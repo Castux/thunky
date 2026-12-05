@@ -1,0 +1,10 @@
+-- A signature's type variables scope over the binding's body, so a local
+-- helper can be annotated with them.
+let
+  pairWith : a -> List b -> List [a, b],
+  pairWith = x -> ys -> let
+    tag : b -> [a, b],
+    tag = y -> [x, y]
+  in map tag ys
+in
+  pairWith 0 "ab"
