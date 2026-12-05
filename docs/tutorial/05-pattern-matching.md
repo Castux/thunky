@@ -59,6 +59,7 @@ The pipe `cond > { ... }` applies the multi-case lambda to `cond`. This is equiv
 `Maybe` has a constructor with a field:
 
 ```
+import list, maybe in
 let describe = { None -> "nothing", Some _ -> "something" } in
   [describe (Some 3); describe None] > map write > eval
 ```
@@ -113,6 +114,7 @@ let firstIsZero = { [0, _] -> True, _ -> False } in
 Every field of a constructor or tuple pattern is itself a pattern:
 
 ```
+import maybe in
 -- the first two elements of a list, if it has two
 { List a (List b _) -> Some [a, b], _ -> None } [7; 8; 9]
 ```
@@ -131,6 +133,7 @@ Describe the shape of the data you care about directly, without a sequence of co
 `p as x` matches what `p` matches and also binds the whole value to `x`. It saves rebuilding a value you have just taken apart:
 
 ```
+import list in
 let firstAndAll = { List h _ as l -> [h, length l], Empty -> [0, 0] } in
   show (firstAndAll [5; 6; 7])    -- [5, 3]
 ```
@@ -347,6 +350,7 @@ Write `thirdElement` that returns `Some` of the third element of a list, or `Non
 A list `[a; b; c; …]` is `List a (List b (List c rest))`:
 
 ```
+import maybe in
 let thirdElement = {
   List _ (List _ (List x _)) -> Some x,
   _ -> None
@@ -368,6 +372,7 @@ Build a tiny command interpreter. `step` maps a command name — `"inc"`, `"dec"
 <summary>Solution</summary>
 
 ```
+import core, list in
 let
   step = c ->
     if (equal c "inc") (add 1)

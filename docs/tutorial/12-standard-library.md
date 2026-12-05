@@ -2,12 +2,14 @@
 
 Thunky ships with a standard library embedded in the binary — no installation needed. This chapter walks through each module with enough detail to use it effectively.
 
-`core`, `list` and `maybe` form the **prelude**: every program imports them implicitly. Every other module is imported explicitly:
+Every module is imported explicitly; nearly every program starts with `core`, `list` and `maybe`:
 
 ```thunky-static
-import math, text in
+import core, list, maybe, math, text in
   ...
 ```
+
+Only the builtin module is imported implicitly: it declares `Bool`, `List` and `String` and the builtins' types.
 
 A module's bindings, types and constructors are available unqualified (`map`, `sort`, `Some`) and also qualified (`list.map`, `maybe.Some`). When two modules export the same name, the later import wins for unqualified access; use qualified names to disambiguate.
 
@@ -22,6 +24,7 @@ Every binding below has a type, listed in the Type column of [the language refer
 ### Identity and composition
 
 ```
+import core in
 show [
   core.id 42,                -- 42 (identity function)
   (core.compose (mul 2) (add 1)) 5,  -- mul 2 (add 1 5) = 12
@@ -36,7 +39,7 @@ show [
 ### `const` and `on`
 
 ```
-import math in
+import core, math in
 let
   alwaysFive = core.const 5,
   compareByAbs = core.on lt math.abs    -- compare by absolute value
@@ -53,6 +56,7 @@ in
 run *two* functions over the *same* argument and combine the results.
 
 ```
+import core, list in
 let mean = core.fork fdiv list.length list.sum in
 show [
   core.ap add (mul 2) 5,    -- add 5 (mul 2 5) = 15
@@ -71,6 +75,7 @@ least as often, when it is not.
 ### Conditionals
 
 ```
+import core, maybe in
 show [
   core.if True "yes" "no",          -- "yes"
   core.if False "yes" "no",         -- "no"
@@ -98,6 +103,7 @@ if cond1 val1
 ### Boolean logic
 
 ```
+import core in
 show [
   core.and True True,     -- True
   core.and True False,    -- False
@@ -111,12 +117,14 @@ The comparison builtins return a `Bool`. `and` and `or` are short-circuiting: if
 ### Tuple accessors
 
 ```
+import core in
 show [core.first [10, 20], core.second [10, 20]]    -- [10, 20]
 ```
 
 ### `curry` and `uncurry`
 
 ```
+import core in
 let
   sumPair = core.uncurry add,    -- takes a 2-tuple instead of two args
   addCurried = core.curry ([x, y] -> add x y)
@@ -170,6 +178,7 @@ type Maybe a = None | Some a
 so a value of type `Maybe a` is either `None` (absent) or `Some x` (present). The type is distinct from `a`: a `Maybe Number` cannot be passed where a `Number` is expected, so the absent case cannot be forgotten. You take one apart by matching its constructors, and the match must cover both:
 
 ```
+import maybe in
 let
   result = Some 42
 in
@@ -179,6 +188,7 @@ in
 ### Constructors and predicates
 
 ```
+import maybe in
 show [
   None,                   -- None
   Some 99,                -- Some 99
@@ -192,6 +202,7 @@ show [
 ### Transforming maybe values
 
 ```
+import maybe in
 show [
   maybe.fmap (mul 2) (Some 5),   -- Some 10  (applied inside)
   maybe.fmap (mul 2) None,       -- None     (propagated)
@@ -209,6 +220,7 @@ show [
 `andThen f m` applies `f` to the value in `Some`, or propagates `None`; `f` itself returns a `Maybe`:
 
 ```
+import maybe in
 let
   safeHead = { Empty -> None, List h _ -> Some h },
   safeDiv = x -> y -> { 0 -> None, n -> Some (fdiv n x) } y
@@ -241,6 +253,7 @@ You have already seen most of `list` in Chapters 4 and 8. Here are the parts not
 `flatMap f xs` maps `f` over `xs` and concatenates the results:
 
 ```
+import list in
 show (list.flatMap (x -> [x; mul x 10]) [1; 2; 3])
 ```
 
@@ -253,6 +266,7 @@ Useful when each element produces a variable-length output.
 `mapFilter f xs` maps `f` over `xs`; `f` returns a `Maybe`. Elements where `f` returns `None` are dropped; `Some x` contributes `x`:
 
 ```
+import list, maybe in
 let safeRecip = { 0 -> None, x -> Some (fdiv x 1) } in
   show (list.mapFilter safeRecip [1; 0; 2; 0; 4])
 ```
@@ -264,6 +278,7 @@ Output: `[1; 0.5; 0.25]` — zeros are dropped automatically.
 Running totals:
 
 ```
+import list in
 show [
   list.scanl add 0 [1; 2; 3; 4],    -- [0; 1; 3; 6; 10] (running sum)
   list.scanr add 0 [1; 2; 3; 4]     -- [10; 9; 7; 4; 0]
@@ -277,6 +292,7 @@ show [
 Groups consecutive elements with the same classifier:
 
 ```
+import list in
 show (list.groupBy equal [1; 1; 2; 2; 3; 1; 1])
 ```
 
@@ -287,6 +303,7 @@ Output: `[[1; 1]; [2; 2]; [3]; [1; 1]]`
 ### `spans`, `tails`, `inits`
 
 ```
+import list in
 show [
   list.tails [1; 2; 3],    -- [[1; 2; 3]; [2; 3]; [3]; []]
   list.inits [1; 2; 3]     -- [[]; [1]; [1; 2]; [1; 2; 3]]
@@ -300,6 +317,7 @@ show [
 `partition p xs` returns `[matching, rest]`:
 
 ```
+import list in
 show (list.partition (gt 3) [1; 2; 3; 4; 5])    -- [[4; 5], [1; 2; 3]]
 ```
 
@@ -310,6 +328,7 @@ Both halves are lists. This is more efficient than calling `filter` twice.
 All the lazy list generators:
 
 ```
+import list in
 show [
   list.take 5 (list.upFrom 1),       -- [1; 2; 3; 4; 5]
   list.take 5 (list.downFrom 10),    -- [10; 9; 8; 7; 6]
@@ -460,7 +479,7 @@ show [
 ### Parsing
 
 ```
-import text in
+import list, text in
 show [
   text.stringToInt "123",                 -- 123
   text.stringToFloat "3.14",              -- 3.14
@@ -474,7 +493,7 @@ show [
 ### A practical example: CSV row parser
 
 ```
-import text in
+import list, text in
 let parseCSV = row -> text.split "," row > list.map text.trim in
   parseCSV "  Alice , 30 , engineer " > list.map write > eval
 ```
@@ -575,7 +594,7 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 Tallying occurrences is the canonical hashmap pattern:
 
 ```
-import hashmap, text in
+import list, hashmap, text in
 
 let
   tally  = list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
@@ -689,7 +708,7 @@ without matching by hand; a `path` is a list of steps, `Key "name"` or
 can fail, which is why `maybe.value` appears twice here.
 
 ```
-import json, text in
+import maybe, json, text in
 let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > maybe.value in
 [
   json.path [Key "name"] doc > maybe.value > json.stringify;              -- "Ada"
@@ -734,7 +753,7 @@ Write a function `safeSqrt` that returns `Some (sqrt x)` if `x ≥ 0`, `None` ot
 <summary>Solution</summary>
 
 ```
-import math in
+import core, list, maybe, math in
 let
   safeSqrt = x -> if (gte 0 x) (Some (sqrt x)) None
 in
@@ -755,7 +774,7 @@ Using `text.split`, `list.sortWith`, and `table`, write a program that counts th
 <summary>Solution</summary>
 
 ```
-import text, table in
+import core, list, text, table in
 
 let
   words = text.split " " "the cat sat on the mat the cat sat",
@@ -783,7 +802,7 @@ Write a `toNumber` that returns a `Maybe` — `Some` for a valid field, `None` o
 <summary>Solution</summary>
 
 ```
-import text in
+import core, list, maybe, text in
 let
   toNumber = s ->
     maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) (text.stringToInt s),
@@ -810,7 +829,7 @@ Remember the comparator convention: `cmp a b = True` means `a` wins the root, so
 <summary>Solution</summary>
 
 ```
-import heap in
+import list, heap in
 let topK = k -> xs -> xs > heap.fromList lt > (h -> take k (heap.toList lt h)) in
   show (topK 3 [5; 17; 2; 99; 4; 42; 8])
 ```
@@ -835,7 +854,7 @@ Hint: `string n` gives you the digit characters as a list of code points. Use `l
 A comma follows position `i` when the number of characters remaining after it is non-zero and divisible by 3:
 
 ```
-import text in
+import core, list, text in
 
 let
   commaFormat = n ->
@@ -869,7 +888,7 @@ Output: `1,234,567`
 <summary>Solution</summary>
 
 ```
-import text in
+import list, text in
 let
   row = [name, score] -> flatten [
     text.padRight 8 text.space name;
@@ -902,7 +921,7 @@ Rewrite the word-frequency counter from Exercise 12.2 using `hashmap` instead of
 <summary>Solution</summary>
 
 ```
-import hashmap, text in
+import core, list, hashmap, text in
 
 let
   sentence = "the cat sat on the mat the cat sat on the mat and the cat",
@@ -932,7 +951,7 @@ Use `comb.choose 3` to enumerate every 3-element subset of `[1 … 20]`, then ke
 <summary>Solution</summary>
 
 ```
-import comb in
+import list, comb in
 let triples =
   comb.choose 3 (list.rangeIncl 1 20)
     > filter {

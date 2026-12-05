@@ -108,7 +108,7 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	}
 	collect(program)
 	c.declareTypes(typeDecls, aliasDecls)
-	c.builtins = builtinSchemes(res)
+	c.builtinSchemes()
 
 	// Module bindings of the whole program form one graph: imports may be
 	// circular, so components are computed across modules.
@@ -298,10 +298,7 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return numberType
 
 	case *syntax.StringLiteral:
-		ctors := c.res.Lists[e]
-		elem := c.newVar()
-		c.unify(elem, numberType)
-		return c.listOf(ctors, elem, syntax.NodePos(e))
+		return &TCon{Decl: c.res.List, Args: []Type{numberType}}
 
 	case *syntax.Name:
 		fact := c.res.Uses[e]
@@ -332,7 +329,6 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return &TTuple{Elems: elems}
 
 	case *syntax.List:
-		ctors := c.res.Lists[e]
 		elem := c.newVar()
 		for i, sub := range e.SubExpressions {
 			what := "list element"
@@ -341,7 +337,7 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 			}
 			c.guard(func() { c.unifyAt(syntax.NodePos(sub), elem, c.infer(sub), what) })
 		}
-		return c.listOf(ctors, elem, syntax.NodePos(e))
+		return &TCon{Decl: c.res.List, Args: []Type{elem}}
 
 	case *syntax.Lambda:
 		return c.inferLambda(e)
@@ -380,15 +376,6 @@ func (c *Checker) inferRecover(e syntax.Expression) Type {
 // listOf is the type of a list literal over the given constructors, whose
 // elements have type elem: the result type of the Cons constructor applied to
 // elem.
-func (c *Checker) listOf(ctors syntax.ListCtors, elem Type, pos source.SourcePos) Type {
-	cons := c.instantiate(c.ctors[ctors.Cons])
-	empty := c.instantiate(c.ctors[ctors.Empty])
-	result := c.newVar()
-	c.unifyAt(pos, &TFun{From: elem, To: &TFun{From: result, To: result}}, cons, "list literal")
-	c.unifyAt(pos, result, empty, "list literal")
-	return result
-}
-
 func (c *Checker) inferLambda(lam *syntax.Lambda) Type {
 	arg, res := c.newVar(), c.newVar()
 	for i, lc := range lam.Cases {

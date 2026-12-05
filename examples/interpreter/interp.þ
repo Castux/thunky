@@ -11,11 +11,11 @@
 --
 -- Modules are parsed only if something imports them, because the table of
 -- module bindings is built lazily and never forced for a module nobody names.
--- Bundling all twelve standard library files therefore costs nothing for a
--- program that imports two of them — beyond the three of the prelude, which
--- every program and every module imports.
+-- Bundling every standard library file therefore costs nothing for a program
+-- that imports two of them — beyond the builtin module, which every program and
+-- every module imports.
 
-import math, text, hashmap, lex, parse, value, eval in
+import core, list, maybe, math, text, hashmap, lex, parse, value, eval in
 
 let
 	sectionMark = "@@@ ",
@@ -71,15 +71,13 @@ let
 			seq (write (flatten ["parse error in module "; name; ": "; message])) []
 	},
 
-	-- The prelude, imported before any import clause.
-	prelude = ["core"; "list"; "maybe"],
-
-	-- The environment an import clause produces: the builtins, then each
-	-- module's bindings both unqualified and as `module.name`. A later import
-	-- shadows an earlier one, which is the documented rule. A prelude module
-	-- imports itself too, which changes nothing: its own declarations are bound
-	-- over the import.
-	environmentFor = imports -> prepend prelude imports > foldl (acc -> name ->
+	-- The environment an import clause produces: the builtins, then the
+	-- builtin module's types' constructors, then each imported module's
+	-- bindings, both unqualified and as `module.name`. A later import shadows
+	-- an earlier one, which is the documented rule. The builtin module imports
+	-- itself too, which changes nothing: its own declarations are bound over
+	-- the import.
+	environmentFor = imports -> List "builtin" imports > foldl (acc -> name ->
 		hashmap.getOr [] name moduleTable
 			> flatMap ([bindingName, item] ->
 				[[bindingName, item]; [flatten [name; "."; bindingName], item]])

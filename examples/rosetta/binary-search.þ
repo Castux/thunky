@@ -8,7 +8,7 @@
 -- A balanced tree gives the real thing — that is what `hashmap` is — but there
 -- is no ordered-container equivalent in the standard library today.
 
-import math, text in
+import core, list, maybe, math, text in
 
 let
 	-- Faithful binary search over indices, on a sorted list.

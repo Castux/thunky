@@ -135,6 +135,7 @@ The type checker reports every error it can find independently, so fixing them o
 What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`, a division by zero. The standard library's partial functions end in a `crash` case for exactly these (Chapter 5), and `crash` stops the program with its message:
 
 ```thunky-static
+import list in
 let
   prices    = [10; 20; 30; 40],
   expensive = filter (gt 100) prices,
@@ -173,6 +174,7 @@ In the example above, your program is not mentioned in the location at all. The 
 The trace is what makes step 2 possible. Without names there is none:
 
 ```thunky-static
+import list in
 show (head (filter (gt 100) [10; 20]))
 ```
 
@@ -335,7 +337,7 @@ prog.th:2:9: module math was not imported
 Analyzer found 1 error
 ```
 
-A module's imports are private to it; nothing is re-exported. Every file states its own dependencies — apart from the prelude, `core`, `list` and `maybe`, which every file imports implicitly:
+A module's imports are private to it; nothing is re-exported. Every file states its own dependencies:
 
 ```
 import math, text in
@@ -386,6 +388,7 @@ Output: `2`
 That second property is the whole technique. Take a pipeline:
 
 ```
+import list in
 [1; 2; 3; 4; 5]
   > map (mul 3)
   > filter (gt 6)
@@ -398,6 +401,7 @@ Output: `36`
 Drop a `peek` between two stages and you see what flows across that boundary:
 
 ```
+import list in
 [1; 2; 3; 4; 5]
   > map (mul 3)
   > peek
@@ -489,6 +493,7 @@ show (sum [1; 2; "3"])
 All three corrected, in one program:
 
 ```
+import list in
 show [mul 2 (add 3 4), list.length [1; 2], sum [1; 2; 3]]
 ```
 
@@ -530,6 +535,7 @@ None of the three reaches the runtime.
 Predict the error this program produces, then fix it so that it prints `0` when there are no readings above the threshold. Where does the location point, and which line of the program does the trace lead you to?
 
 ```thunky-static
+import list in
 let
   readings = [3; 7; 5],
   high     = filter (gt 10) readings,
@@ -551,6 +557,7 @@ while reducing: peak
 The location is in `core/list.þ`, but the trace names `peak`, and `peak` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default:
 
 ```
+import list in
 let
   readings = [3; 7; 5],
   high     = filter (gt 10) readings,
@@ -570,6 +577,7 @@ Output: `0`
 This pipeline is meant to sum the elements greater than 3, which would be `9`. It prints `3` instead. Add one `peek` to find which stage is at fault, then fix it.
 
 ```thunky-static
+import list in
 [1; 2; 3; 4; 5] > filter (lt 3) > sum > show
 ```
 
@@ -577,6 +585,7 @@ This pipeline is meant to sum the elements greater than 3, which would be `9`. I
 <summary>Solution</summary>
 
 ```
+import list in
 [1; 2; 3; 4; 5] > filter (lt 3) > peek > sum > show
 ```
 
@@ -590,6 +599,7 @@ Output:
 The `peek` shows the filter keeping the *small* elements, so the bug is in the predicate rather than in `sum`. Comparators are threshold-first: `lt 3 x` means `x < 3`. The predicate for "greater than 3" is `gt 3`:
 
 ```
+import list in
 [1; 2; 3; 4; 5] > filter (gt 3) > sum > show
 ```
 
@@ -633,7 +643,7 @@ Type checker found 2 errors
 `eq` and `sort` work on numbers; strings need `equal` and `text.sortStrings`:
 
 ```
-import text in
+import list, text in
 let fruits = ["pear"; "fig"; "apple"] in
   eval [
     show (equal "fig" (head fruits)),

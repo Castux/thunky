@@ -3,7 +3,7 @@
 -- The object language's values are the host's values, one constructor each.
 -- Its booleans are ordinary constructed values (VData), as natively, but with
 -- two fixed constructors, since the builtins build them without seeing `core`.
--- Its lists have constructors of their own, because a cell of `list.List` is a
+-- Its lists have constructors of their own, because a cell of `builtin.List` is a
 -- dedicated cell at run time, which prints with semicolons where a pair prints
 -- with a comma.
 --
@@ -11,7 +11,7 @@
 -- list cell or a constructor are whatever the evaluator put there, evaluated
 -- or not, and only `render` walks the whole structure.
 
-import math, text, hashmap, parse in
+import core, list, math, text, hashmap, parse in
 
 module
 
@@ -19,12 +19,12 @@ type Value =
 	VNumber Number
 	| VTuple (List Value)                         -- two fields or more
 	| VEmpty                                      -- list.Empty
-	| VCons Value Value                           -- list.List
+	| VCons Value Value                           -- builtin.List
 	| VData Constructor (List Value)              -- any other constructor, with all its fields
 	| VClosure (List [Pattern, Expr]) Env
 	| VPrimitive Primitive Number (List Value)    -- its arity, and the arguments so far
 	| VConstructor Constructor (List Value)       -- a constructor still short of fields
-	| VListCell (List Value),                     -- list.List, still short of fields
+	| VListCell (List Value),                     -- builtin.List, still short of fields
 
 -- The builtins the evaluator implements, one constructor each.
 type Primitive = Add | Sub | Mul | Div | Fdiv | Mod | Fmod | Pow | Sqrt
@@ -43,7 +43,7 @@ type Env = Env (List [String, Value]) (hashmap.HashMap String Value),
 number : Number -> Value,
 number = n -> seq n (VNumber n),
 
--- falseConstructor, trueConstructor: core.Bool's constructors. Every other
+-- falseConstructor, trueConstructor: builtin.Bool's constructors. Every other
 -- constructor's identity is the offset where it is declared, never negative,
 -- so these two cannot be confused with one.
 falseConstructor : Constructor,

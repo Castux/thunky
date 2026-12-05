@@ -33,6 +33,7 @@ Here is the whole ladder:
 You can watch the first two rungs directly. Give a list elements that announce themselves when forced, then match on it:
 
 ```
+import list in
 let xs = list.map peek [1; 2; 3] in
   xs > { List h _ -> add 1000 h, Empty -> 0 } > show
 ```
@@ -49,6 +50,7 @@ The pattern `List h _` forced `xs` only far enough to learn it is a cons cell �
 The far end of the ladder is just as observable. `seq` stops at WHNF; `eval` goes all the way:
 
 ```
+import list in
 let
   whnf = list.map show [1; 1; 1],
   full = list.map show [2; 2; 2]
@@ -139,6 +141,7 @@ Exactly a factor of two, because exactly twice the work was done. Nothing about 
 The same rule applies inside a function body. A function body is a template: each application instantiates it, creating fresh thunks. Two occurrences of a sub-expression in the body are recomputed on every call — unless you bind them:
 
 ```
+import list in
 let score = n -> let s = list.range 1 n > list.sum in add s (mul 2 s) in
   show (score 100000)
 ```
@@ -186,6 +189,7 @@ The incoming accumulator is forced *before* the case lambda is even applied to t
 Measure it. Lazy:
 
 ```
+import list in
 list.range 0 200000 > list.foldl add 0 > show
 ```
 
@@ -194,6 +198,7 @@ Output: `19999900000`
 Strict:
 
 ```
+import list in
 list.range 0 200000 > list.foldlStrict add 0 > show
 ```
 
@@ -212,6 +217,7 @@ elements    foldl        foldlStrict
 Notice that the gap is not a constant factor — it widens. At 200000 elements `foldl` is 1.7× slower; at two million it is still about 1.7×, but at five million it stops being a factor at all. This program does not finish:
 
 ```thunky-static
+import list in
 list.range 0 5000000 > list.foldl add 0 > show
 ```
 
@@ -242,6 +248,7 @@ An honest accounting. Laziness is not free, and these are the places you pay:
 **`show` and `eval` force everything.** They are normal-form operations, and on a large structure that means the entire structure — built, forced, and held live while it is printed. Compare:
 
 ```
+import list in
 let xs = list.range 1 100000 > list.map (x -> mul x x) in
   seq xs 'the head cell is built; nothing inside it is' > write
 ```
@@ -249,6 +256,7 @@ let xs = list.range 1 100000 > list.map (x -> mul x x) in
 Output: `the head cell is built; nothing inside it is` — in about 0.04 s.
 
 ```
+import list in
 let xs = list.range 1 100000 > list.map (x -> mul x x) in
   eval xs > list.length > show
 ```
@@ -302,6 +310,7 @@ Write one program that does all three, in that order, and finishes by displaying
 <summary>Solution</summary>
 
 ```
+import list in
 let
   xs = list.map peek [1; 2; 3],
   ys = list.map peek [4; 5; 6],
@@ -339,6 +348,7 @@ Then write it a second way, with the `seq` wrapping the recursive call instead o
 The library's placement — force the accumulator, *then* hand the case lambda the list:
 
 ```
+import list in
 let strictSum = acc -> seq acc { Empty -> acc, List h t -> strictSum (add acc h) t } in
   list.range 0 200000 > strictSum 0 > show
 ```
@@ -348,6 +358,7 @@ Output: `19999900000`
 The obvious placement — force the accumulator inside the cons case, wrapping the recursive call:
 
 ```
+import list in
 let strictSum = acc -> { Empty -> acc, List h t -> seq acc (strictSum (add acc h) t) } in
   list.range 0 200000 > strictSum 0 > show
 ```
@@ -383,6 +394,7 @@ Run it at `n = 100000`, then fix it, then time both.
 As written — the sum appears twice in the body, so it is two thunks and two traversals, on every call:
 
 ```
+import list in
 let score = n -> add (list.range 1 n > list.sum) (mul 2 (list.range 1 n > list.sum)) in
   show (score 100000)
 ```
@@ -392,6 +404,7 @@ Output: `14999850000`
 With the sub-expression named, a nested `let` shares it within the call:
 
 ```
+import list in
 let score = n -> let s = list.range 1 n > list.sum in add s (mul 2 s) in
   show (score 100000)
 ```
@@ -423,6 +436,7 @@ Which fold goes where, and why can neither swap for the other?
 Building a list: `foldr`, because a lazy combiner never demands the rest of the fold.
 
 ```
+import list in
 let myMap = f -> list.foldr (x -> rest -> List (f x) rest) [] in
   list.upFrom 1 > myMap (mul 3) > list.take 6 > show
 ```
@@ -432,6 +446,7 @@ Output: `[3; 6; 9; 12; 15; 18]`
 Reducing to one strict value: `foldlStrict`, because `add` is strict in the accumulator and the list is long.
 
 ```
+import list in
 let mySum = list.foldlStrict add 0 in
   list.range 0 200000 > mySum > show
 ```
@@ -460,6 +475,7 @@ Fix it with `seq`, so that the header prints first and then the sum of `1..10000
 <summary>Solution</summary>
 
 ```
+import list in
 let
   header = write 'sum:',
   result = list.range 1 100000 > list.sum

@@ -34,7 +34,8 @@ inferred, so a program needs no annotation at all.
 - **Standard library in Thunky** — `core`, `list`, `math`, `text`, `maybe`,
   `comb`, `heap`, `table`, `hashmap`, `bit`, `big` and `json` are written in the
   language itself, with a signature on every public binding, and embedded in
-  the binary; `core`, `list` and `maybe` form the implicitly imported prelude.
+  the binary. Only `builtin`, which declares `Bool`, `List`, `String` and the
+  builtins' types, is imported implicitly.
   `bit` and `big` are worth a look
   as a demonstration: 32-bit bitwise operations and arbitrary-precision
   arithmetic, both built from the ordinary float64 arithmetic with no builtins
@@ -117,7 +118,7 @@ bindings, a lazy infinite stream, pattern-matching lambdas, a signature, a
 declared type, and the pipe and compose operators.
 
 ```
-import math in
+import core, list, math in
 
 let
 
@@ -165,8 +166,9 @@ Key things illustrated:
 - `foldr insert []` builds the sorted list right-to-left using insertion.
 - Only `insert` has a signature, and it could go: every type is inferred
   (`isPrime : Number -> Bool`, `area : Shape -> Number`, …).
-- `map`, `filter`, `if` and the rest need no import: `core`, `list` and `maybe`
-  are the prelude. `floor` comes from `math`.
+- `if` and `and` come from `core`; `map`, `filter` and the rest from `list`;
+  `floor` from `math`. `Empty`, `List`, `True` and the literals need no import:
+  the builtin module declares them.
 - The program body is a single `show` call that prints a 4-tuple of lists.
 
 Delete the `Rect` case from `area` and the program does not compile:

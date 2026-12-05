@@ -1,7 +1,8 @@
--- List literals mean the List and Empty in scope: a module that declares its
--- own pair gets literals of that type. (Here a local declaration shadows the
--- prelude's.)
+-- List and string literals always build the builtin List, even where a local
+-- declaration shadows the names List and Empty; builtin.List and builtin.Empty
+-- still reach the builtin constructors.
 let
   type Seq a = Empty | List a (Seq a),
-  size = { Empty -> 0, List _ t -> add 1 (size t) }
-in show [size [1; 2; 3], size "ab"]
+  size = { Empty -> 0, List _ t -> add 1 (size t) },
+  length = { builtin.Empty -> 0, builtin.List _ t -> add 1 (length t) }
+in show [size (List 1 (List 2 Empty)), length [1; 2; 3], length "ab"]

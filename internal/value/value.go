@@ -30,7 +30,7 @@ type Tag uint8
 
 const (
 	NumberTag      Tag = iota // Num holds the value; Ref is nil
-	ConsTag                   // Ref = *Cons    (a non-empty list.List cell)
+	ConsTag                   // Ref = *Cons    (a non-empty builtin.List cell)
 	TupleTag                  // Ref = *Tuple   (a tuple of arity >= 2, or, with no fields, the empty list)
 	ConTag                    // Ref = *Con     (a value of a declared type other than List)
 	ClosureTag                // Ref = *Closure
@@ -84,9 +84,9 @@ type Thunk struct {
 	Read     func() Value
 }
 
-// A Cons is a non-empty list cell: the run-time form of list.List's `List`
+// A Cons is a non-empty list cell: the run-time form of builtin.List's `List`
 // constructor, built by list literals, string literals and the stdin streams.
-// Types are erased, but list.List keeps this dedicated two-field cell rather
+// Types are erased, but builtin.List keeps this dedicated two-field cell rather
 // than the generic Con, so the machine's list paths (write, stdin) and the
 // list printer read it directly.
 type Cons struct {
@@ -95,7 +95,7 @@ type Cons struct {
 }
 
 // A Tuple is a tuple of arity >= 2. The one Tuple with no fields, EmptyList, is
-// list.List's `Empty`.
+// builtin.List's `Empty`.
 type Tuple struct {
 	Fields []Value
 }
@@ -103,7 +103,7 @@ type Tuple struct {
 // A ConInfo describes one constructor of a declared type at run time: its name
 // (for show), its tag (its index among its type's constructors) and arity.
 // Values of one constructor share one ConInfo, so equality of constructors is
-// pointer equality. List marks list.List's two-field constructor, which builds
+// pointer equality. List marks builtin.List's two-field constructor, which builds
 // a Cons instead of a Con.
 type ConInfo struct {
 	Name  string
@@ -114,7 +114,7 @@ type ConInfo struct {
 }
 
 // A Con is a value of a declared type: its constructor and its (lazy) fields.
-// Values of list.List never take this form (see ConInfo.List); core.Bool's are
+// Values of builtin.List never take this form (see ConInfo.List); builtin.Bool's are
 // the two shared values of BoolInfo.
 type Con struct {
 	Info   *ConInfo
@@ -179,7 +179,7 @@ func ApplyValue(fn, arg Value, pos source.SourcePos) Value {
 	return Value{Tag: ApplyTag, Ref: &Apply{Fn: fn, Arg: arg, Pos: pos}}
 }
 
-// EmptyList is the shared empty list (list.List's `Empty`). It is immutable, so
+// EmptyList is the shared empty list (builtin.List's `Empty`). It is immutable, so
 // a single instance is reused everywhere one is needed.
 var EmptyList = Value{Tag: TupleTag, Ref: &Tuple{}}
 
@@ -212,7 +212,7 @@ func NewTuple(n int) *Tuple {
 	return &Tuple{Fields: make([]Value, n)}
 }
 
-// MakeCon builds a constructor's value from its fields: a Cons for list.List's
+// MakeCon builds a constructor's value from its fields: a Cons for builtin.List's
 // cell, a Con otherwise. It never forces.
 func MakeCon(info *ConInfo, fields []Value) Value {
 	if info.List {

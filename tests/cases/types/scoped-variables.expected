@@ -1,2 +1,2 @@
-tests/cases/types/scoped-variables.þ:5:3: pairWith : a -> List b -> List [a, b]
-tests/cases/types/scoped-variables.þ:7:5:   tag : b -> [a, b]
+tests/cases/types/scoped-variables.þ:7:3: pairWith : a -> List b -> List [a, b]
+tests/cases/types/scoped-variables.þ:9:5:   tag : b -> [a, b]

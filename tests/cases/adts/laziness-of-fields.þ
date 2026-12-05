@@ -1,5 +1,7 @@
 -- Constructor fields are lazy, like tuple fields: an infinite structure is
 -- fine as long as only a finite part is demanded.
+import maybe in
+
 let
   type Stream a = Cons a (Stream a),
   nats = n -> Cons n (nats (add 1 n)),

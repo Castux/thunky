@@ -1,4 +1,4 @@
-tests/cases/type-errors/tuple-for-list.þ:2:5: type mismatch in argument 1 of sum
+tests/cases/type-errors/tuple-for-list.þ:4:5: type mismatch in argument 1 of sum
   expected: List Number
   found:    [Number, Number, Number]
 sum [1, 2, 3] > show

@@ -25,7 +25,7 @@ After completing it, you will know how to write Thunky programs and will have a 
 | 11 | [Performance and Space](11-performance-and-space.md) | WHNF vs normal form, `seq`, `foldlStrict`, sharing |
 | 12 | [The Standard Library](12-standard-library.md) | `core`, `math`, `maybe`, `list`, `text`, `table`, `hashmap`, `comb`, `heap`, `bit`, `big`, `json` |
 | 13 | [Point-Free Style](13-point-free-style.md) | `ap`, `fork`, `on`; when to drop the lambda and when to keep it |
-| 14 | [Modules](14-modules.md) | Writing and importing modules, the prelude, types in modules, qualified access, design |
+| 14 | [Modules](14-modules.md) | Writing and importing modules, the builtin module, types in modules, qualified access, design |
 | 15 | [A Program End to End](15-program-end-to-end.md) | Building a complete program, reading `stdin` |
 
 ---

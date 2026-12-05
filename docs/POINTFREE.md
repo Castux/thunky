@@ -54,8 +54,8 @@ flip { 0 -> id, n -> const n }
 
 ### Names in the output
 
-Free names in the input are assumed to mean what the prelude (`core`, `list`,
-`maybe`) binds them to. `core.flip` and the other qualified core combinators are read as
+Free names in the input are assumed to mean what `import core, list, maybe`
+binds them to. `core.flip` and the other qualified core combinators are read as
 the unqualified ones. The output uses, unqualified:
 
 - `id`, `const`, `flip`, `compose`, `ap`, `fork`, `on`, `dup`, `applyTo`,

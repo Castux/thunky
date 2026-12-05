@@ -46,6 +46,7 @@ for (int i = 0; i < 5; i++) { … }
 is a *list of indices*, not a mutating variable:
 
 ```
+import list in
 show [
   list.range 0 5,        -- [0; 1; 2; 3; 4] — half-open, 5 excluded
   list.rangeIncl 0 5,    -- [0; 1; 2; 3; 4; 5]
@@ -68,6 +69,7 @@ for (int i = 1; i < 6; i++) out[i-1] = i * i;
 The loop is really "produce a new element from each old one", which is `map`:
 
 ```
+import list in
 list.range 1 6
   > list.map (n -> mul n n)
   > show
@@ -80,6 +82,7 @@ Nothing is stored anywhere. `map` *is* the destination array.
 If the body needs the index as well as the element, `mapIndex` passes both:
 
 ```
+import list in
 [10; 20; 30; 40]
   > list.mapIndex (i -> x -> add (mul 100 i) x)
   > show
@@ -99,6 +102,7 @@ for (int i = 1; i < 20; i++)
 An `if` whose only job is to decide whether an element takes part is `filter`:
 
 ```
+import list in
 list.range 1 20
   > list.filter (n -> eq 0 (mod 3 n))
   > show
@@ -115,6 +119,7 @@ When the body both filters and transforms, you can do it in two stages
 returning a `Maybe`:
 
 ```
+import core, list, maybe in
 list.rangeIncl 1 20
   > list.mapFilter (n -> if (eq 0 (mod 3 n)) (Some (mul n n)) None)
   > show
@@ -136,6 +141,7 @@ for (int i = 1; i <= 100; i++) total += i;
 with a two-argument function. That is a fold:
 
 ```
+import list in
 let xs = list.rangeIncl 1 100 in
 show [
   xs > list.sum,
@@ -164,6 +170,7 @@ A `while` loop has no list to walk — it generates its own states. That is
 `takeWhile`:
 
 ```
+import list in
 list.iterate (mul 2) 1
   > list.takeWhile (lt 1000)
   > show
@@ -177,6 +184,7 @@ The other translation is guarded recursion, where the "loop variables" are
 arguments. Collatz stopping time, first as a recursion:
 
 ```
+import core in
 let steps = count -> n ->
   if (eq 1 n)
     count
@@ -193,6 +201,7 @@ is the loop variable; the recursive call is the jump back to the top.
 The same thing as a generated list:
 
 ```
+import core, list in
 let collatzStep = n -> if (eq 0 (mod 2 n)) (div 2 n) (add 1 (mul 3 n)) in
   list.iterate collatzStep 27
     > list.takeWhile (neq 1)
@@ -212,6 +221,7 @@ Most `break`s are one of two things. Either you are searching, in which case
 `find` stops at the first hit:
 
 ```
+import list in
 list.upFrom 2
   > list.find (n -> gt 500 (mul n n))
   > show
@@ -230,6 +240,7 @@ The third case is the one that surprises people: sometimes nothing at all is
 needed, because laziness never computes the part you would have broken out of:
 
 ```
+import list in
 list.range 1 1000000000
   > list.map (mul 3)
   > list.find (gt 1000)
@@ -255,7 +266,7 @@ The dictionary is the accumulator, so this is still a fold — the accumulator
 just happens to be a map instead of a number:
 
 ```
-import hashmap, text in
+import list, hashmap, text in
 let counts = "the cat sat on the mat the cat sat"
   > text.split " "
   > list.foldl (m -> w -> hashmap.updateOr w (add 1) 1 m) hashmap.empty
@@ -281,7 +292,7 @@ for (a = 1; a <= 3; a++)
 Two loops produce one list of pairs. Either name it directly:
 
 ```
-import comb in
+import list, comb in
 comb.cross (list.rangeIncl 1 3) (list.rangeIncl 1 2) > show
 ```
 
@@ -292,6 +303,7 @@ depend on the outer variable, and can produce any number of elements per
 iteration:
 
 ```
+import list in
 list.rangeIncl 1 3
   > list.flatMap (a -> list.rangeIncl 1 2 > list.map (b -> [a, b]))
   > show
@@ -306,7 +318,7 @@ iteration, which is how you write a `continue`.
 A full example — Pythagorean triples with both legs at most 20:
 
 ```
-import comb, math in
+import list, comb, math in
 comb.cross (list.rangeIncl 1 20) (list.rangeIncl 1 20)
   > list.filter ([a, b] -> lt b a)
   > list.map ([a, b] -> [a, b, sqrt (add (mul a a) (mul b b))])
@@ -332,6 +344,7 @@ transliterated: `i` is the counter, `total` is the accumulator, and the
 recursive call is the jump.
 
 ```
+import core in
 let
   keep = i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i)),
   loop = i -> total ->
@@ -348,6 +361,7 @@ Output: `233168`
 accumulator logic remains.
 
 ```
+import core, list in
 let keep = i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i)) in
   list.range 1 1000
     > list.foldlStrict (total -> i -> if (keep i) (add total i) total) 0
@@ -360,6 +374,7 @@ Output: `233168`
 `sum`. Nothing is left but the description of the problem.
 
 ```
+import core, list in
 list.range 1 1000
   > list.filter (i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i)))
   > list.sum
@@ -371,6 +386,7 @@ Output: `233168`
 They agree, of course:
 
 ```
+import core, list in
 let
   keep     = i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i)),
   loop     = i -> total -> if (lt 1000 i)
@@ -419,6 +435,7 @@ element exactly once because that is its definition.
 you can inspect the value between any two steps:
 
 ```
+import core, list in
 let
   nums    = list.range 1 20,
   wanted  = nums > list.filter (i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i))),
@@ -454,6 +471,7 @@ with its own tail turns "each element and its successor" into an ordinary
 `zipWith`.
 
 ```
+import list in
 let xs = [3; 7; 8; 12; 12; 20] in
   list.zipWith sub xs (list.tail xs) > show
 ```
@@ -466,6 +484,7 @@ previous one" — the longest increasing run, say — recursion with explicit
 state arguments is clearer than any fold over pairs:
 
 ```
+import core in
 let
   go = best -> cur -> prev -> {
     Empty    -> if (gt best cur) cur best,
@@ -490,6 +509,7 @@ the *accumulator*. Often you can still stay functional by materialising the
 accumulator as a list with `scanl` and cutting that:
 
 ```
+import list in
 list.upFrom 1
   > list.scanl add 0
   > list.takeWhile (lte 100)
@@ -511,6 +531,7 @@ the technique is *producing* one. Thunky's generators are lazy, so a list is
 allowed to have no end:
 
 ```
+import list in
 show [
   list.iterate (mul 3) 1 > list.take 6,
   list.upFrom 10 > list.take 4,
@@ -528,6 +549,7 @@ cases.
 generator — *unfold*, the mirror image of `foldr` — decides both:
 
 ```
+import core, maybe in
 let unfold = f -> seed ->
   f seed > {
     None           -> [],
@@ -551,7 +573,7 @@ Here is the part with no imperative equivalent. Because generation is lazy, you
 can write the *complete* infinite answer and then take what you want from it:
 
 ```
-import math in
+import core, list, math in
 list.upFrom 1
   > list.filter (n -> and (eq 0 (mod 7 n)) (gt 10 (list.sum (math.digits n))))
   > list.take 5
@@ -568,6 +590,7 @@ know when to stop before it starts, so the limit is tangled into the generation.
 The same shape gives you primes without ever deciding how many you need:
 
 ```
+import core, list in
 let isPrime = n -> and (lte n 2)
   (list.upFrom 2
     > list.takeWhile (d -> lte n (mul d d))
@@ -586,6 +609,7 @@ The one rule: **something must do the cutting.** Force an infinite list to
 normal form and the program simply never finishes:
 
 ```thunky-static
+import list in
 list.upFrom 1
   > list.filter (n -> eq 0 (mod 7 n))
   > show
@@ -637,6 +661,7 @@ printf("%d\n", total);
 <summary>Solution</summary>
 
 ```
+import list in
 list.rangeIncl 1 100
   > list.filter (i -> eq 0 (mod 4 i))
   > list.map (i -> mul i i)
@@ -666,7 +691,7 @@ drop the space.
 <summary>Solution</summary>
 
 ```
-import hashmap, text in
+import list, hashmap, text in
 let counts = "mississippi river"
   > list.filter text.isAlpha
   > list.foldl (m -> c -> hashmap.updateOr c (add 1) 1 m) hashmap.empty
@@ -697,7 +722,7 @@ Write it without any recursion.
 <summary>Solution</summary>
 
 ```
-import comb in
+import list, comb in
 list.rangeIncl 1 30
   > comb.pairs
   > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
@@ -714,7 +739,7 @@ The same with `cross`, which is the double loop over the full square,
 needs a filter to cut it down to the triangle (`lt b a` asks whether `a < b`):
 
 ```
-import comb in
+import list, comb in
 comb.cross (list.rangeIncl 1 30) (list.rangeIncl 1 30)
   > list.filter ([a, b] -> lt b a)
   > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
@@ -738,7 +763,7 @@ and take from it.
 <summary>Solution</summary>
 
 ```
-import math in
+import core, list, math in
 list.upFrom 101
   > list.filter (n -> and (eq 0 (mod 3 n)) (equal (math.digits n) (list.reverse (math.digits n))))
   > list.take 6
@@ -769,6 +794,7 @@ a declared type: `type Nested = Atom Number | Many (List Nested)`. Write
 <summary>Solution</summary>
 
 ```
+import list in
 let
   type Nested = Atom Number | Many (List Nested),
   deepSum = { Atom n -> n, Many xs -> xs > list.map deepSum > list.sum }

@@ -13,7 +13,7 @@
 -- position is solved on its own: the three columns are independent, and the
 -- right letter is the one that turns the most of its column into spaces.
 
-import math, text in
+import core, list, math, text in
 
 let
 	codes = stdin

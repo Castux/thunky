@@ -33,12 +33,12 @@ func TestConstantSpace(t *testing.T) {
 	cases := []struct{ name, src, want string }{
 		// The composition `filter p *> headSafe`: the suspended match in headSafe
 		// used to retain the unmemoised application, and through it the list.
-		{"find", fmt.Sprintf("list.range 0 %d > list.find (eq %d)", spaceN, last), fmt.Sprintf("Some %d", last)},
+		{"find", fmt.Sprintf("import list in list.range 0 %d > list.find (eq %d)", spaceN, last), fmt.Sprintf("Some %d", last)},
 		// filter's else branch is returned through core.if's pattern variable f.
-		{"filter", fmt.Sprintf("list.range 0 %d > list.filter (eq %d)", spaceN, last), fmt.Sprintf("[%d]", last)},
-		{"anyMatch", fmt.Sprintf("list.range 0 %d > list.anyMatch (eq %d)", spaceN, last), "True"},
+		{"filter", fmt.Sprintf("import list in list.range 0 %d > list.filter (eq %d)", spaceN, last), fmt.Sprintf("[%d]", last)},
+		{"anyMatch", fmt.Sprintf("import list in list.range 0 %d > list.anyMatch (eq %d)", spaceN, last), "True"},
 		// No list at all: one update frame per iteration was the whole leak.
-		{"if-loop", fmt.Sprintf("let loop = n -> if (eq 0 n) 0 (loop (sub 1 n)) in loop %d", spaceN), "0"},
+		{"if-loop", fmt.Sprintf("import core in let loop = n -> if (eq 0 n) 0 (loop (sub 1 n)) in loop %d", spaceN), "0"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -109,9 +109,7 @@ func compile(t *testing.T, src string) *backend.Machine {
 			load(imp.Value)
 		}
 	}
-	for _, name := range syntax.Prelude {
-		load(name)
-	}
+	load(syntax.BuiltinModule)
 	for _, imp := range prog.Imports {
 		load(imp.Value)
 	}

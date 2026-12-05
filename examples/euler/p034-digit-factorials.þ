@@ -11,7 +11,7 @@
 -- is summed and then tested for the fixed point: does the sum's own digit
 -- multiset come back to the one that produced it.
 
-import math, text in
+import core, list, math, text in
 
 let
 	digitFactorials = rangeIncl 0 9 > map (n -> if (eq n 0) 1 (factorial n)),

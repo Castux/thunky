@@ -9,7 +9,7 @@
 -- modulus small enough to factor over lunch. It demonstrates the arithmetic and
 -- nothing about security.
 
-import text, big in
+import core, list, text, big in
 
 let
 	-- p and q are primes; n = pq, and d is the inverse of e modulo (p-1)(q-1).

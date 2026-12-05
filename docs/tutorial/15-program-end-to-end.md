@@ -28,7 +28,7 @@ We print with `text.join` and `write` rather than `show`, because `show` renders
 Each token is either a number to push or an operator to apply. `text.isDigit` classifies a single code point; `list.allMatch` lifts it to the whole token:
 
 ```
-import text in
+import list, text in
 let isNumber = tok -> allMatch text.isDigit tok in
   show (text.split " " "3 4 + 2 *" > map isNumber)
 ```
@@ -57,6 +57,7 @@ There is nothing to implement. `List x stack` *is* the push, and `show` renders 
 ## Step 4: applying an operator
 
 ```
+import core, list, maybe in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -86,7 +87,7 @@ Three things are worth slowing down for.
 `foldl` is the right fold here specifically because the machine runs *forwards*. `foldr` would associate from the right, feeding the last token first — meaningless for a stack machine, where `3 4 -` and `4 3 -` must differ.
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -110,7 +111,7 @@ Note the argument order: `step = stack -> tok -> …`, accumulator first. That i
 ## The whole thing
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -134,7 +135,7 @@ Output: `[7, 14, 8, 5]`
 Swap `foldl` for `scanl` and you get every intermediate accumulator instead of just the last one — a free trace of the stack machine, which is the debugging tool you want when an expression gives the wrong number:
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -158,7 +159,7 @@ Empty stack, push 3, push 4, add, push 2, multiply. Because `scanl` is lazy it c
 Here is the bite promised in step 2. `text.split " "` splits on *every* separator occurrence, so a double space produces an empty token, an empty token classifies as a number, and `text.stringToInt ""` is `0`. The calculator silently pushes a phantom zero:
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -178,7 +179,7 @@ Output: `[True, 0, 4]`
 The fix is a tokeniser that splits on *runs* of whitespace and drops empties. `text.splitWith` takes a predicate rather than a literal separator, so it handles tabs too:
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -205,7 +206,7 @@ Output: `[7, 8, 14]`
 That means a word counter is just list functions:
 
 ```
-import text in
+import list, text in
 let
   chars = stdin,
   lines = chars > text.split [text.lf] > filter (l -> gt 0 (length l)),
@@ -235,7 +236,7 @@ Because `stdin` is a single shared stream, referring to it twice — as `chars` 
 Laziness applies to input the same way it applies to everything else. This program reads the first line and stops:
 
 ```thunky-static
-import text in
+import list, text in
   stdin > takeWhile (neq text.lf) > write
 ```
 
@@ -254,7 +255,7 @@ hello world
 Put the two halves together and the RPN evaluator becomes a Unix filter: one expression per line in, one answer per line out.
 
 ```thunky-static
-import text in
+import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
@@ -290,7 +291,7 @@ The program is now big enough to have two distinct jobs: *evaluating* an RPN exp
 
 ```thunky-static
 -- rpn.þ
-import text in
+import core, list, maybe, text in
 
 module
 
@@ -318,7 +319,7 @@ evalLine = line -> line > text.split " " > foldl step [] > head
 
 ```thunky-static
 -- main.þ
-import text, rpn in
+import list, text, rpn in
 
 let
   lines  = stdin > text.split [text.lf] > filter (l -> gt 0 (length l)),
@@ -344,7 +345,7 @@ Four things about this split are worth noting.
 
 **The entry point is named `evalLine`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, and the unqualified name would then be `rpn`'s. Here that is a type error (a `String -> Number` applied to a list of strings); where the types happen to fit, it would silently change the meaning. Pick a name that does not collide.
 
-**`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `text.split` in its own body, so it needs its own import clause. `map`, `filter` and `length` need none: they are in the prelude.
+**`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `text.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
 
 **The module has no idea input exists.** `rpn.evalLine` takes a string and returns a number. It can be tested from a `show` at the top level, called from a web front end, or driven from a file — and `main.þ` is the only thing that has to change. That separation is worth more than the line count suggests.
 
@@ -405,7 +406,7 @@ Add exponentiation `^` and remainder `%` to the calculator, so that `2 10 ^` is 
 <summary>Solution</summary>
 
 ```
-import text in
+import core, list, maybe, text in
 let
   operators = [
     ["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv];
@@ -440,7 +441,7 @@ An expression is well formed when every token is a number or a known operator, a
 <summary>Solution</summary>
 
 ```
-import text in
+import core, list, maybe, text in
 let
   isNumber = tok -> allMatch text.isDigit tok,
   known    = tok -> or (isNumber tok) (maybe.isSome (lookup tok operators)),
@@ -489,7 +490,7 @@ Use `hashmap` for the tally and `foldlStrict` for the fold, as Chapter 11 recomm
 <summary>Solution</summary>
 
 ```
-import text, hashmap in
+import core, list, text, hashmap in
 let
   rows = ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"],
 
@@ -536,7 +537,7 @@ Write a filter that reads text on standard input and prints the three most frequ
 <summary>Solution</summary>
 
 ```thunky-static
-import text, hashmap in
+import core, list, text, hashmap in
 let
   words  = stdin > text.splitWith text.isSpace > filter (w -> gt 0 (length w)),
   counts = words > foldlStrict (m -> w -> eval (hashmap.updateOr w (add 1) 1 m)) hashmap.empty,

@@ -1,3 +1,5 @@
 -- [x] is a one-element list now, so v1 code using it as a 1-tuple (a maybe)
 -- fails to type-check instead of misbehaving.
+import maybe in
+
 let headOrZero = { Some x -> x, None -> 0 } in headOrZero [5] > show

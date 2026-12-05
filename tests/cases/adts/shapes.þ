@@ -1,4 +1,6 @@
 -- A user-declared sum type, matched by constructor.
+import list in
+
 let
   type Shape = Circle Number | Rect Number Number,
   area = {

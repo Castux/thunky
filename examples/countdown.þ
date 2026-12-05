@@ -27,7 +27,7 @@
 -- numbers and recursing, which produced every tree in many build orders and
 -- leaned on a slow final pass to remove the flood of duplicates.
 
-import text, comb in
+import core, list, maybe, text, comb in
 
 let
 	target  = 364,

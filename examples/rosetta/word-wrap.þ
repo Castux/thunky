@@ -7,7 +7,7 @@
 -- which is what wrapping means. The fold carries the finished lines and the
 -- line being built.
 
-import math, text in
+import core, list, math, text in
 
 let
 	wrap = width -> content ->

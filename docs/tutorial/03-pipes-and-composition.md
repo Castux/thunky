@@ -173,27 +173,30 @@ Output: `2`
 ## Using the standard library: `import`
 
 The examples from here on use functions like `map`, `filter` and `sort`. These
-are not builtins — they live in the standard library, written in Thunky. Three
-of its modules, `core`, `list` and `maybe`, form the **prelude**, imported
-implicitly into every program:
+are not builtins — they live in the standard library, written in Thunky, which
+is **not imported automatically**. To reach them, put an import clause in front
+of your expression:
 
 ```
+import list in
 [3; 1; 4; 1; 5; 9] > sort > show
 ```
 
-Every other module must be named in an import clause in front of your
-expression:
+`import list in <expression>` makes the `list` module's names available for the
+whole expression, both qualified as `list.sort` and unqualified as `sort`. You
+can import several modules at once:
 
 ```
-import math in
+import list, math in
   [3; 1; 4; 1; 5; 9] > map negate > sort > show
 ```
 
-`import math in <expression>` makes the `math` module's names available for the
-whole expression, both qualified as `math.negate` and unqualified as `negate`.
-You can import several modules at once: `import math, text in …`. The other
-library modules include `text`, `table`, `hashmap`, `comb` and `heap`; Chapter
-12 tours them, and Chapter 14 covers writing your own.
+The modules nearly every program uses are `core` (`if`, `and`, `compose`, …),
+`list` and `maybe`; the others include `math`, `text`, `table`, `hashmap`,
+`comb` and `heap`. Chapter 12 tours them, and Chapter 14 covers writing your
+own. What needs no import is the builtins (`add`, `eq`, `show`, …) and the
+types they use, `Bool`, `List` and `String`, with their constructors `True`,
+`False`, `Empty` and `List`.
 
 That is all you need for now — an import clause at the top, and the names are
 in scope.
@@ -205,6 +208,7 @@ in scope.
 Once you reach the chapters on lists (Chapters 4 and 8), pipes become indispensable. A pipeline like:
 
 ```
+import list in
 [3; 1; 4; 1; 5; 9]
   > filter (gt 2)
   > sort
@@ -215,6 +219,7 @@ Once you reach the chapters on lists (Chapters 4 and 8), pipes become indispensa
 reads exactly as it executes. Without `>`:
 
 ```
+import list in
 show (take 4 (sort (filter (gt 2) [3; 1; 4; 1; 5; 9])))
 ```
 
@@ -346,6 +351,7 @@ The condition matters: *used once, innermost*. When the argument appears twice, 
 <summary>Solution</summary>
 
 ```
+import list in
 let
   f   = mul 3,
   g   = add 4,

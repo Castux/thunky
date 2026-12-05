@@ -7,7 +7,7 @@
 -- flatMap makes the search a lazy list of solutions: `head` of it costs one
 -- solution's worth of work, not all 92.
 
-import math, text in
+import core, list, math, text in
 
 let
 	size = 8,

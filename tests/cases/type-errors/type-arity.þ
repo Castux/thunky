@@ -1,2 +1,4 @@
 -- A named type must be applied to exactly its parameters.
+import maybe in
+
 let f : Maybe -> Number, f = x -> 1 in show (f None)

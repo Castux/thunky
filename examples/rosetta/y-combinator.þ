@@ -17,7 +17,7 @@
 -- The standard library's `core.fix` is the same fixed point taken the other
 -- way, `fix f = let x = f x in x`, which laziness makes legal directly.
 
-import math, text in
+import core, list, math, text in
 
 let
 	type Self a = Self (Self a -> a),

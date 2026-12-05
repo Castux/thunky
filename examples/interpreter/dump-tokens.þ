@@ -1,5 +1,5 @@
 -- Dump the token stream of the program on stdin: a lexer smoke test.
-import text, lex in
+import list, text, lex in
 
 let
 	describe = {

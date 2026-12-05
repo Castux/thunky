@@ -1,14 +1,7 @@
 -- core.þ: foundational combinators, tuple accessors, and boolean logic.
--- Part of the prelude: every program and module imports it implicitly.
--- Depends on nothing: every name here is a builtin or defined below. That is a
--- property of this file, not a condition on importing it — circular imports are
--- permitted, so any module may import any other regardless.
-
+-- Bool itself is declared in the builtin module, since comparisons return it.
 module
 
--- Bool is the result type of every comparison. Its constructors are False and
--- True, in that order: at run time they are the numbers 0 and 1.
-type Bool = False | True,
 -- Combinators
 
 id : a -> a,

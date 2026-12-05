@@ -5,7 +5,7 @@
 -- form of CRC-32, so it is exactly the shift/xor/mask arithmetic the library
 -- exists to provide, run 8 times per input byte.
 
-import text, bit in
+import core, list, text, bit in
 
 let
 	-- The reversed polynomial 0x04C11DB7, as CRC-32 is defined LSB-first.

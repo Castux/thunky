@@ -17,6 +17,8 @@ A **module** is a `.þ` (or `.th`) file that begins with an optional import clau
 
 ```thunky-static
 -- stats.þ
+import list in
+
 module
 
 mean   = xs -> fdiv (length xs) (sum xs),
@@ -37,9 +39,9 @@ Every declaration in a module is automatically **public** — there is no concep
 
 ---
 
-## The prelude
+## The builtin module
 
-`length`, `sum`, `sort` and `map` above come from `list`, which the module never imports. Every program and every module implicitly imports the **prelude** — `core`, `list` and `maybe` — before its own import clause, so the everyday functions and the types `Bool`, `List`, `String` and `Maybe` are always in scope, both unqualified (`map`) and qualified (`list.map`). Every other library module (`math`, `text`, `json`, …) is imported explicitly.
+`length`, `sum`, `sort` and `map` above come from `list`, which the module imports like any other. The one implicit import is the **builtin module**, `builtin`: it declares the types the language itself depends on — `Bool`, `List` and `String` — and the types of the builtins (`add`, `eq`, `show`, …). So `True`, `Empty`, `List`, list and string literals and the builtins need no import, while `map` (from `list`), `if` (from `core`) and `Some` (from `maybe`) do. Its types and constructors can always be reached qualified, as `builtin.Empty`, even where a local declaration shadows them.
 
 ---
 
@@ -86,7 +88,7 @@ normalize = v -> let l = length v in scale (fdiv l 1) v
 
 Now `vadd` does not shadow anything, and `add` inside `vadd`'s body refers to the builtin.
 
-`length` is not a builtin, but it does clash with the prelude's `list.length`. Inside the module, its own `length` wins (later scopes shadow earlier ones), which is what `normalize` wants. In a program that imports `vec2`, the unqualified `length` is `vec2`'s too; use `vec2.length` and `list.length` to be explicit.
+`length` is not a builtin, but it does clash with `list.length` wherever both modules are imported. Inside the module, which does not import `list`, there is no clash. In a program that imports `list` and then `vec2`, the unqualified `length` is `vec2`'s (later scopes shadow earlier ones); use `vec2.length` and `list.length` to be explicit.
 
 ---
 
@@ -124,10 +126,10 @@ and qualified:
 show (vec2.length [3, 4])
 ```
 
-Unqualified access uses the **last definition in scope** when names clash: the prelude first, then the import clause in order, then the unit's own declarations. `vec2` is imported after the prelude, so the unqualified `length` is `vec2.length`. Use qualified names to be explicit:
+Unqualified access uses the **last definition in scope** when names clash: the builtin module first, then the import clause in order, then the unit's own declarations. With `import list, vec2 in`, the unqualified `length` is `vec2.length`. Use qualified names to be explicit:
 
 ```thunky-static
-import vec2 in
+import list, vec2 in
   show [list.length [1; 2; 3], vec2.length [3, 4]]
 ```
 
@@ -156,7 +158,7 @@ origin = [0, 0]
 An importer gets the types and constructors exactly as it gets the bindings: unqualified (`Circle 2`, `Shape` in a signature) or qualified (`shape.Circle 2`, `shape.Shape`):
 
 ```thunky-static
-import shape in
+import list, shape in
 
 let
   describe : Shape -> String,
@@ -189,7 +191,7 @@ import math, vec2 in
   show (math.abs (math.negate 5))    -- OK
 ```
 
-The prelude is the exception that is not one: it is in scope everywhere because every unit imports it, not because it is re-exported.
+The builtin module is the exception that is not one: it is in scope everywhere because every unit imports it implicitly, not because it is re-exported.
 
 ---
 
@@ -214,7 +216,7 @@ choose = n -> xs -> ...     -- your custom version
 
 This replaces the built-in `comb` module for that run — it does not extend it, so anything your file does not define is simply gone. Useful for experimentation, debugging, or providing an optimized version. Exercise 14.4 walks through what that looks like in practice.
 
-The replacement is global: every module that imports `comb` gets yours. A module the library itself depends on is therefore a poor candidate — a local `math.þ` replaces the `math` that `list` imports, and a local `list.þ` replaces part of the prelude, so that even list literals have no constructors to build with.
+The replacement is global: every module that imports `comb` gets yours. A module the library itself depends on is therefore a poor candidate — a local `math.þ` replaces the `math` that `list` imports, and a local `list.þ` replaces the one `text`, `json` and most other modules import. The builtin module cannot be replaced: it is always the embedded one.
 
 ---
 
@@ -224,6 +226,8 @@ Let us build a complete `stats.þ` module and use it.
 
 ```thunky-static
 -- stats.þ
+import core, list in
+
 module
 
 mean : List Number -> Number,
@@ -289,7 +293,7 @@ A few guidelines:
 
 **Use qualified names at call sites.** When the module name provides context (`vec2.normalize`, `stats.mean`), qualified access is clearer than importing everything unqualified and losing track of where things come from.
 
-**Avoid name collisions.** If your module exports `length`, it shadows the prelude's `length` in every program that imports it. Prefer specific names (`vecLength`, or just always use qualified access). The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
+**Avoid name collisions.** If your module exports `length`, it shadows `list.length` in every program that imports both. Prefer specific names (`vecLength`, or just always use qualified access). The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
 
 **Give the public bindings signatures.** They cost nothing at run time, document the interface where a reader looks for it, and turn a change in a binding's type into an error in the module rather than in some importer.
 
@@ -301,6 +305,8 @@ A few guidelines:
 
 ```thunky-static
 -- matrix.þ
+import core, list in
+
 module
 
 -- A matrix is a list of rows, where each row is a list of numbers.
@@ -330,7 +336,7 @@ identity = n ->
 scalarMul = s -> map (map (mul s))
 ```
 
-`transpose = list.transpose` is qualified on purpose: the module's own `transpose` shadows the prelude's, so an unqualified `transpose` on the right would be the binding itself.
+`transpose = list.transpose` is qualified on purpose: the module's own `transpose` shadows the imported one, so an unqualified `transpose` on the right would be the binding itself.
 
 Using it:
 
@@ -352,7 +358,7 @@ Output: `[[[19; 22]; [43; 50]], [[1; 3]; [2; 4]], [[1; 0]; [0; 1]]]`
 
 - A module file starts with `module` and contains a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
 - All declarations are public.
-- Import with `import name1, name2, ... in`. The prelude — `core`, `list`, `maybe` — is imported implicitly.
+- Import with `import name1, name2, ... in`, standard library modules included. Only the builtin module (`Bool`, `List`, `String`, the builtins) is imported implicitly.
 - Names, types and constructors are available unqualified and as `module.name` / `module.Name`.
 - The program's directory, then the current directory, are searched before the embedded stdlib.
 - Circular imports are fine.
@@ -414,6 +420,8 @@ Write a `roman.þ` module that converts positive integers to Roman numerals. The
 `roman.þ`:
 
 ```thunky-static
+import list in
+
 module
 
 toRoman : Number -> String,
@@ -472,7 +480,7 @@ import listx in
 
 ```thunky-static
 -- listx.þ
-import math in
+import list, math in
 
 module
 
@@ -498,7 +506,7 @@ Analyzer found 1 error
 
 ```thunky-static
 -- main.þ
-import math, listx in
+import list, math, listx in
   show [
     listx.sumSquares (math.digits 1234),
     listx.average [2; 4; 9],
@@ -509,7 +517,7 @@ import math, listx in
 
 Output: `[30, 5, [[1; 2; 3]; [4; 5; 6]; [7; 8]], [2; 4; 6; 8]]`
 
-`rangeIncl` needs no import: it is in the prelude. Note `average`: `fdiv a b` is `b / a`, so `fdiv (length xs) (sum xs)` is sum ÷ length.
+`rangeIncl` is `list`'s, so `main.þ` imports `list` too. Note `average`: `fdiv a b` is `b / a`, so `fdiv (length xs) (sum xs)` is sum ÷ length.
 
 </details>
 
@@ -550,7 +558,7 @@ main.þ:3:9: no definition for choose in module comb
 Analyzer found 1 error
 ```
 
-Shadowing is total: the local file *is* the `comb` module for this run, and everything the real one exported is gone. That makes it a sharp tool — good for swapping in an instrumented or optimized version of a module you control, risky for a module whose full surface you are relying on, and for a module the library itself imports (`math`, or a prelude module) it breaks the library too. Delete `comb.þ` and the built-in comes back with no other change.
+Shadowing is total: the local file *is* the `comb` module for this run, and everything the real one exported is gone. That makes it a sharp tool — good for swapping in an instrumented or optimized version of a module you control, risky for a module whose full surface you are relying on, and for a module the library itself imports (`math`, `list`) it breaks the library too. Delete `comb.þ` and the built-in comes back with no other change.
 
 </details>
 

@@ -19,7 +19,7 @@
 -- lands them in the importer's scope, where `and`, `or` and `not` already mean
 -- core's logical operations on Bool.
 
-import math in
+import core, list, math in
 
 module
 

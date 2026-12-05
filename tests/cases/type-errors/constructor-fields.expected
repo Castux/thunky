@@ -1,4 +1,4 @@
-tests/cases/type-errors/constructor-fields.þ:2:3: constructor Some has 1 field, the pattern gives 2
+tests/cases/type-errors/constructor-fields.þ:4:3: constructor Some has 1 field, the pattern gives 2
 { Some x y -> x, None -> 0 } (Some 1) > show
   ^^^^^^^^
 Type checker found 1 error

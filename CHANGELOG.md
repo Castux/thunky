@@ -37,8 +37,9 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   true wildcard that binds nothing.
 - `--dump-types` prints every binding's type as signature lines; the
   playground's "Show types" does the same.
-- An implicit **prelude**: every program and module imports `core`, `list` and
-  `maybe`.
+- A **builtin module**, `core/builtin.þ`, the one implicit import: it declares
+  `Bool`, `List` and `String`, and the builtins' types as bodiless signatures.
+  `core`, `list` and `maybe` are still imported explicitly.
 - `tests/cases` goldens for inference, type errors, exhaustiveness and
   algebraic types; the harnesses read an optional `<name>.flags`.
 - `hashmap.nub l`: the distinct elements of a finite list, in hash order, in
@@ -48,10 +49,10 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 ### Changed
 
 - **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
-  `core`; comparisons return it and `if` takes it. `true` and `false` are gone.
+  the builtin module; comparisons return it and `if` takes it. `true` and `false` are gone.
   `True` and `False` are constructors at run time too, and print as such.
 - **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`,
-  declared in `list`, with `alias String = List Number`. Lists are matched only
+  declared in the builtin module, with `alias String = List Number`. Lists are matched only
   through `Empty` and `List h t`; list and string literals are no longer
   patterns, and `[h, t]` is a pair, not a list cell.
 - **Breaking:** `[x]` is a one-element list; tuples have at least two fields.

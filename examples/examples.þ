@@ -23,7 +23,7 @@
 -- `fromList` and `toList`, so they come first and are used qualified; `list`
 -- is imported again last, so plain `singleton`/`isEmpty` are its own.
 
-import heap, table, math, comb, text, list in
+import maybe, heap, table, math, comb, text, list in
 
 let
 	-- Output helpers. `string` is the pure counterpart of `show`: it returns the

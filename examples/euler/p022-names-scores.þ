@@ -4,7 +4,7 @@
 --
 --   thunky examples/euler/p022-names-scores.þ < examples/euler/data/p022-names.txt
 
-import math, text in
+import core, list, math, text in
 
 let
 	names = stdin

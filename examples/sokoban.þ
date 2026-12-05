@@ -32,7 +32,7 @@
 -- game loop matches on that: the compiler checks that every command is
 -- handled, and the words themselves live in one table.
 
-import math, text in
+import core, list, maybe, math, text in
 
 -- A position on the board is an [x, y] pair, column then row, and the state
 -- the game moves through is a [player, boxes] pair: where the player stands

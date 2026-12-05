@@ -52,9 +52,13 @@ func setModuleDirs(programPath string) {
 
 // LexModule tries to load a module by name: from each of moduleDirs in order
 // (trying .th then .þ), then from the embedded core/ library. Returns nil if
-// not found in any location.
+// not found in any location. The builtin module is always the embedded one.
 func LexModule(name string) []syntax.Token {
-	for _, dir := range moduleDirs {
+	dirs := moduleDirs
+	if name == syntax.BuiltinModule {
+		dirs = nil
+	}
+	for _, dir := range dirs {
 		for _, ext := range []string{".th", ".þ"} {
 			path := filepath.Join(dir, name+ext)
 			text, err := os.ReadFile(path)
@@ -72,6 +76,7 @@ func LexModule(name string) []syntax.Token {
 		corePath := "core/" + name + ext
 		text, err := coreFS.ReadFile(corePath)
 		if err == nil {
+			embeddedModules[name] = true
 			return syntax.LexContent(corePath, string(text))
 		}
 	}
@@ -109,10 +114,8 @@ func LoadModules(imports []*syntax.Name) map[string]*syntax.Module {
 		}
 	}
 
-	// The prelude is imported by every program and module.
-	for _, name := range syntax.Prelude {
-		load(&syntax.Name{Value: name})
-	}
+	// The builtin module is imported by every program and module.
+	load(&syntax.Name{Value: syntax.BuiltinModule})
 	for _, name := range imports {
 		load(name)
 	}
@@ -279,12 +282,15 @@ func emitDump(inputPath, ext, content string, toFile bool) {
 	fmt.Printf("wrote %s\n", outPath)
 }
 
+// embeddedModules records the modules LexModule read from the embedded library.
+var embeddedModules = map[string]bool{}
+
 // dumpedFiles are the files --dump-types reports on: the program's, and those
-// of the modules it imports explicitly (not the implicit prelude's).
+// of the local modules it imports explicitly (not the standard library's).
 func dumpedFiles(program *syntax.Program, modules map[string]*syntax.Module) map[string]bool {
 	files := map[string]bool{program.Start.File.Path: true}
 	for _, imp := range program.Imports {
-		if m := modules[imp.Value]; m != nil && m.Start.File != nil {
+		if m := modules[imp.Value]; m != nil && m.Start.File != nil && !embeddedModules[imp.Value] {
 			files[m.Start.File.Path] = true
 		}
 	}

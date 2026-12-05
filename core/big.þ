@@ -33,7 +33,7 @@
 -- operations are `intAdd`, `intMul`, … and the float ones `floatAdd`,
 -- `floatMul`, …, and both read well qualified: `big.intAdd`, `big.floatDiv`.
 
-import math, text, bit in
+import core, list, math, text, bit in
 
 module
 

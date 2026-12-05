@@ -1,6 +1,4 @@
--- maybe.þ: optional values. Part of the prelude: every program and module
--- imports it implicitly.
-
+-- maybe.þ: optional values.
 module
 
 -- A Maybe a is either None, or Some x holding one value x.

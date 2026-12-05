@@ -1,7 +1,7 @@
-tests/cases/types/inference-basics.þ:3:3: twice : a -> [a, a]
-tests/cases/types/inference-basics.þ:4:3: compose2 : (a -> b) -> (c -> a) -> c -> b
-tests/cases/types/inference-basics.þ:5:3: mapPair : (a -> b) -> [a, a] -> [b, b]
-tests/cases/types/inference-basics.þ:6:3: len : List a -> Number
-tests/cases/types/inference-basics.þ:7:3: pick : Number -> Bool -> Number
-tests/cases/types/inference-basics.þ:8:3: nums : List [Number, Number]
-tests/cases/types/inference-basics.þ:9:3: strs : List [List Number, List Number]
+tests/cases/types/inference-basics.þ:5:3: twice : a -> [a, a]
+tests/cases/types/inference-basics.þ:6:3: compose2 : (a -> b) -> (c -> a) -> c -> b
+tests/cases/types/inference-basics.þ:7:3: mapPair : (a -> b) -> [a, a] -> [b, b]
+tests/cases/types/inference-basics.þ:8:3: len : List a -> Number
+tests/cases/types/inference-basics.þ:9:3: pick : Number -> Bool -> Number
+tests/cases/types/inference-basics.þ:10:3: nums : List [Number, Number]
+tests/cases/types/inference-basics.þ:11:3: strs : List [List Number, List Number]

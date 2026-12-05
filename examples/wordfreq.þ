@@ -21,7 +21,7 @@
 -- whole map, which is what `examples/random-chisquare.þ` does with `eval` and is
 -- O(size of map) per step. Compare the two.
 
-import math, text, hashmap in
+import core, list, math, text, hashmap in
 
 let
 	topN     = 20,

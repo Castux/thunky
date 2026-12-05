@@ -103,10 +103,8 @@ func loadForTest(path string) *backend.Program {
 		}
 		return true
 	}
-	for _, name := range syntax.Prelude {
-		if !load(name) {
-			return nil
-		}
+	if !load(syntax.BuiltinModule) {
+		return nil
 	}
 	for _, imp := range program.Imports {
 		if !load(imp.Value) {

@@ -21,7 +21,7 @@
 -- and the levels destructure it with a tuple pattern `[red, green, …]`, which
 -- does cover its type.
 
-import math, text, comb in
+import core, list, math, text, comb in
 
 let
 	toTuple = {

@@ -3,7 +3,7 @@
 -- of its digits; an unhappy one falls into a cycle. The first eight are
 -- 1, 7, 10, 13, 19, 23, 28, 31.
 
-import math in
+import core, list, math in
 
 let
 	step = n -> digits n > map (pow 2) > sum,

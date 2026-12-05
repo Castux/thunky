@@ -2,7 +2,7 @@
 -- The sequence for 27 has 112 elements; the longest start below 10000 is 6171,
 -- whose sequence has 262 elements.
 
-import math, text in
+import core, list, math, text in
 
 let
 	next = n -> if (even n) (div 2 n) (succ (mul 3 n)),

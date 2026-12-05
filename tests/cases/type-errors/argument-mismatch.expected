@@ -1,4 +1,4 @@
-tests/cases/type-errors/argument-mismatch.þ:2:13: type mismatch in argument 2 of map
+tests/cases/type-errors/argument-mismatch.þ:4:13: type mismatch in argument 2 of map
   expected: List Number
   found:    List (List Number)
   (Number does not match List Number)

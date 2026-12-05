@@ -115,8 +115,8 @@ func (e eliminator) abstract(x string, t Term) (Term, bool) {
 		}
 		return nil, false
 	case List:
-		// [a; b] is List a (List b Empty): the constructors in scope, which
-		// the output assumes are the prelude's.
+		// [a; b] is List a (List b Empty), which the output assumes are the
+		// builtin module's.
 		var acc Term = comb("Empty")
 		for i := len(t.Elems) - 1; i >= 0; i-- {
 			acc = apps(comb("List"), t.Elems[i], acc)

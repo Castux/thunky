@@ -1,4 +1,6 @@
 -- Matching a tuple of two values flattens nested matches; this one is total.
+import maybe in
+
 let
   both = a -> b -> [a, b] > {
     [Some x, Some y] -> Some (add x y),

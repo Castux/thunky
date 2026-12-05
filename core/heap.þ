@@ -3,13 +3,13 @@
 -- This is a max-priority heap: the root is the element that "wins" the comparison.
 -- A Node holds its rank, its value, and its left and right sub-heaps, where the
 -- rank is the length of the right spine (the shortest path to an empty heap).
--- The empty heap is Leaf: Empty belongs to the prelude's lists.
+-- The empty heap is Leaf: Empty is the list's.
 --
 -- Comparator convention: cmp a b = True means a beats b (a goes to root).
 --   cmp = lt  →  a beats b when b < a  →  max-heap (largest at root)
 --   cmp = gt  →  a beats b when b > a  →  min-heap (smallest at root)
 -- Use the named helpers sortAsc / sortDesc to avoid thinking about this.
-import math in
+import core, list, maybe, math in
 
 module
 

@@ -2,6 +2,7 @@
 -- Keys are compared with `equal` (structural equality).
 -- All key-based operations use the first match, so prepending a new entry
 -- naturally shadows any existing entry for the same key.
+import core, list, maybe in
 
 module
 

@@ -21,7 +21,7 @@
 -- F's eight orientations into two orbits of four. Using one representative
 -- from each orbit finds each distinct tiling once, instead of four times.
 
-import math, text, bit in
+import core, list, maybe, math, text, bit in
 
 let
 

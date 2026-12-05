@@ -1,5 +1,7 @@
 -- Signatures pin a binding's type; a hole leaves part of it to inference.
 -- A signature also makes polymorphic recursion possible.
+import list, maybe in
+
 let
   type Nest a = Flat a | Deep (Nest [a, a]),
   depth : Nest a -> Number,

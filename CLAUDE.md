@@ -31,6 +31,10 @@ A list's elements all have one type: values of different types go in a tuple. Li
 
 Every match must be exhaustive and have no unreachable case; a deliberate failure is a case ending in `crash "message"`.
 
+## Imports
+
+The only implicit import is the builtin module, `core/builtin.þ`: it declares `Bool`, `List`, `String` and, as bodiless signatures, the builtins' types. Every library module, `core`, `list` and `maybe` included, is imported explicitly: `map` needs `import list`, `if` needs `import core`, `Some` needs `import maybe`. `True`, `Empty`, `List`, literals and builtins need nothing.
+
 ## Comparator convention
 
 The builtin comparators (`lt`, `lte`, `gt`, `gte`) are **threshold-first**: the first argument is the reference value, the second is the value being tested. `lt 4` is the predicate "is less than 4". The natural reading is through the pipe: `x > lt 4` reads as "is x less than 4?". Written as `lt 4 x` it appears reversed but means the same thing: `x < 4`.

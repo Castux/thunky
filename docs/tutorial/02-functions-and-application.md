@@ -232,6 +232,7 @@ Write a function `between` that takes a lower bound `lo`, an upper bound `hi`, a
 <summary>Solution</summary>
 
 ```
+import core in
 let between = lo -> hi -> x -> and (gte lo x) (lte hi x) in
   show [between 0 10 5, between 0 10 15, between 0 10 0]
 ```

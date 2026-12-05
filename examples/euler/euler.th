@@ -11,7 +11,7 @@
 -- divides it. Memoization means the primes below sqrt(n) are always computed by
 -- the time n is tested, and the stream grows only as far as it is used.
 
-import math in
+import core, list, math in
 
 module
 

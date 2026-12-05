@@ -1,4 +1,6 @@
 -- A recursive, polymorphic type: insertion into a binary search tree.
+import core, list in
+
 let
   type Tree a = Leaf | Node (Tree a) a (Tree a),
   insert = x -> {

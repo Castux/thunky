@@ -20,7 +20,7 @@
 -- activation's cell and not a later one — but the property it was written to
 -- check is one the language cannot get wrong, because it cannot express it.
 
-import math, text, hashmap in
+import core, list, math, text, hashmap in
 
 let
 	-- The store: fresh cells, read and write. state = [nextId, cells].

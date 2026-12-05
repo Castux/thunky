@@ -1,4 +1,6 @@
 -- Every binding is generalized: no annotation is needed for polymorphism.
+import list in
+
 let
   twice = x -> [x, x],
   compose2 = f -> g -> x -> f (g x),

@@ -98,8 +98,8 @@ Three representation decisions come from the compiler's own run time:
 
 - **`False` and `True` are two fixed constructors** (`VData` with negative
   identities), because the comparison builtins build them without seeing
-  `core`; `core.Bool`'s declaration binds its names to those two. **`list.List`
-  cells are `VCons` and `VEmpty`**, distinct from tuples, which is what lets
+  any declaration; `builtin.Bool`'s declaration binds its names to those two.
+  **`builtin.List` cells are `VCons` and `VEmpty`**, distinct from tuples, which is what lets
   `show` print `[1, []]` and `[1]` apart. Every other constructor is `VData`.
 - **A constructor's identity is where it is declared.** The lexer numbers each
   source's offsets from an origin of its own, so a declaration's offset is
@@ -109,8 +109,8 @@ Three representation decisions come from the compiler's own run time:
   lambda was written in, and what the name is bound to says how to match:
   `VEmpty` or the list cell constructor for a list, an identity for anything
   else. Constructors and values share one map; the
-  uppercase initial keeps them apart. List and string literals are resolved the
-  same way, through whatever `List` and `Empty` are in scope.
+  uppercase initial keeps them apart. List and string literals are built from
+  `builtin.List` and `builtin.Empty`, which no declaration shadows.
 
 ## What it cost
 

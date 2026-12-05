@@ -1,4 +1,6 @@
 -- Self-referential lazy structures: a cyclic list and the Fibonacci stream.
+import list in
+
 let
   ones = List 1 ones,
   fibs = prepend [0; 1] (zipWith add fibs (tail fibs))

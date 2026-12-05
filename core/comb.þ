@@ -1,5 +1,5 @@
 -- comb.þ: combinatorics — subsets, permutations, and selections.
-import math in
+import core, list, math in
 
 module
 

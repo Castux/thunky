@@ -10,7 +10,7 @@
 -- stream: unbounded and fine for a few thousand primes, where this wants its
 -- limit up front and pays for it once.
 
-import math, text, hashmap in
+import core, list, math, text, hashmap in
 
 let
 	limit = 1000,

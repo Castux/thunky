@@ -2,7 +2,7 @@
 -- Rotate letters by a key, leaving everything else alone. Strings are lists of
 -- code points, so this is one `map` over an arithmetic function.
 
-import text in
+import core, list, text in
 
 let
 	rotate = key -> c ->

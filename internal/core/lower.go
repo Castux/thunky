@@ -248,20 +248,8 @@ func (l *Lowerer) lowerValue(expr syntax.Expression) Expr {
 		return Num{Val: e.Value}
 
 	case *syntax.StringLiteral:
-		ctors := l.res.Lists[e]
-		if ctors.Cons.Type == l.res.List {
-			// Decode the literal once into a shared immutable cons list of code points.
-			return Const{Val: value.FoldStringValue(e.Value)}
-		}
-		// A string literal over another List/Empty pair: the same constant, built
-		// from that type's constructors.
-		cons, empty := l.conInfo(ctors.Cons), l.conInfo(ctors.Empty)
-		current := value.MakeCon(empty, nil)
-		runes := []rune(e.Value)
-		for i := len(runes) - 1; i >= 0; i-- {
-			current = value.MakeCon(cons, []value.Value{value.NumberValue(float64(runes[i])), current})
-		}
-		return Const{Val: current}
+		// Decoded once into a shared immutable cons list of code points.
+		return Const{Val: value.FoldStringValue(e.Value)}
 
 	case *syntax.TupleExpr:
 		var fields []Expr
@@ -271,11 +259,10 @@ func (l *Lowerer) lowerValue(expr syntax.Expression) Expr {
 		return Tuple{Fields: fields}
 
 	case *syntax.List:
-		// Sugar for the List and Empty in scope where the literal is written.
-		ctors := l.res.Lists[e]
-		current := l.nullary(ctors.Empty)
+		// Sugar for the builtin List and Empty.
+		current := l.nullary(l.res.ListEmpty)
 		for i := len(e.SubExpressions) - 1; i >= 0; i-- {
-			current = l.construct(ctors.Cons, []Expr{l.lowerArg(e.SubExpressions[i]), current})
+			current = l.construct(l.res.ListCons, []Expr{l.lowerArg(e.SubExpressions[i]), current})
 		}
 		return current
 
@@ -459,8 +446,8 @@ func (l *Lowerer) lowerName(e *syntax.Name) Expr {
 	panic("lowerName: unknown resolution kind")
 }
 
-// lowerPattern translates a pattern. Constructors of list.List match as the
-// empty value and the cons cell; every other constructor (core.Bool's
+// lowerPattern translates a pattern. Constructors of builtin.List match as the
+// empty value and the cons cell; every other constructor (builtin.Bool's
 // included) matches by its ConInfo. Pattern variables allocate a
 // frame slot here and keep their name for traces and show.
 func (l *Lowerer) lowerPattern(p syntax.Pattern) Pattern {

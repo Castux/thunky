@@ -8,7 +8,7 @@
 -- cell to my left" is `head` (O(1)) rather than `last` (O(n)) — written the
 -- obvious way, this is O(n^3).
 
-import math, text in
+import core, list, math, text in
 
 let
 	nextRow = target -> above -> ca ->

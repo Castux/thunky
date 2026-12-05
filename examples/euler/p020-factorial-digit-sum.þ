@@ -2,7 +2,7 @@
 -- The sum of the digits of 100!.
 -- Answer: 648
 
-import math, big in
+import list, math, big in
 
 	rangeIncl 2 100
 	> foldl (product -> k -> big.intMulSmall k product) big.intOne

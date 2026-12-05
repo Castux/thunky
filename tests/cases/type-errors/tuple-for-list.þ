@@ -1,2 +1,4 @@
 -- A comma makes a tuple, not a list.
+import list in
+
 sum [1, 2, 3] > show

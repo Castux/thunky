@@ -1,14 +1,9 @@
 -- list.þ: list operations and infinite lists.
--- Part of the prelude: every program and module imports it implicitly.
-import math in
+-- List itself (Empty | List h t) and String are declared in the builtin module,
+-- since literals build them.
+import core, maybe, math in
 
 module
-
--- A List a is Empty, or List h t: an element h followed by a list t. List
--- literals are sugar for these constructors: [] is Empty, [a; b] is
--- List a (List b Empty). A String is a list of code points.
-type List a = Empty | List a (List a),
-alias String = List Number,
 
 -- Construction and inspection
 

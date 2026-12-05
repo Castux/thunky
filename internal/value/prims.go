@@ -75,9 +75,9 @@ var PrimArity = [primOpCount]int{
 	PrimSeq:   2,
 }
 
-// BoolInfo describes core.Bool's two constructors, False (tag 0) and True
+// BoolInfo describes builtin.Bool's two constructors, False (tag 0) and True
 // (tag 1). The builtins build Bools without seeing core, so the lowerer maps
-// core.Bool's constructors to these shared descriptors rather than making its
+// builtin.Bool's constructors to these shared descriptors rather than making its
 // own: every Bool in a program, whoever built it, has one of these two infos.
 var BoolInfo = [2]*ConInfo{
 	{Name: "False", Type: "Bool", Tag: 0},
@@ -90,7 +90,7 @@ var (
 	TrueValue  = ConValue(&Con{Info: BoolInfo[1]})
 )
 
-// BoolValue encodes a Go bool as a core.Bool.
+// BoolValue encodes a Go bool as a builtin.Bool.
 func BoolValue(b bool) Value {
 	if b {
 		return TrueValue

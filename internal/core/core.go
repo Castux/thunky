@@ -45,7 +45,7 @@ type Compose struct {
 	Fns     []Expr
 }
 
-// Cons is a list cell: list.List's `List` constructor, saturated.
+// Cons is a list cell: builtin.List's `List` constructor, saturated.
 type Cons struct{ Head, Tail Expr }
 
 // Tuple is a tuple of arity >= 2. (The empty list is the constant EmptyList.)

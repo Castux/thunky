@@ -1,4 +1,6 @@
 -- `p as x` names the whole value; `_` matches without binding and may repeat.
+import list in
+
 let
   firstTwo = { List a (List b _) as l -> [a, b, length l], _ -> [0, 0, 0] },
   ignore = [_, _] -> 1

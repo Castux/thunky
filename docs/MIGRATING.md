@@ -11,7 +11,7 @@ misbehaving, so the compiler finds every place to change.
 
 | v1 | v2 |
 | --- | --- |
-| `import core, list, maybe in …` | the prelude (`core`, `list`, `maybe`) is imported implicitly; the clause can go, other modules (`math`, `text`, …) are still imported explicitly |
+| `import core, list, maybe in …` | unchanged: every library module is imported explicitly. Only `builtin` is implicit; it declares `Bool`, `List`, `String` and the builtins' types, so `True`, `Empty`, `List` and literals need no import |
 | `true`, `false` (the numbers 1 and 0) | `True`, `False`, constructors of `type Bool = False \| True`; a Bool is not a number |
 | `{ 1 -> a, 0 -> b }` on a truth value | `{ True -> a, False -> b }` |
 | `[]` as a pattern | `Empty` |

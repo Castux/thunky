@@ -189,6 +189,7 @@ fix f = f (fix f)
 `fix` returns the fixed point of `f`, enabling recursion without `let`:
 
 ```
+import core in
 fix (fact -> { 1 -> 1, n -> sub 1 n > fact > mul n }) 5 > show
 ```
 
@@ -260,6 +261,7 @@ The Collatz sequence from `n`: if `n = 1`, stop; if `n` is even, `n / 2`; if odd
 <summary>Solution</summary>
 
 ```
+import core in
 let collatz = {
   1 -> [1],
   n -> List n (if (eq 0 (mod 2 n)) (div 2 n) (add 1 (mul 3 n)) > collatz)
@@ -283,7 +285,7 @@ Part 2. State does not have to live in an argument — it can live in *which fun
 <summary>Solution</summary>
 
 ```
-import text in
+import core, text in
 let scan = depth -> {
   Empty -> eq 0 depth,
   List c t ->
@@ -301,7 +303,7 @@ The recursion walks the string one code point at a time while the argument `dept
 Part 2 — the same information, held in the call graph instead:
 
 ```
-import text in
+import core, text in
 let
   outside = { Empty -> [], List c t -> if (eq (text.char "(") c) (inside t) (List c (outside t)) },
   inside  = { Empty -> [], List c t -> if (eq (text.char ")") c) (outside t) (inside t) }
@@ -380,6 +382,7 @@ Recursion is not a list technique; it follows whatever shape the data has. Decla
 <summary>Solution</summary>
 
 ```
+import core in
 let
   type Tree = Leaf | Node Number Tree Tree,
   tree  = Node 5 (Node 3 Leaf Leaf) (Node 8 (Node 1 Leaf Leaf) (Node 9 Leaf Leaf)),

@@ -11,7 +11,7 @@
 -- uppercase initial makes it a constructor (or a type, which the parser skips),
 -- anything else a value or a module. `_` alone is the wildcard.
 
-import math, text in
+import core, list, maybe, math, text in
 
 module
 

@@ -130,21 +130,24 @@ area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h },
 double = x -> mul 2 x
 ```
 
-**The prelude.** Every program and module implicitly imports `core`, `list`
-and `maybe` before its own import clause (a prelude module skips importing
-itself). `Bool`, `List`, `String` and `Maybe`, and the everyday functions
-(`map`, `filter`, `if`, `default`, …), are therefore always in scope. Every
-other library module (`math`, `text`, `json`, …) is imported explicitly.
+**The builtin module.** Every program and module implicitly imports one
+module, `builtin` (`core/builtin.þ`). It declares the types the language itself
+depends on — `Bool`, `List` and `String`, which comparisons return and literals
+build — and holds the signatures of the builtins ([§15](#15-built-in-functions)).
+`True`, `Empty`, `List`, `[1; 2]` and `eq` therefore need no import. Every
+library module is imported explicitly, `core`, `list` and `maybe` included:
+`map`, `if` and `Some` need their module.
 
 Imports make the names of the imported module's declarations available
 **unqualified** in the importing unit: its bindings, its types and aliases, and
 its constructors. They can also be reached **qualified** as `module.name` (a
-value) or `module.Name` (a type or a constructor), but only for the prelude and
-the modules explicitly listed in the `import` clause — a module loaded
-transitively (because another module imports it) is not in scope by either
-form. Later scopes shadow earlier ones: the prelude first, then the import
-clause in order, then the unit's own declarations. The qualified form always
-reaches the intended declaration and so disambiguates.
+value) or `module.Name` (a type or a constructor), but only for the modules
+explicitly listed in the `import` clause (and `builtin.Name`, which is always
+available) — a module loaded transitively (because another module imports it)
+is not in scope by either form. Later scopes shadow earlier ones: the builtin
+module first, then the import clause in order, then the unit's own
+declarations. The qualified form always reaches the intended declaration and so
+disambiguates.
 
 ```thunky-static
 import list, mod2 in
@@ -323,7 +326,7 @@ same type:
 
 ### Booleans
 
-`Bool` is declared in `core` as `type Bool = False | True`. The comparison
+`Bool` is declared in the builtin module as `type Bool = False | True`. The comparison
 builtins return it, `if` takes it, and a lambda branches on it by matching its
 constructors: `{ True -> …, False -> … }`. Like every constructor, they print
 as written: `show (eq 1 1)` prints `True`.
@@ -376,6 +379,7 @@ Leaf   : Tree a
 A constructor may be partially applied, mapped and piped like any function:
 
 ```
+import list, maybe in
 let type Shape = Circle Number | Rect Number Number in
 show [map (Rect 1) [2; 3], [1; 2] > map Some]
 ```
@@ -387,11 +391,11 @@ a pattern, it is the constructor.
 Types and constructors are scoped exactly like value bindings: a module's
 declarations are importable, available unqualified, and reachable as
 `module.Name` when two imports clash; a `let`'s are visible in its bindings and
-body. Nothing special applies to `List`, `Empty` or `True`: a local declaration
-or a later import shadows the prelude's, and `list.Empty` always names the
-list's. A clash is never silent: using the wrong `Empty` is a type error. By
-convention the library avoids reusing prelude names (so `heap` names its empty
-case `Leaf`).
+body. Nothing special applies to the names `List`, `Empty` or `True`: a local
+declaration or an import shadows the builtin module's, and `builtin.Empty`
+always names the list's. A clash is never silent: using the wrong `Empty` is a
+type error. By convention the library avoids reusing builtin names (so `heap`
+names its empty case `Leaf`).
 
 `show` prints a constructor value as it would be written, parenthesizing
 compound fields and negative numbers: `Some 3`, `Node Leaf 1 Leaf`,
@@ -444,6 +448,7 @@ body, so a local helper can be annotated in terms of them. Within that body,
 `a` in an inner signature is the outer `a`, not a fresh one:
 
 ```
+import list in
 let
   pairWith : a -> List b -> List [a, b],
   pairWith = x -> ys -> let
@@ -637,6 +642,7 @@ values involved. Sub-patterns are tried left to right and cases top to bottom,
 so the flat form forces exactly what the nested form would, in the same order:
 
 ```
+import maybe in
 let both = a -> b -> [a, b] > {
   [Some x, Some y] -> Some (add x y),
   [None, _] -> None,
@@ -705,6 +711,7 @@ let a = 10 in
 A self-referential lazy structure is an ordinary definition:
 
 ```
+import list in
 let fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)) in
   show (take 10 fibonacci)             -- [1; 1; 2; 3; 5; 8; 13; 21; 34; 55]
 ```
@@ -713,7 +720,7 @@ let fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)) in
 
 ### Lists
 
-`List` is an ordinary declared type, in the prelude's `list` module:
+`List` is an ordinary declared type, in the builtin module:
 
 ```thunky-static
 type List a = Empty | List a (List a)
@@ -741,14 +748,11 @@ let length = {
   show (length [1; 2; 3])              -- 3
 ```
 
-The sugar is textual: `[a; b]` means exactly `List a (List b Empty)` with `List`
-and `Empty` resolved in the scope where the literal is written. Normally that is
-the prelude's list; a module that declares or imports another `List`/`Empty`
-pair (a two-field and a nullary constructor of one type) gets literals of that
-type instead. The builtins are the one fixed point: `stdin`, `write`, `string`
-and `crash` always speak `list.List`.
+`[a; b]` means `builtin.List a (builtin.List b builtin.Empty)` wherever it is
+written: a local declaration of another `List` or `Empty` shadows the names, not
+the sugar. The list functions are in the `list` module.
 
-At run time a `list.List` cell is a dedicated two-field cell, distinct from a
+At run time a `List` cell is a dedicated two-field cell, distinct from a
 2-tuple, so output routines print a list with semicolons (`[1; 2; 3]`) and a
 tuple with commas (`[1, 2]`), never confusing the two.
 
@@ -763,6 +767,7 @@ write "hello"                          -- prints: hello
 ```
 
 ```
+import list in
 write (prepend "ab" "cd")              -- prints: abcd
 ```
 
@@ -804,6 +809,7 @@ A consequence of laziness is that infinite structures are fine as long as only a
 finite part is forced:
 
 ```
+import list in
 show (take 5 (upFrom 1))               -- [1; 2; 3; 4; 5]
 ```
 
@@ -811,8 +817,10 @@ show (take 5 (upFrom 1))               -- [1; 2; 3; 4; 5]
 
 Builtins are the primitive operations available without importing anything;
 everything else is defined in the standard library modules in Thunky itself.
-In the types below, `Bool`, `List` and `String` are always `core.Bool` and
-`list.List`, whatever those names mean where a builtin is used.
+Their types are the bodiless signatures of the builtin module
+(`core/builtin.þ`), the one place where a signature has no binding: each names
+a primitive the runtime implements. `Bool`, `List` and `String` in them are the
+builtin module's, whatever those names mean where a builtin is used.
 
 The binary arithmetic and comparison builtins take their arguments in an order
 chosen for **partial application and piping**: the *first* argument is the
@@ -911,6 +919,7 @@ Written as a direct call `lt 4 x` the order looks reversed, but the meaning is t
 This convention makes partial application idiomatic:
 
 ```
+import list in
 let xs = [3; 8; 0; 12; 1] in
 show [
   filter (lt 10) xs,        -- [3; 8; 0; 1]  : keep elements less than 10
@@ -940,6 +949,7 @@ every reference to `stdin` (or `bstdin`) sees the same once-read sequence, so th
 same character is never delivered twice.
 
 ```
+import list in
 write (take 5 stdin)        -- echo the first five characters of the input
 ```
 
@@ -947,19 +957,21 @@ write (take 5 stdin)        -- echo the first five characters of the input
 
 The standard library is a collection of Thunky modules **embedded in the
 Thunky binary** — no separate installation is needed. Modules are written in
-Thunky itself and are split by concern across twelve files in `core/`.
+Thunky itself and are split by concern across twelve files in `core/`, plus
+`builtin.þ`, which declares `Bool`, `List`, `String` and the builtins' types
+([§3](#3-programs-and-modules), [§15](#15-built-in-functions)).
 
 **Module search order.** For every `import name`, the runtime checks the
 directory of the program being run, then the working directory, then the
 embedded library ([§2](#2-running-a-program)). Placing your own `list.þ` (or any
 other core module name) beside your program **shadows** the built-in one for
-that run.
+that run. The builtin module is the exception: it is always the embedded one.
 
 ### Core modules
 
-`core`, `list` and `maybe` form the **prelude**: every program and module imports
-them implicitly ([§3](#3-programs-and-modules)). Every other module is imported
-explicitly.
+Every module is imported explicitly, including `core`, `list` and `maybe`,
+which nearly every program uses. Only the builtin module is imported
+implicitly ([§3](#3-programs-and-modules)).
 
 The tables below list each module's **public interface**: the bindings that are
 supported and will not change shape without notice. Each binding's type is its
@@ -978,7 +990,7 @@ not something to build on.
 
 #### `core` — combinators, tuple accessors, and boolean logic
 
-Declares `type Bool = False | True` ([§6](#6-types)). Part of the prelude.
+Boolean logic over `Bool`, which the builtin module declares ([§6](#6-types)).
 
 **Combinators**
 
@@ -1057,7 +1069,7 @@ no gain in clarity.
 #### `maybe` — optional values
 
 `type Maybe a = None | Some a`: a value of type `Maybe a` is either `None`
-(absent) or `Some x` (present). Part of the prelude. Match on the constructors
+(absent) or `Some x` (present). Match on the constructors
 directly — `{ None -> …, Some x -> … }` — or use the functions below.
 
 **Construction and tests**
@@ -1131,8 +1143,9 @@ This module adds the derived operations.
 
 #### `list` — list operations and infinite lists
 
-`type List a = Empty | List a (List a)` and `alias String = List Number`
-([§13](#13-lists-strings-and-other-sugar)). Part of the prelude.
+Functions over `type List a = Empty | List a (List a)` and `alias String =
+List Number`, which the builtin module declares
+([§13](#13-lists-strings-and-other-sugar)).
 
 **Construction**
 

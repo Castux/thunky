@@ -1,5 +1,5 @@
 -- Dump the parsed program on stdin: a parser smoke test.
-import text, parse in
+import core, list, maybe, text, parse in
 
 parse.parseProgram 0 stdin > {
 	Ok tree _ -> prepend "ok: " (string tree),

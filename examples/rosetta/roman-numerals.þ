@@ -4,7 +4,7 @@
 -- subtractive forms; decoding sums each letter, negated when a larger letter
 -- follows it.
 
-import math, text in
+import core, list, maybe, math, text in
 
 let
 	table = [

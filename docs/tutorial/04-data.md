@@ -2,8 +2,7 @@
 
 Thunky has one primitive type, `Number`, and two built-in ways to combine
 values: tuples and functions. Everything else — booleans, lists, strings,
-optional values, trees — is a type declared in Thunky itself, most of them in
-the standard library's prelude. This chapter covers the shapes every later
+optional values, trees — is a type declared in Thunky itself. This chapter covers the shapes every later
 chapter relies on.
 
 ---
@@ -29,7 +28,7 @@ A tuple has at least two fields. Its type lists its fields' types:
 ## Lists
 
 A list holds any number of values **of one type**. It is an ordinary declared
-type, from the prelude's `list` module:
+type, declared in the builtin module that every program imports implicitly:
 
 ```thunky-static
 type List a = Empty | List a (List a)
@@ -137,6 +136,7 @@ A `let` (or a module) can declare a type the same way `List` is declared: its
 name, then its constructors separated by `|`, each with the types of its fields.
 
 ```
+import list in
 let
   type Shape = Circle Number | Rect Number Number,
   area = {
@@ -151,12 +151,13 @@ A constructor is a function of its fields (`Rect 2` is a function waiting for a
 height), or a plain value when it has none. `show` prints a constructed value as
 it would be written: `Rect 2 3`.
 
-Two declared types matter everywhere, and both come with the prelude:
+Two declared types matter everywhere:
 
-- `type Bool = False | True` — what comparisons return and `if` takes.
+- `type Bool = False | True` — what comparisons return and `if` takes. Like
+  `List`, it is declared in the builtin module.
 - `type Maybe a = None | Some a` — an optional value: `Some x` when there is
-  one, `None` when there is not. `list.headSafe [7; 8]` is `Some 7`, and
-  `list.headSafe []` is `None`.
+  one, `None` when there is not. It is declared in the `maybe` module.
+  `list.headSafe [7; 8]` is `Some 7`, and `list.headSafe []` is `None`.
 
 A type may have parameters, like `Maybe a` and `List a`: `Some 7` is a
 `Maybe Number`, `Some "x"` a `Maybe String`.
@@ -197,7 +198,8 @@ numbers — it is the cheaper primitive — and `equal` on everything else.
 - Lists are matched with `Empty` and `List h t`.
 - Strings are lists of Unicode code points (`String` = `List Number`); use
   `write` to print them as text.
-- `type` declares your own types; `Bool` and `Maybe` are declared in the prelude.
+- `type` declares your own types; `Bool` and `List` are declared in the builtin
+  module, `Maybe` in `maybe`.
 - `eq` compares numbers; `equal` compares any two values of one type.
 
 ---
@@ -244,6 +246,7 @@ backwards.
 <summary>Solution</summary>
 
 ```
+import list in
 let isPalindrome = xs -> equal xs (reverse xs) in
   show [
     isPalindrome [1; 2; 3; 2; 1],

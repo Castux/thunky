@@ -6,7 +6,7 @@
 -- sums are 45 and 36 — so the search starts at seven digits, and only 5040
 -- permutations have to be considered at all.
 
-import math, comb, euler in
+import list, maybe, math, comb, euler in
 
 let
 	toNumber = foldl (acc -> d -> add d (mul 10 acc)) 0,

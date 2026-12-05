@@ -6,7 +6,7 @@
 -- that `cmp a b = True` means a reaches the root — so `on gt first` compares the
 -- priorities and lets the *smaller* one win, giving a min-queue.
 
-import text, heap in
+import core, list, text, heap in
 
 let
 	byPriority = on gt first,

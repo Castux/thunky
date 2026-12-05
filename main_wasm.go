@@ -134,7 +134,7 @@ func LoadEmbeddedModules(imports []*syntax.Name) map[string]*syntax.Module {
 		// modules in place of the working directory it cannot search.
 		var corePath string
 		var text []byte
-		if local, ok := supplied[name.Value]; ok {
+		if local, ok := supplied[name.Value]; ok && name.Value != syntax.BuiltinModule {
 			corePath = name.Value + ".th"
 			text = []byte(local)
 		} else {
@@ -168,10 +168,8 @@ func LoadEmbeddedModules(imports []*syntax.Name) map[string]*syntax.Module {
 		}
 	}
 
-	// The prelude is imported by every program and module.
-	for _, name := range syntax.Prelude {
-		load(&syntax.Name{Value: name})
-	}
+	// The builtin module is imported by every program and module.
+	load(&syntax.Name{Value: syntax.BuiltinModule})
 	for _, name := range imports {
 		load(name)
 	}

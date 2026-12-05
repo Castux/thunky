@@ -2,7 +2,7 @@
 -- Each row is the previous one added to itself, shifted by one — so the whole
 -- triangle is an `iterate` and the rows are a lazy infinite list.
 
-import text in
+import core, list, text in
 
 let
 	rows = iterate (fork (zipWith add) (prepend [0]) (append [0])) [1],

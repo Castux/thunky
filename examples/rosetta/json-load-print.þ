@@ -6,7 +6,7 @@
 -- `total` function below sums every number anywhere in a document without
 -- knowing its shape.
 
-import text, json in
+import core, list, maybe, text, json in
 
 let
 	document = flatten [

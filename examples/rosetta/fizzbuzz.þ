@@ -2,7 +2,7 @@
 -- Numbers 1 to 100, with multiples of 3 as Fizz, of 5 as Buzz, of both as
 -- FizzBuzz.
 
-import text in
+import core, list, text in
 
 	rangeIncl 1 100
 	> map (n ->

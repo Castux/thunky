@@ -7,7 +7,7 @@
 -- A 50-digit number does not fit in a float64, so this is `big`: parse each
 -- line as an arbitrary-precision integer, fold with intAdd, print, take ten.
 
-import math, text, big in
+import core, list, math, text, big in
 
 	stdin
 	> split [lf]

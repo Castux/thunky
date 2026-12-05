@@ -32,7 +32,7 @@
 -- animation crawls, raise it if it blurs. Computing and drawing a frame already
 -- costs around 60 ms, so the delay is a top-up rather than the whole budget.
 
-import math, text in
+import core, list, math, text in
 
 let
 	width      = 40,          -- cells; each is drawn two columns wide

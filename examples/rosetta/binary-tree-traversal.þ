@@ -7,7 +7,7 @@
 -- and the natural functional queue is a list used front-to-back, with the
 -- children appended as they are met.
 
-import text in
+import list, text in
 
 let
 	type Tree a = Nil | Node a (Tree a) (Tree a),

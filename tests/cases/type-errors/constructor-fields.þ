@@ -1,2 +1,4 @@
 -- A constructor pattern gives exactly the constructor's fields.
+import maybe in
+
 { Some x y -> x, None -> 0 } (Some 1) > show

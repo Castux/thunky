@@ -16,17 +16,18 @@ import (
 //     one built-in type, Number).
 //
 // Constructors and values never collide (their spellings differ), so they share
-// one table per scope; types have their own. Every program and module first
-// imports the prelude (core, list, maybe; a prelude module skips itself), then
-// its own import clause, then its own declarations: each later scope shadows
-// the earlier ones.
+// one table per scope; types have their own. The outermost scope holds the
+// builtin module (core/builtin.þ: Bool, List, String, and the primitives);
+// every program and module then sees its own import clause, then its own
+// declarations: each later scope shadows the earlier ones.
 //
-// List and string literals are sugar for the List and Empty constructors in
-// scope where they are written; the resolver records which ones (Lists). The
-// rest of the facts are plain use → definition maps.
+// List and string literals are sugar for the builtin List and Empty, wherever
+// they are written. The facts are plain use → definition maps.
 
-// Prelude lists the modules every program and module imports implicitly.
-var Prelude = []string{"core", "list", "maybe"}
+// BuiltinModule is the module every program and module imports implicitly. It
+// declares the types the language depends on and, as bodiless signatures, the
+// types of the primitives (KnownBuiltins).
+const BuiltinModule = "builtin"
 
 type ResolveKind uint8
 
@@ -42,12 +43,6 @@ type ResolutionFact struct {
 	Module *Module // Set if Kind == ResolveModule
 }
 
-// ListCtors are the two constructors a list or string literal is built from:
-// a two-field one (Cons) and a nullary one (Empty).
-type ListCtors struct {
-	Cons, Empty *Ctor
-}
-
 // NumberType stands for the one built-in type in Types. It declares no
 // constructors.
 var NumberType = &TypeDecl{Name: &Upper{Value: "Number"}}
@@ -58,14 +53,19 @@ type Resolution struct {
 	Quals  map[*QualifiedName]*Binding
 	Cons   map[*ConRef]*Ctor
 	Types  map[*TName]Node // *TypeDecl (NumberType for Number) or *AliasDecl
-	Lists  map[Expression]ListCtors
 	Sigs   map[*Binding]*Signature
 
-	// Bool and List are core.Bool and list.List, known by identity: builtin
-	// signatures mention them, and their run-time representation is fixed
-	// (0/1 for False/True, the cons cell and the empty value for lists).
-	Bool *TypeDecl
-	List *TypeDecl
+	// Bool and List are builtin.Bool and builtin.List, known by identity: their
+	// run-time representation is fixed (shared values for False and True, the
+	// cons cell and the empty value for lists). ListCons and ListEmpty are
+	// List's constructors, which list and string literals build.
+	Bool                *TypeDecl
+	List                *TypeDecl
+	ListCons, ListEmpty *Ctor
+
+	// Builtins maps each primitive's name to its signature in the builtin
+	// module.
+	Builtins map[string]*Signature
 
 	// ModuleOf maps every module-level binding to its module.
 	ModuleOf map[*Binding]*Module
@@ -97,7 +97,7 @@ func Resolve(program *Program, modules map[string]*Module) *Resolution {
 			Quals:    make(map[*QualifiedName]*Binding),
 			Cons:     make(map[*ConRef]*Ctor),
 			Types:    make(map[*TName]Node),
-			Lists:    make(map[Expression]ListCtors),
+			Builtins: make(map[string]*Signature),
 			Sigs:     make(map[*Binding]*Signature),
 			ModuleOf: make(map[*Binding]*Module),
 		},
@@ -218,13 +218,9 @@ func (r *Resolver) importModule(name string, pos source.SourcePos) {
 	}
 }
 
-// handleImports imports the prelude (minus self), then the explicit imports.
-func (r *Resolver) handleImports(self string, imports []*Name) {
-	for _, p := range Prelude {
-		if p != self {
-			r.importModule(p, source.SourcePos{})
-		}
-	}
+// handleImports imports the explicit imports (the builtin module is already
+// in the outermost scope).
+func (r *Resolver) handleImports(imports []*Name) {
 	for _, imp := range imports {
 		r.defining[imp] = true
 		r.importModule(imp.Value, imp.Pos)
@@ -344,21 +340,6 @@ func (r *Resolver) resolveTypeName(t *TName) {
 	r.errorf("no type named "+t.Name, NodePos(t))
 }
 
-// resolveListSugar records the List and Empty constructors a list or string
-// literal is built from: whatever those names mean where it is written.
-func (r *Resolver) resolveListSugar(lit Expression) {
-	cons, empty := r.lookupCtor("List"), r.lookupCtor("Empty")
-	if cons == nil || empty == nil {
-		r.errorf("a list or string literal needs constructors List and Empty in scope", NodePos(lit))
-		return
-	}
-	if len(cons.Fields) != 2 || len(empty.Fields) != 0 || cons.Type != empty.Type {
-		r.errorf("list literal: the List and Empty in scope are not a two-field and a nullary constructor of one type", NodePos(lit))
-		return
-	}
-	r.res.Lists[lit] = ListCtors{Cons: cons, Empty: empty}
-}
-
 func (r *Resolver) markPattern(p Pattern) {
 	Traverse(p, func(n Node) { r.patterns[n] = true }, nil)
 }
@@ -374,6 +355,9 @@ func (r *Resolver) getNamesInPattern(patt Pattern) []*Name {
 }
 
 func (r *Resolver) run() {
+	if !r.loadBuiltinModule() {
+		return
+	}
 	r.resetToBuiltins()
 	r.analyze(r.program)
 
@@ -390,43 +374,97 @@ func (r *Resolver) run() {
 		r.resetToBuiltins()
 		r.analyze(mod)
 	}
-
-	if core := r.modules["core"]; core != nil {
-		for _, t := range core.Types {
-			if t.Name.Value == "Bool" {
-				r.res.Bool = t
-			}
-		}
-	}
-	if list := r.modules["list"]; list != nil {
-		for _, t := range list.Types {
-			if t.Name.Value == "List" {
-				r.res.List = t
-			}
-		}
-	}
 }
 
+// loadBuiltinModule checks the builtin module's shape and records what it
+// declares: Bool, List and its constructors, and one signature per primitive.
+func (r *Resolver) loadBuiltinModule() bool {
+	mod := r.modules[BuiltinModule]
+	if mod == nil {
+		r.errorf("the builtin module was not loaded", source.SourcePos{})
+		return false
+	}
+	errors := r.res.Errors
+	if len(mod.Imports) > 0 || len(mod.Bindings) > 0 {
+		r.errorf("the builtin module has only types, aliases and signatures", mod.FirstPos())
+	}
+	for _, t := range mod.Types {
+		switch {
+		case t.Name.Value == "Bool" && len(t.Params) == 0 && len(t.Ctors) == 2 &&
+			t.Ctors[0].Name.Value == "False" && t.Ctors[1].Name.Value == "True" &&
+			len(t.Ctors[0].Fields) == 0 && len(t.Ctors[1].Fields) == 0:
+			r.res.Bool = t
+		case t.Name.Value == "List" && len(t.Params) == 1 && len(t.Ctors) == 2 &&
+			t.Ctors[0].Name.Value == "Empty" && t.Ctors[1].Name.Value == "List" &&
+			len(t.Ctors[0].Fields) == 0 && len(t.Ctors[1].Fields) == 2:
+			r.res.List = t
+			r.res.ListEmpty, r.res.ListCons = t.Ctors[0], t.Ctors[1]
+		}
+	}
+	if r.res.Bool == nil || r.res.List == nil {
+		r.errorf("the builtin module must declare Bool = False | True and List a = Empty | List a (List a)", mod.FirstPos())
+	}
+	known := make(map[string]bool, len(KnownBuiltins))
+	for _, b := range KnownBuiltins {
+		known[b] = true
+	}
+	for _, sig := range mod.Signatures {
+		switch {
+		case !known[sig.Name.Value]:
+			r.errorf(sig.Name.Value+" is not a primitive", sig.Name.Pos)
+		case r.res.Builtins[sig.Name.Value] != nil:
+			r.errorf("second signature for "+sig.Name.Value, sig.Name.Pos)
+		default:
+			r.res.Builtins[sig.Name.Value] = sig
+		}
+	}
+	for _, b := range KnownBuiltins {
+		if r.res.Builtins[b] == nil {
+			r.errorf("the builtin module has no signature for the primitive "+b, mod.FirstPos())
+		}
+	}
+	return r.res.Errors == errors
+}
+
+// resetToBuiltins starts a unit's scope stack with the outermost scope: the
+// primitives, Number, and the builtin module's types and constructors.
 func (r *Resolver) resetToBuiltins() {
 	r.stack = nil
-	r.imported = make(map[string]bool)
+	r.imported = map[string]bool{BuiltinModule: true}
 	r.pushScope(nil) // builtin scope
+	s := r.currentScope()
 	for _, b := range KnownBuiltins {
-		r.define(b, nil, source.SourcePos{})
+		s.binds[b] = nil
 	}
-	r.currentScope().types["Number"] = NumberType
+	s.types["Number"] = NumberType
+	mod := r.modules[BuiltinModule]
+	for _, t := range mod.Types {
+		s.types[t.Name.Value] = t
+		for _, c := range t.Ctors {
+			s.binds[c.Name.Value] = c
+		}
+	}
+	for _, a := range mod.Aliases {
+		s.types[a.Name.Value] = a
+	}
 }
 
 func (r *Resolver) analyze(root Node) {
 	Traverse(root, func(n Node) {
 		switch node := n.(type) {
 		case *Program:
-			r.handleImports("", node.Imports)
+			r.handleImports(node.Imports)
 		case *Module:
-			r.handleImports(node.Name, node.Imports)
+			r.handleImports(node.Imports)
 			r.pushScope(node)
 			r.defineDecls(&node.Decls)
-			r.pairSignatures(&node.Decls)
+			if node.Name != BuiltinModule {
+				r.pairSignatures(&node.Decls)
+			} else {
+				for _, sig := range node.Signatures {
+					r.defining[sig.Name] = true
+				}
+			}
 		case *Let:
 			r.pushScope(node)
 			r.defineDecls(&node.Decls)
@@ -450,10 +488,6 @@ func (r *Resolver) analyze(root Node) {
 			r.resolveConRef(node)
 		case *TName:
 			r.resolveTypeName(node)
-		case *List:
-			r.resolveListSugar(node)
-		case *StringLiteral:
-			r.resolveListSugar(node)
 		case *Wildcard:
 			if !r.patterns[node] {
 				r.errorf("_ is only allowed in a pattern", node.Pos)

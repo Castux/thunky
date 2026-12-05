@@ -25,7 +25,7 @@
 -- if it is reached, and stops the interpreter with the host's `crash`, like the
 -- object language's own `crash` does.
 
-import math, text, hashmap, parse, value in
+import core, list, maybe, math, text, hashmap, parse, value in
 
 module
 
@@ -95,7 +95,7 @@ matchAll = patterns -> items -> env -> [patterns, items] > {
 
 -- A constructor pattern is resolved by looking its name up, in the scope the
 -- lambda was written in: what the name is bound to says how to match it. The
--- prelude's list constructors are the list cells, and any other constructor
+-- builtin module's list constructors are the list cells, and any other constructor
 -- (booleans included) is recognised by its identity.
 matchConstructor : Value -> List Pattern -> Value -> Env -> Maybe Env,
 matchConstructor = constructor -> patterns -> subject -> env -> constructor > {
@@ -172,11 +172,11 @@ expression = env -> {
 	EAs _ name -> crash (prepend "as is only for patterns: as " name)
 },
 
--- A list or string literal means the `List` and `Empty` in scope where it is
--- written: the prelude's, unless a declaration or an import shadows them.
+-- A list or string literal means the builtin module's `List` and `Empty`
+-- wherever it is written: the qualified names, which no declaration shadows.
 listValue : Env -> List Value -> Value,
-listValue = env -> items -> let cell = lookupIn env "List" in
-	foldr (item -> rest -> apply (apply cell item) rest) (lookupIn env "Empty") items,
+listValue = env -> items -> let cell = lookupIn env "builtin.List" in
+	foldr (item -> rest -> apply (apply cell item) rest) (lookupIn env "builtin.Empty") items,
 
 -- The knot: every binding is evaluated in the environment that contains them
 -- all, including itself. Laziness makes the definition legal and memoisation
@@ -197,15 +197,15 @@ declarations = unit -> env -> flatMap {
 
 -- The value of each constructor of a declared type, by the unit (the module,
 -- or "" in a let) that declares it. Two types are special, as they are in the
--- compiler: core.Bool's constructors are the two the builtins build, in their
--- order, and list.List's are the list cells that `stdin`, `write` and `show`
--- know.
+-- compiler: builtin.Bool's constructors are the two the builtins build, in
+-- their order, and builtin.List's are the list cells that `stdin`, `write` and
+-- `show` know.
 constructorValues : String -> String -> List Constructor -> List [String, Value],
 constructorValues = unit -> typeName -> constructors ->
-	if (and (equal unit "core") (equal typeName "Bool"))
+	if (and (equal unit "builtin") (equal typeName "Bool"))
 		(zipWith (constructor -> builtin -> constructor > { Constructor name _ _ -> [name, VData builtin []] })
 			constructors [falseConstructor; trueConstructor])
-	< if (and (equal unit "list") (equal typeName "List"))
+	< if (and (equal unit "builtin") (equal typeName "List"))
 		(constructors > map { Constructor name arity _ ->
 			[name, if (eq 0 arity) VEmpty (VListCell [])] })
 	< map (constructor -> constructor > { Constructor name arity _ ->

@@ -60,6 +60,7 @@ This makes self-referential definitions workable — each piece is computed at m
 Because values are computed on demand, you can define lists that have no end:
 
 ```
+import list in
 let upFrom = n -> List n (upFrom (add 1 n)) in
   upFrom 10 > list.take 5 > show    -- [10; 11; 12; 13; 14]
 ```
@@ -73,6 +74,7 @@ The standard library provides `list.upFrom`, `list.downFrom`, `list.iterate`, `l
 `iterate f x` produces `[x; f x; f (f x); ...]`:
 
 ```
+import list in
   list.iterate (mul 2) 1 > list.take 8 > show
 ```
 
@@ -83,6 +85,7 @@ Output: `[1; 2; 4; 8; 16; 32; 64; 128]`
 `repeat x` is the infinite list `[x; x; x; ...]`:
 
 ```
+import list in
   list.repeat 42 > list.take 5 > show
 ```
 
@@ -93,6 +96,7 @@ Output: `[42; 42; 42; 42; 42]`
 `cycle xs` repeats the list `xs` endlessly:
 
 ```
+import list in
   list.cycle [1; 2; 3] > list.take 9 > show
 ```
 
@@ -105,6 +109,7 @@ Output: `[1; 2; 3; 1; 2; 3; 1; 2; 3]`
 The most elegant use of laziness is a **self-referential definition**: a value that is defined in terms of itself.
 
 ```
+import list in
 let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail fibonacci)) in
   fibonacci > list.take 10 > show
 ```
@@ -134,6 +139,7 @@ This pattern — using a lazy stream defined in terms of itself — is one of th
 Another classic:
 
 ```
+import list in
 let
   sieve = {
     Empty        -> [],
@@ -155,6 +161,7 @@ Output: `[2; 3; 5; 7; 11; 13; 17; 19; 23; 29; 31; 37; 41; 43; 47]`
 The built-in value `stdin` is a lazy list of Unicode code points, representing standard input. It is not a function — just a value. Forcing any element reads that character from the input.
 
 ```
+import list in
   stdin > list.take 5 > write
 ```
 
@@ -163,7 +170,7 @@ This reads exactly 5 characters from standard input and writes them to output. T
 For line-by-line processing, split on `text.lf` (the newline code point — there are no escape sequences in Thunky string literals):
 
 ```
-import text in
+import list, text in
   stdin
     > list.take 200
     > text.split [text.lf]
@@ -186,6 +193,7 @@ If you build a complex structure but only examine part of it, only the examined 
 ### Good news: short-circuiting is free
 
 ```
+import core, list in
 let someLongComputation = peek "never printed" > isEmpty in
   and False someLongComputation > show    -- False; someLongComputation is never forced
 ```
@@ -201,6 +209,7 @@ Calling `eval x` or `show x` on an infinite structure will loop forever (or exha
 `peek` prints like `show`, but it stops after 100 elements and 50 levels of nesting, marking the cut with `…`. That makes it safe to point at an infinite or enormous structure — it only ever forces the part it is about to print. It also *returns its argument unchanged*, so you can splice it into the middle of a pipeline to see what is flowing through without altering the result:
 
 ```
+import list in
   list.iterate (mul 2) 1 > list.map (add 1) > peek > list.take 3 > show
 ```
 
@@ -211,6 +220,7 @@ The `peek` prints the first 100 elements of the infinite stream `[2; 3; 5; 9; 17
 In some patterns — particularly left folds over large lists — you can build up a large chain of unevaluated thunks. For example:
 
 ```thunky-static
+import list in
   list.foldl add 0 (list.upFrom 1)
 ```
 
@@ -219,6 +229,7 @@ This doesn't terminate: `foldl` on an infinite list never reaches the end to ret
 On large *finite* lists a subtler problem arises. `foldl add 0` does not add as it goes — it builds a chain of a million unevaluated `add` thunks and only collapses it at the very end, so the whole chain is live at once. The fix is `list.foldlStrict`, which forces the accumulator at each step (using `seq`, see the reference) and so runs in constant depth and live space:
 
 ```
+import list in
   list.range 0 200000 > list.foldlStrict add 0 > show    -- 19999900000
 ```
 
@@ -252,6 +263,7 @@ Before running them: how many numbers does each print?
 <summary>Solution</summary>
 
 ```
+import list in
 let xs = list.map show [1; 2; 3] in
   seq xs 999 > show
 ```
@@ -259,6 +271,7 @@ let xs = list.map show [1; 2; 3] in
 Output: `999`
 
 ```
+import list in
 let xs = list.map show [1; 2; 3] in
   eval xs > list.length > show
 ```
@@ -290,6 +303,7 @@ Given `slow = n -> list.range 0 n > list.sum`, write both versions — one displ
 Two calls, two thunks, two traversals:
 
 ```
+import list in
 let slow = n -> list.range 0 n > list.sum in
   show [slow 200000, slow 200000]
 ```
@@ -299,6 +313,7 @@ Output: `[19999900000, 19999900000]`
 One binding, one thunk, forced once and cached:
 
 ```
+import list in
 let
   slow = n -> list.range 0 n > list.sum,
   v    = slow 200000
@@ -329,6 +344,7 @@ Write a function `powersOf` that takes a base `b` and returns the infinite list 
 <summary>Solution</summary>
 
 ```
+import list in
 let powersOf = b -> list.iterate (mul b) 1 in
   powersOf 3 > list.take 10 > show
 ```
@@ -351,6 +367,7 @@ Hint: if `nats = [1; 2; 3; 4; ...]` and `triNums = [1; 3; 6; 10; ...]`, then `tr
 Using `list.scanl` (successive fold results):
 
 ```
+import list in
 let
   nats    = list.upFrom 1,
   triNums = list.scanl add 0 nats    -- [0; 1; 3; 6; 10; 15; ...]
@@ -363,6 +380,7 @@ Output: `[1; 3; 6; 10; 15; 21; 28; 36; 45; 55]`
 Or the self-referential version:
 
 ```
+import list in
 let
   nats    = list.upFrom 1,
   triNums = list.prepend [1] (list.zipWith add (list.tail nats) triNums)
@@ -382,6 +400,7 @@ Without evaluating more than necessary, find the first number in the infinite li
 <summary>Solution</summary>
 
 ```
+import core, list in
 let
   divBy    = d -> x -> eq 0 (mod d x),
   isDivBy77 = x -> and (divBy 7 x) (divBy 11 x)
@@ -405,7 +424,7 @@ In Exercise 7.3 you wrote `collatz` as a recursive function. Rewrite it as a laz
 <summary>Solution</summary>
 
 ```
-import math in
+import core, list, math in
 let
   collatzStep   = n -> if (math.even n) (div 2 n) (add 1 (mul 3 n)),
   collatzStream = n -> list.iterate collatzStep n > list.takeWhile (gt 1)
@@ -416,7 +435,7 @@ in
 `takeWhile (gt 1)` keeps elements greater than 1, stopping before reaching 1. To include the final 1:
 
 ```
-import math in
+import core, list, math in
 let
   collatzStep   = n -> if (math.even n) (div 2 n) (add 1 (mul 3 n)),
   collatzStream = n -> list.iterate collatzStep n > list.takeWhile (gt 1) > list.append [1]
@@ -438,6 +457,7 @@ Define the Fibonacci stream using the self-referential definition shown in this 
 Lazy stream (fast — each element computed once):
 
 ```
+import list in
 let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail fibonacci)) in
   fibonacci > list.nth 35 > show
 ```
@@ -469,12 +489,14 @@ Sum `list.range 0 200000` two ways: with `list.foldl add 0` and with `list.foldl
 <summary>Solution</summary>
 
 ```
+import list in
   list.range 0 200000 > list.foldl add 0 > show
 ```
 
 Output: `19999900000`
 
 ```
+import list in
   list.range 0 200000 > list.foldlStrict add 0 > show
 ```
 

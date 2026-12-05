@@ -3,7 +3,7 @@
 -- smaller. The solution is the definition: move n-1 aside, move the big one,
 -- move n-1 back.
 
-import math, text in
+import core, list, math, text in
 
 let
 	moves = n -> from -> to -> via -> if (eq n 0)

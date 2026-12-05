@@ -1,4 +1,4 @@
-import math, text, hashmap in
+import core, list, maybe, math, text, hashmap in
 
 let
 

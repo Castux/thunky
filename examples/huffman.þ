@@ -19,7 +19,7 @@
 -- implementations special-case it; this one encodes it to zero bits, and the
 -- round trip reports FAILED.
 
-import math, text, heap, table in
+import core, list, maybe, math, text, heap, table in
 
 let
 	-- A Huffman tree: a leaf holding one code point, or a node holding two

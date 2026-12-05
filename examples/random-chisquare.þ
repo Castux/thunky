@@ -1,4 +1,4 @@
-import hashmap, math, text in
+import core, list, hashmap, math, text in
 
 let
 	n = 1000000,

@@ -7,7 +7,7 @@
 -- thousandth the numerator has over 400 digits, so the pair is kept as `big`
 -- integers and the comparison is on their decimal lengths.
 
-import math, big in
+import list, math, big in
 
 let
 	nextConvergent = [n, d] -> [big.intAdd n (big.intMulSmall 2 d), big.intAdd n d],

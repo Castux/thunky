@@ -3,7 +3,7 @@
 -- Transposing the right operand turns the definition into exactly what it says:
 -- every row against every column, each pair zipped and summed.
 
-import text in
+import core, list, text in
 
 let
 	multiply = a -> b ->

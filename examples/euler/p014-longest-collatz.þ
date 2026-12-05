@@ -18,7 +18,7 @@
 -- The table is a hashmap threaded through a strict fold: the lengths of all
 -- smaller starts are always present by the time a start needs them.
 
-import math, hashmap, text in
+import core, list, math, hashmap, text in
 
 let
 	limit = 1000000,

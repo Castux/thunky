@@ -31,7 +31,7 @@
 -- real cost in a language with no mutable state — worth doing if this library
 -- becomes load-bearing, and deliberately not done yet.
 
-import math, text, table in
+import core, list, maybe, math, text, table in
 
 module
 

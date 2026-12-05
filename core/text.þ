@@ -1,7 +1,7 @@
 -- text.þ: string formatting, parsing, and value rendering.
 -- Strings in Thunky are lists of Unicode code points, so all list operations
 -- work on them directly. This module adds higher-level formatting utilities.
-import math in
+import core, list, maybe, math in
 
 module
 

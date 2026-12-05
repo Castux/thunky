@@ -25,7 +25,7 @@ Output: `[15, 15, -5, -5]`
 Now here is Gray code encoding, which XORs a number with itself shifted right one bit:
 
 ```
-import bit in
+import list, bit in
 let encode = n -> bit.bXor n (bit.shiftRight 1 n) in
   rangeIncl 0 7 > map encode > show
 ```
@@ -56,6 +56,7 @@ Read it left to right: **combine with `h`** the results of **`f`** and **`g`**, 
 The most common case is two predicates joined by `and` or `or`. Project Euler 1 asks for the numbers below 1000 divisible by 3 or 5:
 
 ```
+import core, list in
 let
   divisibleBy = d -> n -> eq 0 (mod d n),
   pointful    = n -> or (divisibleBy 3 n) (divisibleBy 5 n),
@@ -71,6 +72,7 @@ Output: `[[3; 5; 6; 9; 10; 12; 15; 18]; [3; 5; 6; 9; 10; 12; 15; 18]]`
 The branches do not have to be single functions — each one can be a whole pipeline. This is a Sudoku board's box index, which combines a row index and a column index that are themselves derived from the cell index:
 
 ```
+import core, list in
 let
   rowOf = div 9,
   colOf = mod 9,
@@ -84,6 +86,7 @@ Output: `[0; 1; 2; 4; 8]`
 The clearest case is one where a comment already describes the shape. Each row of Pascal's triangle is the previous row added to itself, shifted one place each way:
 
 ```
+import core, list in
 let rows = iterate (fork (zipWith add) (prepend [0]) (append [0])) [1] in
   take 6 rows > show
 ```
@@ -105,7 +108,7 @@ ap f g x = f x (g x)
 Gray code, finally point-free:
 
 ```
-import bit in
+import core, list, bit in
 let encode = ap bit.bXor (bit.shiftRight 1) in
   rangeIncl 0 7 > map encode > show
 ```
@@ -117,6 +120,7 @@ Output: `[0; 1; 3; 2; 6; 7; 5; 4]`
 The most frequent `ap` in practice is the palindrome test. Compare a thing with its own reverse:
 
 ```
+import core, list in
 let isPalindrome = ap equal reverse in
   show [isPalindrome "racecar", isPalindrome "banana", string 12321 > isPalindrome]
 ```
@@ -128,7 +132,7 @@ The longhand form, `s -> equal s (reverse s)`, is the kind of lambda that gets r
 `ap` is also the natural shape for a round-trip property, where you compare a value with what a pair of inverse functions does to it:
 
 ```
-import bit in
+import core, list, bit in
 let
   encode = ap bit.bXor (bit.shiftRight 1),
   decode = g -> foldl (acc -> shift -> bit.bXor acc (bit.shiftRight shift acc))
@@ -146,6 +150,7 @@ Output: `True`
 `fork` names the combiner up front; `ap` lets the first branch be the combiner. They are two spellings of one idea, and each converts to the other:
 
 ```
+import core, list in
 let
   viaAp   = ap equal reverse,
   viaFork = fork id equal reverse,
@@ -175,6 +180,7 @@ on f g x y = f (g x) (g y)
 It is how you build a comparator that sorts by a projection:
 
 ```
+import core, list in
 sortWith (on gt second) [[1, 3]; [2, 9]; [3, 5]] > show
 ```
 
@@ -204,6 +210,7 @@ Across `examples/`, the number of lambdas with a `fork` or `ap` shape that are *
 Pairing a value with something derived from it — `[n, f n]` — is one of the most common lambdas in the whole corpus. It *is* a fork. Its combiner is "build a 2-tuple", which `core` calls `pair`:
 
 ```
+import core, list in
 let
   pointful  = n -> [n, mul n n],
   pointfree = fork pair id (dup mul)
@@ -244,6 +251,7 @@ Every `flip` in a point-free expression is a small tax on the reader, who has to
 `fork` can be built out of `on`, `applyTo`, `flip` and composition, without `ap` or `dup`. `on` duplicates its function argument, and `applyTo x` is "apply to `x`", which is between them enough to get there:
 
 ```
+import core, list in
 let
   readable = fork append (take 1) (length *> string),
   horror   = flip (flip (applyTo *> on append) (take 1)) (length *> string)
@@ -304,7 +312,7 @@ d = n -> if (even n) (div 2 n) (succ (mul 3 n))
 <summary>Solution</summary>
 
 ```
-import math in
+import core, list, math in
 let
   a = filter even *> length,
   b = ap mul succ,
@@ -330,6 +338,7 @@ The Gregorian leap-year rule is a `fork` of a `fork`. Write it point-free, check
 <summary>Solution</summary>
 
 ```
+import core, list in
 let
   spelled = y -> and (eq 0 (mod 4 y)) (or (neq 0 (mod 100 y)) (eq 0 (mod 400 y))),
   forked  = fork and (mod 4 *> eq 0) (fork or (mod 100 *> neq 0) (mod 400 *> eq 0)),
@@ -356,6 +365,7 @@ The rule is *"divisible by 4, unless divisible by 100, unless divisible by 400"*
 <summary>Solution</summary>
 
 ```
+import core, list in
 let
   myAp   = f -> g -> fork id f g,
   myFork = h -> f -> g -> ap (f *> h) g
@@ -382,6 +392,7 @@ Write `rle`, which turns `"aaaaaabbbccddddee"` into `"6a3b2c4d2e"`: each run of 
 <summary>Solution</summary>
 
 ```
+import core, list in
 let rle = groupBy equal *> flatMap (fork append (take 1) (length *> string)) in
   write < rle "aaaaaabbbccddddee"
 ```

@@ -12,7 +12,7 @@
 -- when the encoder emitted a run like cScSc. Then the entry is the previous
 -- string plus its own first character.
 
-import math, text, hashmap in
+import core, list, maybe, math, text, hashmap in
 
 let
 	firstCode = 256,

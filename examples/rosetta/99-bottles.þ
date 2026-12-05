@@ -1,6 +1,6 @@
 -- Rosetta Code: 99 bottles of beer
 
-import math, text in
+import list, math, text in
 
 let
 	bottles = { 0 -> "no more bottles", 1 -> "1 bottle", n -> format "%s bottles" [string n] },

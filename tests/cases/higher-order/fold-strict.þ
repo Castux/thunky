@@ -1,4 +1,6 @@
 -- foldlStrict agrees with foldl but forces the accumulator each step.
+import list in
+
 show [
   [1; 2; 3; 4; 5] > foldlStrict add 0,
   range 1 1000 > foldlStrict add 0,

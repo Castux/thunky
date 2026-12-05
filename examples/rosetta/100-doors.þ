@@ -4,7 +4,7 @@
 -- Simulated rather than reasoned about: each pass is a fold step over the door
 -- list, so the answer (the perfect squares) is a result rather than an input.
 
-import math, text in
+import core, list, math, text in
 
 let
 	doors = replicate 100 False,                -- False closed, True open

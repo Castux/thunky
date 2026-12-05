@@ -1,2 +1,4 @@
 -- The list where the function should be: wrong argument order.
+import list in
+
 map [1; 2; 3] (add 1) > show

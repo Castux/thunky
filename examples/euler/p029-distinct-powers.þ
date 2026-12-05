@@ -7,7 +7,7 @@
 -- numbers; `hashmap.nub` is one hash and one O(log n) insert each, and `hash`
 -- works on any value, bigints included.
 
-import math, comb, hashmap, big in
+import list, math, comb, hashmap, big in
 
 	comb.cross (rangeIncl 2 100) (rangeIncl 2 100)
 	> map ([a, b] -> big.intPow b (big.intFromNumber a))

@@ -4,6 +4,7 @@
 -- builtin lt.
 -- On hash collision (same hash, different key), the new entry is placed in the
 -- right subtree, so lookup and removal continue rightward past a key miss.
+import core, list, maybe in
 
 module
 

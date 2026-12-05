@@ -1,5 +1,7 @@
 -- A signature's type variables scope over the binding's body, so a local
 -- helper can be annotated with them.
+import list in
+
 let
   pairWith : a -> List b -> List [a, b],
   pairWith = x -> ys -> let

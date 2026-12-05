@@ -6,7 +6,7 @@
 -- All comparators are threshold-first, like the builtins: `before pivot x` is
 -- "does x belong before pivot".
 
-import text in
+import core, list, text in
 
 let
 	before = lt,                                  -- ascending: x before p when x < p

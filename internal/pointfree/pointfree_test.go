@@ -100,7 +100,7 @@ func TestRoundTrip(t *testing.T) {
 			}
 			for _, args := range c.args {
 				in, out := body(c.in), body(got)
-				prog := fmt.Sprintf("import math in equal ((%s) %s) ((%s) %s)", in, args, out, args)
+				prog := fmt.Sprintf("import core, list, maybe, math in equal ((%s) %s) ((%s) %s)", in, args, out, args)
 				if res, err := run(prog); err != nil {
 					t.Errorf("%s on %s: %v\n  program: %s", c.in, args, err, prog)
 				} else if res != "True" {
@@ -150,7 +150,7 @@ func run(src string) (res string, err error) {
 		}
 		return nil
 	}
-	for _, name := range append(append([]string{}, syntax.Prelude...), importNames(prog)...) {
+	for _, name := range append([]string{syntax.BuiltinModule}, importNames(prog)...) {
 		if err := load(name); err != nil {
 			return "", err
 		}

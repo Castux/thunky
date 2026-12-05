@@ -7,7 +7,7 @@
 -- n is triangular when 8n+1 is a perfect square, so the test is one inversion
 -- of the quadratic rather than a search.
 
-import math, text in
+import core, list, math, text in
 
 let
 	words = stdin

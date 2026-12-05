@@ -6,7 +6,7 @@
 -- rather than a counting argument. `find` over an unbounded list stops at the
 -- first hit, so no upper limit has to be invented.
 
-import math in
+import list, maybe, math in
 
 let
 	digitSignature = digits *> sort,

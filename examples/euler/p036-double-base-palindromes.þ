@@ -7,7 +7,7 @@
 -- gives a fixed 32 bits, least significant first, so reversing and dropping the
 -- leading zeros is the binary rendering.
 
-import math, text, bit in
+import core, list, math, text, bit in
 
 let
 	isPalindrome = ap equal reverse,

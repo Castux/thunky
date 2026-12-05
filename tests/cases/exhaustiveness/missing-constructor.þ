@@ -1,2 +1,4 @@
 -- Every match must be total: here None is missing.
+import maybe in
+
 let get = { Some x -> x } in show (get (Some 1))

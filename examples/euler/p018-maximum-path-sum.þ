@@ -10,7 +10,7 @@
 -- rows, so the brute force problem 67 says is impossible never arises — the
 -- same program does 100 rows in the same time as 15.
 
-import math, text in
+import core, list, math, text in
 
 let
 	rows = stdin
