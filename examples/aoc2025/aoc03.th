@@ -12,7 +12,7 @@
 -- for the digits still to come. Take it and repeat on what follows it with k-1 —
 -- so `dropWhile` looking for that maximum both finds it and hands back the rest.
 
-import core, list, math, text in
+import math, text in
 
 let
 	banks = stdin > lines > map (map digitToInt),

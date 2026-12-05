@@ -16,7 +16,7 @@
 -- The joltage figures in braces are not needed and are dropped with the rest of
 -- the punctuation.
 
-import core, list, math, text in
+import math, text in
 
 let
 	machines = stdin > lines > map words,
@@ -27,7 +27,9 @@ let
 	lights = target -> word -> word > inside > split "," > map stringToInt
 		> (listed -> range 0 (length target) > map (i -> contains i listed)),
 
-	toggle = zipWith neq,
+	-- a light is a Bool: on or off
+	xor = a -> b -> if a (not b) b,
+	toggle = zipWith xor,
 
 	fewest = words ->
 		let
@@ -36,14 +38,14 @@ let
 			-- no set is larger than every button, so this stands in for infinity
 			never = succ (length buttons),
 			press = best -> pressed -> state -> {
-				[] -> if (equal state target) (min best pressed) best,
-				[button, rest] -> press best pressed state rest > (skipped ->
+				Empty -> if (equal state target) (min best pressed) best,
+				List button rest -> press best pressed state rest > (skipped ->
 					if (lt skipped (succ pressed))
 						(press skipped (succ pressed) (toggle state button) rest)
 						skipped)
 			}
 		in
-			press never 0 (map (const false) target) buttons
+			press never 0 (map (const False) target) buttons
 in
 
 machines > map fewest > sum > show

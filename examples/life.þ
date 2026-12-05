@@ -32,7 +32,7 @@
 -- animation crawls, raise it if it blurs. Computing and drawing a frame already
 -- costs around 60 ms, so the delay is a top-up rather than the whole budget.
 
-import core, list, math, text in
+import math, text in
 
 let
 	width      = 40,          -- cells; each is drawn two columns wide
@@ -52,7 +52,7 @@ let
 	-- off: Ctrl-C during the animation would leave the terminal with an
 	-- invisible cursor. Only escapes that are harmless to abandon are used here.
 
-	csi        = flatten [[esc;]; "["],
+	csi        = flatten [[esc]; "["],
 	sgr        = n -> flatten [csi; string n; "m"],
 	home       = flatten [csi; "H"],
 	clear      = flatten [csi; "2J"],
@@ -65,6 +65,8 @@ let
 	--
 	-- `hash` iterated on itself is the same cheap pseudorandom stream that
 	-- examples/random-chisquare.þ tests; here it only has to look disordered.
+	-- A cell is the number 1 (alive) or 0 (dead), not a Bool: the step below
+	-- counts neighbours by adding cells.
 
 	soup = iterate hash (hash seed)
 		> map (n -> if (lt density (mod 100 n)) 1 0)
@@ -89,8 +91,8 @@ let
 		zipWith3 (zipWith3 sum3) (rotateLeft sums) sums (rotateRight sums),
 
 	rule = alive -> total ->
-		if (eq total 3)               1  -- three neighbours: birth or survival
-		< if (and (eq total 4) alive) 1  -- two neighbours and already alive
+		if (eq total 3)                      1  -- three neighbours: birth or survival
+		< if (and (eq total 4) (eq 1 alive)) 1  -- two neighbours and already alive
 		< 0,
 
 	step = rows -> zipWith (zipWith rule) rows (neighbourhood rows),
@@ -101,8 +103,8 @@ let
 	-- possible only because the previous generation is still an ordinary value.
 
 	cell = previous -> current ->
-		if (and current (not previous)) (prepend born     "██")
-		< if (and current previous)     (prepend survivor "██")
+		if (and (eq 1 current) (eq 0 previous)) (prepend born     "██")
+		< if (eq 1 current)                     (prepend survivor "██")
 		< "  ",
 
 	rowText = previousRow -> currentRow -> zipWith cell previousRow currentRow > flatten,
@@ -118,18 +120,21 @@ let
 	-- new frame overwrites the old one in place and the screen does not flash.
 	draw = generation -> previous -> current ->
 		seq (bwrite home)
-			(prepend [header generation current;] (zipWith rowText previous current)
+			(prepend [header generation current] (zipWith rowText previous current)
 				> writeList),
 
 	-- The frame delay: a loop that computes nothing, forced by `seq`.
 	spin = { 0 -> 0, n -> spin (sub 1 n) },
 
-	play = remaining -> previous -> { [current, rest] ->
-		if (eq remaining 0)
-			(seq (bwrite plain) (write "done"))
-			(seq (draw (sub remaining frames) previous current)
-				(seq (spin frameDelay)
-					(play (pred remaining) current rest))) }
+	play = remaining -> previous -> {
+		List current rest ->
+			if (eq remaining 0)
+				(seq (bwrite plain) (write "done"))
+				(seq (draw (sub remaining frames) previous current)
+					(seq (spin frameDelay)
+						(play (pred remaining) current rest))),
+		Empty -> crash "play: iterate never ends"
+	}
 
 in
 	-- `iterate step soup` is passed straight into the loop rather than bound to

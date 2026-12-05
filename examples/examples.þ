@@ -7,19 +7,23 @@
 --
 --   1. application and partial application
 --   2. the four operators
---   3. pattern matching
+--   3. pattern matching and declared types
 --   4. let, recursion, mutual recursion
 --   5. laziness, self-reference, sharing
---   6. lists are tuples (the ',' / ';' distinction)
+--   6. lists and tuples (the ',' / ';' distinction)
 --   7. strings are lists of code points
 --   8. the standard library
+--   9. a worked example: run-length encoding
 --
--- Import order matters when modules export the same name: a later import
--- shadows an earlier one's unqualified names. `heap` and `table` both export
--- `singleton`, `fromList` and `toList`, so they come first and are used
--- qualified; `list` comes last, so plain `singleton`/`isEmpty` are its own.
+-- Every type below is inferred; the program has no annotation at all.
+--
+-- `core`, `list` and `maybe` (the prelude) are imported implicitly. Import
+-- order matters when modules export the same name: a later import shadows an
+-- earlier one's unqualified names. `heap` and `table` both export `singleton`,
+-- `fromList` and `toList`, so they come first and are used qualified; `list`
+-- is imported again last, so plain `singleton`/`isEmpty` are its own.
 
-import heap, table, core, maybe, math, comb, text, list in
+import heap, table, math, comb, text, list in
 
 let
 	-- Output helpers. `string` is the pure counterpart of `show`: it returns the
@@ -30,54 +34,68 @@ let
 	line = name -> value -> row name (string value),
 	-- `write` ends each line for us, so a leading line feed gives a blank line
 	-- before a section title. String literals have no escapes; `text.lf` is 10.
-	head_ = title -> prepend [lf;] title,
+	head_ = title -> prepend [lf] title,
 
 	-- 1. Application and partial application --------------------------------
 
 	add3 = x -> y -> z -> add x (add y z),
 	addFive = add 5,                       -- a builtin, partially applied
 
-	-- 2. Pattern matching ---------------------------------------------------
+	-- 3. Pattern matching ---------------------------------------------------
 	--
-	-- Clauses are tried in order and the first structural match wins, which is
-	-- why "hello" must come before [a, b]: a string is a list, a list is nested
-	-- 2-tuples, so the tuple pattern would swallow it.
+	-- Clauses are tried in order and the first match wins. Every match must be
+	-- total: the compiler rejects a lambda that misses a case, or has a case
+	-- the ones before it already cover. A list is taken apart through its two
+	-- constructors, `Empty` and `List head tail`; a string is a list, so
+	-- `classify` takes strings too.
 
 	classify = {
-		0        -> "zero",
-		"hello"  -> "the greeting",
-		[]       -> "empty",
-		[a, b]   -> "a pair or a non-empty list",
-		n        -> "something else"
+		Empty              -> "empty",
+		List 0 _           -> "starts with zero",
+		List _ Empty       -> "a single element",
+		List _ (List _ _)  -> "two or more"
+	},
+
+	-- A declared type is a sum of constructors, each with its fields.
+	-- Constructors are functions (`Rect 2` is a partial application), and a
+	-- match on them is checked for exhaustiveness like any other.
+
+	type Shape = Square Number | Rect Number Number,
+	area = {
+		Square s -> mul s s,
+		Rect w h -> mul w h
 	},
 
 	-- Patterns nest to any depth and mix matching with binding at each level.
 	corners = [[a, b], [c, d]] -> add (mul a d) (mul b c),
 
-	-- 3. Recursion and mutual recursion -------------------------------------
+	-- 4. Recursion and mutual recursion -------------------------------------
 	--
 	-- Bindings in one `let` are mutually visible, so recursion needs no keyword
 	-- and mutual recursion needs no forward declaration.
 
 	factorial = { 0 -> 1, n -> mul n (factorial (pred n)) },
 
-	isEven = { 0 -> true, n -> isOdd  (pred n) },
-	isOdd  = { 0 -> false, n -> isEven (pred n) },
+	isEven = { 0 -> True,  n -> isOdd  (pred n) },
+	isOdd  = { 0 -> False, n -> isEven (pred n) },
 
-	-- 4. Laziness -----------------------------------------------------------
+	-- 5. Laziness -----------------------------------------------------------
 
 	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)),
-	sieve = { [p, rest] -> [p, sieve (filter (x -> neq 0 (mod p x)) rest)] },
+	sieve = {
+		List p rest -> List p (sieve (filter (x -> neq 0 (mod p x)) rest)),
+		Empty -> []
+	},
 	primes = sieve (upFrom 2),
 
-	-- 5. Higher-order style -------------------------------------------------
+	-- 8. Higher-order style -------------------------------------------------
 	--
 	-- Composition builds the function first and applies it later; the pipe
 	-- threads a value through the same steps. Both read left to right.
 
 	sumOfEvenSquares = filter even *> map (pow 2) *> sum,
 
-	-- 6. A worked example ---------------------------------------------------
+	-- 9. A worked example ---------------------------------------------------
 	--
 	-- Run-length encoding: group equal neighbours, describe each run.
 
@@ -107,11 +125,12 @@ let report = [
 	line "(add 1 <* mul 2) 5" ((add 1 <* mul 2) 5);
 
 	head_ "-- 3. pattern matching";
-	row  "classify 0"         (classify 0);
-	row  "classify 'hello'"   (classify "hello");
 	row  "classify []"        (classify []);
-	row  "classify [1, 2]"    (classify [1, 2]);
-	row  "classify 42"        (classify 42);
+	row  "classify [0; 1]"    (classify [0; 1]);
+	row  "classify [42]"      (classify [42]);
+	row  "classify 'hello'"   (classify "hello");
+	line "map area"           (map area [Square 3; Rect 2 3]);
+	line "map (Rect 2)"       (map (Rect 2) [1; 2]);
 	line "nested pattern"     (corners [[1, 2], [3, 4]]);
 
 	head_ "-- 4. recursion";
@@ -124,13 +143,14 @@ let report = [
 	line "primes below 40"    (takeWhile (lt 40) primes);
 	line "take 5 (upFrom 1)"  (take 5 (upFrom 1));
 
-	head_ "-- 6. lists are tuples";
+	head_ "-- 6. lists and tuples";
 	line "[1, 2] (2-tuple)"   [1, 2];
 	line "[1; 2] (2-list)"    [1; 2];
-	line "[42] (1-tuple)"     [42];
+	line "[42] (1-list)"      [42];
 	line "[42;] (1-list)"     [42;];
-	line "[1, [2, []]]"       [1, [2, []]];
-	line "isList of both"     [isList [1, 2, 3], isList [1; 2; 3]];
+	line "List 1 (List 2 [])" (List 1 (List 2 []));
+	line "[1, [2, []]] (pair)" [1, [2, []]];
+	line "[1, 'ab'] (mixed)"  [1, "ab"];
 
 	head_ "-- 7. strings";
 	row  "stringToUpper"      (stringToUpper "hello");
@@ -151,8 +171,8 @@ let report = [
 	line "comb.choose 2"      (comb.choose 2 [1; 2; 3; 4]);
 	line "comb.permutations"  (comb.permutations [1; 2; 3] > length);
 	line "heap.sortDesc"      (heap.sortDesc [3; 1; 4; 1; 5]);
-	line "find (lt 3) : some" (find (lt 3) [5; 1; 2]);
-	line "find (lt 0) : none" (find (lt 0) [5; 1; 2]);
+	line "find (lt 3) : Some" (find (lt 3) [5; 1; 2]);
+	line "find (lt 0) : None" (find (lt 0) [5; 1; 2]);
 	line "maybe.default"      (find (lt 0) [5; 1; 2] > maybe.default 0);
 	line "table.get apples"   (table.get "apples" inventory);
 	line "table.get plums"    (table.get "plums" inventory);
@@ -161,7 +181,7 @@ let report = [
 	head_ "-- 9. run-length encoding";
 	row  "input"              sample;
 	row  "encoded"            (encodeRuns sample
-		> map ([c, n] -> flatten [[c;]; string n])
+		> map ([c, n] -> flatten [[c]; string n])
 		> join " ");
 	row  "decoded"            (encodeRuns sample > decodeRuns);
 	line "round trip"         (equal (encodeRuns sample > decodeRuns) sample)

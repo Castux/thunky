@@ -21,7 +21,7 @@
 -- whole map, which is what `examples/random-chisquare.þ` does with `eval` and is
 -- O(size of map) per step. Compare the two.
 
-import core, list, math, maybe, text, hashmap in
+import math, text, hashmap in
 
 let
 	topN     = 20,
@@ -57,26 +57,26 @@ let
 
 	-- Reporting -------------------------------------------------------------
 
-	maxCount = top > { [] -> 1, [[word, count], rest] -> count },
+	maxCount = top > { Empty -> 1, List [_, count] _ -> count },
 
 	bar = count -> replicate (mul barWidth count > div maxCount > max 1) (char '#'),
 
-	-- A table row is heterogeneous on purpose: tableLines renders a number cell
-	-- with `string` and a string cell as it is.
-	row = index -> [word, count] -> [format "%v." [succ index;]; word; count; bar count],
+	-- A table row is a list of string cells, so numbers are rendered with
+	-- `string`; tableLines right-aligns a column whose cells all read as numbers.
+	row = index -> [word, count] -> [format "%s." [string (succ index)]; word; string count; bar count],
 
 	charCount = length input,
 	lineCount = input > count (eq lf),
 	wordCount = length words,
 
 	report = if (eq wordCount 0)
-		["(no words on standard input)";]
+		["(no words on standard input)"]
 		(flatten [
-			[["characters"; charCount];
-			 ["lines"; lineCount];
-			 ["words"; wordCount];
-			 ["distinct words"; length ranked]] > tableLines;
-			[""; format "top %v:" [length top;]];
+			[["characters"; string charCount];
+			 ["lines"; string lineCount];
+			 ["words"; string wordCount];
+			 ["distinct words"; string (length ranked)]] > tableLines;
+			[""; format "top %s:" [string (length top)]];
 			mapIndex row top > tableLines
 		])
 

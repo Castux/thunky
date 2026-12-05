@@ -31,12 +31,17 @@
 --
 -- That single sweep is half a million pairs, and is where the ~17 seconds go.
 
-import core, list, math, text, heap, hashmap in
+import math, text, heap, hashmap in
 
 let
 	connections = 1000,
 
-	boxes = stdin > lines > map (split "," *> map stringToInt *> ([x; y; z] -> [x, y, z])),
+	position = {
+		List x (List y (List z Empty)) -> [x, y, z],
+		_ -> crash "a box is three coordinates"
+	},
+
+	boxes = stdin > lines > map (split "," *> map stringToInt *> position),
 
 	distance = [ax, ay, az] -> [bx, by, bz] ->
 		let dx = sub ax bx, dy = sub ay by, dz = sub az bz in
@@ -59,20 +64,20 @@ let
 	visit = joined -> [entries, kept] -> [d, from, box] -> if (equal box joined)
 		[entries, kept]
 		(distance joined box > (fresh ->
-			[[(if (lt d fresh) [fresh, joined, box] [d, from, box]), entries], keep kept fresh])),
+			[List (if (lt d fresh) [fresh, joined, box] [d, from, box]) entries, keep kept fresh])),
 
 	grow = {
-		[[], kept] -> [[], kept],
+		[Empty, kept] -> [[], kept],
 		[entries, kept] -> cheapest entries > ([d, from, box] ->
 			foldl (visit box) [[], kept] entries > grow
-				> ([rest, ended] -> [[[d, from, box], rest], ended]))
+				> ([rest, ended] -> [List [d, from, box] rest, ended]))
 	},
 
 	seed = [entries, kept] -> box -> distance (head boxes) box > (d ->
-		[[[d, head boxes, box], entries], keep kept d]),
+		[List [d, head boxes, box] entries, keep kept d]),
 
-	-- `fromList` and `isEmpty` are exported by both heap and hashmap, and the
-	-- later import wins the unqualified name, so this one says which it means
+	-- `fromList` is exported by both heap and hashmap, and the later import
+	-- wins the unqualified name, so this one says which it means
 	grown = boxes > tail > foldl seed [[], replicate connections beyond > heap.fromList lt] > grow,
 	edges = first grown,
 	longestConnection = second grown > top,
@@ -84,10 +89,10 @@ let
 	cut = [sizes, done] -> [d, from, box] ->
 		hashmap.getOr 1 box sizes > (size -> if (lte longestConnection d)
 			[hashmap.updateOr from (add size) (succ size) sizes, done]
-			[sizes, [size, done]]),
+			[sizes, List size done]),
 
 	circuits = edges > reverse > foldl cut [hashmap.empty, []]
-		> ([sizes, done] -> [hashmap.getOr 1 (head boxes) sizes, done]),
+		> ([sizes, done] -> List (hashmap.getOr 1 (head boxes) sizes) done),
 
 	heaviest = edges > foldl (b -> e -> if (lt (weight e) (weight b)) e b) (head edges)
 in

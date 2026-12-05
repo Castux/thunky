@@ -18,7 +18,7 @@
 -- definition, three scaled copies of itself merged together, and it is an
 -- efficient program.
 
-import core, list, math, text in
+import math, text in
 
 let
 	-- Primes by lazy sieve --------------------------------------------------
@@ -30,7 +30,10 @@ let
 	-- how many primes to produce, which is the point; a few hundred of them is
 	-- where the cost starts to show (the 300th below is ~0.3 s, the 1000th ~2 s).
 
-	sieve = { [p, rest] -> [p, sieve (filter (x -> neq 0 (mod p x)) rest)] },
+	sieve = {
+		List p rest -> List p (sieve (filter (x -> neq 0 (mod p x)) rest)),
+		Empty -> []
+	},
 	primes = sieve (upFrom 2),
 
 	-- Fibonacci by self-reference -------------------------------------------
@@ -45,29 +48,32 @@ let
 	-- The numbers whose only prime factors are 2, 3 and 5, in order. Same trick,
 	-- one level up: the stream is the ordered merge of its own multiples.
 
-	mergeUniq = xs -> ys -> xs > { [a, as] -> ys > { [b, bs] ->
-		if (lt b a)   [a, mergeUniq as ys]  -- a < b : a comes first
-		< if (lt a b) [b, mergeUniq xs bs]  -- b < a : b comes first
-		< [a, mergeUniq as bs]  -- equal : emit once, drop both
-	} },
+	mergeUniq = xs -> ys -> [xs, ys] > {
+		[List a at, List b bt] ->
+			if (lt b a)   (List a (mergeUniq at ys))  -- a < b : a comes first
+			< if (lt a b) (List b (mergeUniq xs bt))  -- b < a : b comes first
+			< List a (mergeUniq at bt),               -- equal : emit once, drop both
+		[Empty, _] -> ys,
+		[_, Empty] -> xs
+	},
 
-	hamming = [1, mergeUniq
+	hamming = List 1 (mergeUniq
 		(map (mul 2) hamming)
-		(mergeUniq (map (mul 3) hamming) (map (mul 5) hamming))],
+		(mergeUniq (map (mul 3) hamming) (map (mul 5) hamming))),
 
 	-- Pascal's triangle -----------------------------------------------------
 	--
 	-- Each row from the previous one: shift left, shift right, add. `iterate`
 	-- makes the infinite triangle out of that single step.
 
-	pascal = iterate (fork (zipWith add) (prepend [0;]) (append [0;])) [1;],
+	pascal = iterate (fork (zipWith add) (prepend [0]) (append [0])) [1],
 
 	-- Look-and-say ----------------------------------------------------------
 	--
 	-- "one 1" -> "two 1s" -> "one 2, one 1" … Grouping equal neighbours and
 	-- replacing each run by its length and its digit is the whole rule.
 
-	lookAndSay = iterate (groupBy equal *> flatMap (run -> [length run; headOr 0 run])) [1;],
+	lookAndSay = iterate (groupBy equal *> flatMap (run -> [length run; headOr 0 run])) [1],
 	digitsToString = map intToDigit,
 
 	-- Newton's method as a stream -------------------------------------------
@@ -77,8 +83,11 @@ let
 	-- Neither knows about the other, and no iteration count is ever chosen.
 
 	newtonSqrt = a -> iterate (x -> fdiv 2 (add x (fdiv x a))) a,
-	within = eps -> { [a, [b, rest]] ->
-		if (lt eps (abs (sub a b))) b (within eps [b, rest]) },
+	within = eps -> {
+		List a (List b rest) ->
+			if (lt eps (abs (sub a b))) b (within eps (List b rest)),
+		_ -> crash "within: the sequence ended before converging"
+	},
 
 	-- Collatz records -------------------------------------------------------
 	--
@@ -88,12 +97,15 @@ let
 
 	collatz = n -> iterate (x -> if (even x) (div 2 x) (add 1 (mul 3 x))) n
 		> takeWhile (neq 1)
-		> append [1;],
+		> append [1],
 
-	records = best -> { [[n, len], rest] ->
-		if (gt best len)
-			[[n, len], records len rest]
-			(records best rest) },
+	records = best -> {
+		List [n, len] rest ->
+			if (gt best len)
+				(List [n, len] (records len rest))
+				(records best rest),
+		Empty -> []
+	},
 
 	collatzRecords = upFrom 1 > map (n -> [n, length (collatz n)]) > records 0,
 
@@ -125,7 +137,7 @@ let
 		line "sqrt 2"          (newtonSqrt 2 > within 0.0000001);
 		line "sqrt 1000"       (newtonSqrt 1000 > within 0.0000001);
 		row  "collatz records" (collatzRecords > take 10
-			> map ([n, len] -> text.format "%v/%v" [n; len])
+			> map ([n, len] -> text.format "%s/%s" [string n; string len])
 			> text.join " ");
 
 		"";

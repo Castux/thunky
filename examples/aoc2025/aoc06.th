@@ -19,7 +19,7 @@
 -- problems nor the order of their operands matters, and the puzzle's
 -- right-to-left reading needs no reversing to come out the same.
 
-import core, list, math, text in
+import math, text in
 
 let
 	grid = stdin > lines,

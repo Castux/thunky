@@ -21,7 +21,7 @@
 -- F's eight orientations into two orbits of four. Using one representative
 -- from each orbit finds each distinct tiling once, instead of four times.
 
-import core, list, math, maybe, text, bit in
+import math, text, bit in
 
 let
 
@@ -63,7 +63,7 @@ let
       cells > map ([x, y] -> [sub minX x, sub minY y]) > sortWith ltPair,
 
   -- ltPair: lt lifted to [column, row] pairs, threshold-first like lt:
-  -- ltPair p q is 1 when q sorts before p.
+  -- ltPair p q is True when q sorts before p.
   ltPair = [px, py] -> [x, y] ->
     if (neq px x) (lt px x) (lt py y),
 
@@ -84,13 +84,13 @@ let
   fRepresentatives = cells -> let canonical = norm cells in
     [canonical; rotate canonical],
 
-  -- cellInBoard [dx, dy]: 1 when the cell is inside one of the three rows
+  -- cellInBoard [dx, dy]: True when the cell is inside one of the three rows
   -- (0 <= dy <= 2).  Here dy is already an absolute row because the anchor has
   -- been translated to row r.  dx needs no check: see placementFor.
   cellInBoard = [dx, dy] -> and (gte 0 dy) (lte 2 dy),
 
   -- placementFor r cells: the column masks for a shape anchored at row r, or
-  -- none if the shape would leave the board.  The anchor is the first cell of
+  -- None if the shape would leave the board.  The anchor is the first cell of
   -- the normalized shape: cells are sorted by [column, row], so every other
   -- cell is in a later column or lower in the same column.  Placing the anchor
   -- on the first free cell therefore puts the whole piece at that column or to
@@ -143,25 +143,28 @@ let
   -- all free and inside the board, return the updated board.  A passing
   -- placement is disjoint from the board, so adding each mask sets its bits.
   place = masks -> cols -> masks > {
-    [] -> maybe.some cols,
-    [mask, restMasks] -> cols > {
-      [] -> maybe.none,
-      [column, restCols] -> if (conflict column mask > eq 0)
-        (place restMasks restCols > maybe.fmap (prepend [add column mask;]))
-        maybe.none
+    Empty -> Some cols,
+    List mask restMasks -> cols > {
+      Empty -> None,
+      List column restCols -> if (conflict column mask > eq 0)
+        (place restMasks restCols > maybe.fmap (List (add column mask)))
+        None
     }
   },
 
   -- firstFreeRow mask: the first free row of a non-full column mask (the full
   -- mask 7 is skipped by solve).
-  firstFreeRow = { 0 -> 0, 2 -> 0, 4 -> 0, 6 -> 0, 1 -> 1, 5 -> 1, 3 -> 2 },
+  firstFreeRow = {
+    0 -> 0, 2 -> 0, 4 -> 0, 6 -> 0, 1 -> 1, 5 -> 1, 3 -> 2,
+    _ -> crash "firstFreeRow: not a free column mask"
+  },
 
   -- pickEach xs: every [x, rest] with x an element of xs and rest the other
   -- elements in their original order, so the search can consume pieces without
   -- carrying a separate bitmask.
   pickEach = {
-    [] -> [],
-    [x, xs] -> [[x, xs], map ([y, rest] -> [y, [x, rest]]) (pickEach xs)]
+    Empty -> [],
+    List x xs -> List [x, xs] (map ([y, rest] -> [y, List x rest]) (pickEach xs))
   },
 
   -- solve col cols remaining placed: col is the absolute index of the first
@@ -170,9 +173,9 @@ let
   -- placement attempt.  Returns the placements in the order they were made.
   solve = col -> cols -> remaining -> placed ->
     cols > {
-      [] -> [reverse placed;],
-      [7, tailCols] -> solve (succ col) tailCols remaining placed,
-      [mask, tailCols] -> let r = firstFreeRow mask in
+      Empty -> [reverse placed],
+      List 7 tailCols -> solve (succ col) tailCols remaining placed,
+      List mask tailCols -> let r = firstFreeRow mask in
         pickEach remaining
         > flatMap ([[letter, byRow], restPieces] ->
             byRow
@@ -181,7 +184,7 @@ let
                 place masks cols
                 > maybe.mapDefault [] (updatedCols ->
                     solve col updatedCols restPieces
-                      [[letter, col, masks], placed])))
+                      (List [letter, col, masks] placed))))
     },
 
   -- Reconstruct the grid for one solution: cellAt finds the piece covering a

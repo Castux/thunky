@@ -7,8 +7,8 @@
 -- functional formulation instead:
 --
 --   * the frontier is a `heap` of [distance, node, reversed path] triples,
---     ordered by distance with `on gt distanceOf` — recall that `cmp a b = 1`
---     means "a goes to the root", and `gt a b = 1` when b > a, so this makes
+--     ordered by distance with `on gt distanceOf` — recall that `cmp a b = True`
+--     means "a goes to the root", and `gt a b = True` when b > a, so this makes
 --     the *smallest* distance win: a min-heap;
 --   * there is no decrease-key. A node is simply inserted again with its new,
 --     shorter distance, and the stale copies are skipped when they surface —
@@ -22,7 +22,7 @@
 -- `takeWhile`/`find` over it stops the search early: asking only for "F"
 -- never settles the nodes beyond it.
 
-import core, list, math, maybe, text, heap, table in
+import math, text, heap, table in
 
 let
 
@@ -36,7 +36,7 @@ let
 		["D", [["B", 15]; ["C", 11]; ["E", 6]]];
 		["E", [["D", 6]; ["F", 9]; ["G", 3]]];
 		["F", [["A", 14]; ["C", 2]; ["E", 9]]];
-		["G", [["E", 3];]];        -- one neighbour: a 1-element *list*, so the ';' is required
+		["G", [["E", 3]]];         -- one neighbour: [x] is a one-element list
 		["H", []]
 	],
 
@@ -53,7 +53,7 @@ let
 	-- node; the first to surface is the shortest, so later ones are dropped.
 
 	search = visited -> frontier -> frontier > {
-		[] -> [],
+		Leaf -> [],
 		h -> heap.top h > ([dist, node, path] ->
 			let rest = heap.pop byDistance h in
 				if (table.containsKey node visited)
@@ -62,14 +62,14 @@ let
 						visited2 = table.set node dist visited,
 						frontier2 = neighbours node > foldl
 							(queue -> [nbr, weight] ->
-								heap.insert byDistance [add dist weight, nbr, [nbr, path]] queue)
+								heap.insert byDistance [add dist weight, nbr, List nbr path] queue)
 							rest
 					in
-						[[node, dist, reverse path], search visited2 frontier2]))
+						List [node, dist, reverse path] (search visited2 frontier2)))
 	},
 
 	-- The result is a lazy list, so it is built only as far as it is consumed.
-	settled = search table.empty (heap.singleton [0, source, [source;]]),
+	settled = search table.empty (heap.singleton [0, source, [source]]),
 
 	-- Reporting -------------------------------------------------------------
 
@@ -90,9 +90,9 @@ let
 			]),
 
 	report = flatten [
-		[text.format "shortest paths from %s:" [source;]; "node    dist   path"];
+		[text.format "shortest paths from %s:" [source]; "node    dist   path"];
 		map row settled;
-		[text.format "%v of %v nodes reachable" [length settled; length graph];];
+		[text.format "%s of %s nodes reachable" [string (length settled); string (length graph)]];
 		[pathTo "G"; pathTo "H"]     -- H is isolated: no route, and the search still terminates
 	]
 

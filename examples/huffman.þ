@@ -6,25 +6,26 @@
 -- The heap is the whole algorithm. Huffman's construction is "repeatedly take
 -- the two lightest subtrees and merge them", which is exactly two pops and one
 -- insert on a min-priority queue — `on gt first` over [weight, tree] pairs
--- (`cmp a b = 1` means a reaches the root, and `gt a b = 1` when b > a, so the
--- smaller weight wins).
+-- (`cmp a b = True` means a reaches the root, and `gt a b = True` when b > a,
+-- so the smaller weight wins).
 --
--- The tree needs no tag field: a leaf is the 1-tuple [codePoint] and an
--- internal node is the 2-tuple [left, right], so a two-case lambda tells them
--- apart by arity alone. That is the usual way to encode a sum type in a
--- language whose only constructor is the tuple.
+-- The tree is a declared sum type, `Letter c | Branch left right`, so every
+-- walk over it is a two-case match that the compiler checks for completeness.
+-- (Its constructors are not called Leaf and Node because `heap` already uses
+-- those names for its own tree, and the empty heap is matched below.)
 --
 -- Caveat, deliberately not handled: text with a single distinct character
 -- produces a bare leaf, for which the empty code is the only code. Real
--- implementations special-case it; this one would loop.
+-- implementations special-case it; this one encodes it to zero bits, and the
+-- round trip reports FAILED.
 
-import core, list, math, maybe, text, heap, table in
-
--- A Huffman tree: a leaf holding one code point, or a node holding two
--- subtrees. The two are told apart by arity, so a pattern match distinguishes
--- them without a tag.
+import math, text, heap, table in
 
 let
+	-- A Huffman tree: a leaf holding one code point, or a node holding two
+	-- subtrees.
+	type Tree = Letter Number | Branch Tree Tree,
+
 	sample = "the quick brown fox jumps over the lazy dog, and the dog barks back",
 
 	-- Frequencies -----------------------------------------------------------
@@ -40,16 +41,16 @@ let
 
 	-- Construction ----------------------------------------------------------
 
-	initial = counts > map ([c, n] -> [n, [c]]) > heap.fromList byWeight,
+	initial = counts > map ([c, n] -> [n, Letter c]) > heap.fromList byWeight,
 
 	build = h ->
 		let rest = heap.pop byWeight h in rest > {
-			[] -> heap.top h > second,             -- one subtree left: it is the tree
-			_  -> let
+			Leaf -> heap.top h > second,           -- one subtree left: it is the tree
+			_    -> let
 					a     = heap.top h,
 					b     = heap.top rest,
 					rest2 = heap.pop byWeight rest,
-					node  = [add (first a) (first b), [second a, second b]]
+					node  = [add (first a) (first b), Branch (second a) (second b)]
 				in
 					build (heap.insert byWeight node rest2)
 		},
@@ -65,8 +66,8 @@ let
 	-- append is not) and reversed once at each leaf.
 
 	codesFrom = prefix -> {
-		[c]    -> [[c, reverse prefix];],
-		[l, r] -> prepend (codesFrom [char '0', prefix] l) (codesFrom [char '1', prefix] r)
+		Letter c   -> [[c, reverse prefix]],
+		Branch l r -> prepend (codesFrom (List (char '0') prefix) l) (codesFrom (List (char '1') prefix) r)
 	},
 
 	codes = codesFrom [] tree,
@@ -81,11 +82,14 @@ let
 
 	decode = bits ->
 		let walk = node -> bs -> node > {
-				[c]    -> [c, bs > { [] -> [], more -> walk tree more }],
-				[l, r] -> bs > { [b, more] -> walk (if (eq b (char '0')) l r) more }
+				Letter c   -> List c (bs > { Empty -> [], more -> walk tree more }),
+				Branch l r -> bs > {
+					List b more -> walk (if (eq b (char '0')) l r) more,
+					Empty -> crash "decode: the bits end inside a code"
+				}
 			}
 		in
-			bits > { [] -> [], _ -> walk tree bits },
+			bits > { Empty -> [], _ -> walk tree bits },
 
 	-- Packing ---------------------------------------------------------------
 	--
@@ -107,7 +111,7 @@ let
 
 	-- Reporting -------------------------------------------------------------
 
-	charLabel = c -> if (eq c text.space) "' '" [c;],
+	charLabel = c -> if (eq c text.space) "' '" [c],
 
 	byLengthThenChar = [c1, code1] -> [c2, code2] ->
 		let n1 = length code1, n2 = length code2 in
@@ -127,15 +131,15 @@ let
 
 	report = flatten [
 		["sample:"; sample];
-		[text.format "%v characters, %v distinct" [length sample; length counts];];
+		[text.format "%s characters, %s distinct" [string (length sample); string (length counts)]];
 		[""; "char count  code"];
 		codes > sortWith byLengthThenChar > map codeRow;
-		[""; text.format "encoded: %s … (%v bits)" [take 64 encoded; codedBits]];
-		[text.format "packed:  %v … (%v bytes)" [take 8 packed; length packed];];
-		[text.format "%v bits at 8 per character -> %v bits, %v per character"
-			[plainBits; codedBits; bitsPerChar];];
-		[text.format "encoded / original = %v" [fdiv plainBits codedBits > round2;];];
-		[text.format "round trip: %s" [if (equal (decode encoded) sample) "ok" "FAILED";];]
+		[""; text.format "encoded: %s … (%s bits)" [take 64 encoded; string codedBits]];
+		[text.format "packed:  %s … (%s bytes)" [string (take 8 packed); string (length packed)]];
+		[text.format "%s bits at 8 per character -> %s bits, %s per character"
+			(map string [plainBits; codedBits; bitsPerChar])];
+		[text.format "encoded / original = %s" [fdiv plainBits codedBits > round2 > string]];
+		[text.format "round trip: %s" [if (equal (decode encoded) sample) "ok" "FAILED"]]
 	]
 
 in

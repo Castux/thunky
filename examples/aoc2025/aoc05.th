@@ -13,21 +13,26 @@
 -- fewer ranges, and part 2 is the sum of their widths: the union covers 3.5e14
 -- IDs, so nothing here can afford to look at an ID one at a time.
 
-import core, list, math, text in
+import math, text in
 
 let
 	-- the two halves of the database, split at the blank line
 	database = stdin > lines > span (isEmpty *> not),
 
-	ranges = first database > map (split "-" *> map stringToInt *> ([a; b] -> [a, b])),
+	bounds = {
+		List a (List b Empty) -> [a, b],
+		_ -> crash "a range is two numbers"
+	},
+
+	ranges = first database > map (split "-" *> map stringToInt *> bounds),
 	onHand = second database > tail > map stringToInt,
 
 	merge = {
-		[] -> [],
-		[range, []] -> [range;],
-		[[a, b], [[c, d], rest]] -> if (lte (succ b) c)
-			(merge [[a, max b d], rest])       -- c is within reach of b: one range
-			[[a, b], merge [[c, d], rest]]     -- a gap: keep the first, go on
+		Empty -> [],
+		List range Empty -> [range],
+		List [a, b] (List [c, d] rest) -> if (lte (succ b) c)
+			(merge (List [a, max b d] rest))       -- c is within reach of b: one range
+			(List [a, b] (merge (List [c, d] rest)))  -- a gap: keep the first, go on
 	},
 
 	fresh = ranges > sortWith (on lt first) > merge,

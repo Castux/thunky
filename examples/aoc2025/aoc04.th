@@ -22,14 +22,15 @@
 -- The passes are what cost, not the sweep: the last twenty of them remove fewer
 -- than thirty rolls each and still walk the whole grid.
 
-import core, list, math, text in
+import math, text in
 
 let
-	grid = stdin > lines > map (map (eq (char '@'))),
+	-- a cell is 1 for a roll and 0 for an empty space, so cells can be summed
+	grid = stdin > lines > map (map (c -> if (eq (char '@') c) 1 0)),
 
 	-- l lined up with itself shifted one step each way, combined by f, with pad
 	-- standing in for the elements that fall off either end
-	blur = pad -> f -> l -> zipWith3 f (prepend [pad;] (init l)) l (append [pad;] (tail l)),
+	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (init l)) l (append [pad] (tail l)),
 
 	sum3 = a -> b -> c -> add a (add b c),
 
@@ -40,7 +41,7 @@ let
 
 	-- the rolls a forklift can reach: a roll with fewer than four neighbours
 	accessible = rows ->
-		zipWith (zipWith (cell -> total -> and cell (lt 4 (sub cell total))))
+		zipWith (zipWith (cell -> total -> if (and (eq 1 cell) (lt 4 (sub cell total))) 1 0))
 			rows (neighbourhood rows),
 
 	rolls = rows -> rows > map sum > sum,
@@ -48,7 +49,7 @@ let
 	-- how many rolls each pass takes away, until a pass takes none
 	passes = rows -> accessible rows > (gone -> rolls gone > {
 		0 -> [],
-		n -> [n, passes (zipWith (zipWith sub) gone rows)]
+		n -> List n (passes (zipWith (zipWith sub) gone rows))
 	})
 in
 

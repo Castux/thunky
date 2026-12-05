@@ -2,7 +2,7 @@
 
 Ten days, one file each. Every solution states the puzzle, the answer it
 produces, and how it works; each reads its input on standard input and prints
-both parts as a 2-tuple.
+both parts as a two-element list.
 
 ```sh
 thunky examples/aoc2025/aoc01.th < aoc01.txt

@@ -27,11 +27,16 @@
 -- old board is still a perfectly good value. So the undo stack is just a list
 -- of previous states, pushed on each move, and `u` pops it. No copying, no
 -- snapshots, no command objects to invert — that is what immutability buys.
+--
+-- A typed line is parsed once into a `Command`, a declared sum type, and the
+-- game loop matches on that: the compiler checks that every command is
+-- handled, and the words themselves live in one table.
 
-import core, list, math, maybe, text in
+import math, text in
 
--- A position on the board, column then row, and the state the game moves
--- through: where the player stands and where the boxes are.
+-- A position on the board is an [x, y] pair, column then row, and the state
+-- the game moves through is a [player, boxes] pair: where the player stands
+-- and where the boxes are.
 
 let
 	-- The level. '#' wall, '.' target, '$' box, '*' box on a target,
@@ -91,17 +96,31 @@ let
 
 	solved = [player, boxes] -> boxes > allMatch (box -> contains box targets),
 
-	directionOf = {
-		"w" -> some [0, negate 1],  "up"    -> some [0, negate 1],
-		"s" -> some [0, 1],         "down"  -> some [0, 1],
-		"a" -> some [negate 1, 0],  "left"  -> some [negate 1, 0],
-		"d" -> some [1, 0],         "right" -> some [1, 0],
-		other -> none
-	},
+	-- Commands --------------------------------------------------------------
+	--
+	-- String literals are not patterns, so the words are looked up in a table
+	-- (`lookup` compares keys with `equal`); anything else is `Unknown`.
+
+	type Command = Go [Number, Number] | Undo | Reset | Quit | Blank | Unknown String,
+
+	up = [0, negate 1], down = [0, 1], left = [negate 1, 0], right = [1, 0],
+
+	commands = [
+		["w", Go up];       ["up",    Go up];
+		["s", Go down];     ["down",  Go down];
+		["a", Go left];     ["left",  Go left];
+		["d", Go right];    ["right", Go right];
+		["u", Undo];        ["undo",  Undo];
+		["r", Reset];       ["reset", Reset];
+		["q", Quit];        ["quit",  Quit];   ["exit", Quit];
+		["", Blank]
+	],
+
+	parseCommand = word -> lookup word commands > default (Unknown word),
 
 	-- Rendering -------------------------------------------------------------
 
-	csi   = flatten [[esc;]; "["],
+	csi   = flatten [[esc]; "["],
 	sgr   = n -> flatten [csi; string n; "m"],
 	clear = flatten [csi; "2J"; csi; "H"],
 
@@ -147,37 +166,35 @@ let
 	prompt = flatten [white; "> "; plain],
 
 	readLine = input -> span (neq lf) input > ([line, rest] -> [line, rest > {
-		[] -> [],                 -- end of input with no final newline
-		[nl, more] -> more
+		Empty -> [],              -- end of input with no final newline
+		List _ more -> more
 	}]),
 
 	turn = moves -> history -> state -> note -> input ->
 		seq (draw moves state note)
 			(if (solved state)
-				(write (format "%ssolved in %v moves%s" [green; moves; plain]))
+				(write (format "%ssolved in %s moves%s" [green; string moves; plain]))
 				(seq (bwrite prompt)
 					(input > {
-						[] -> write (flatten [plain; "end of input"]),
+						Empty -> write (flatten [plain; "end of input"]),
 						more -> readLine more > ([line, rest] ->
-							dispatch moves history state (trim (map toLower line)) rest)
+							dispatch moves history state (parseCommand (trim (map toLower line))) rest)
 					}))),
 
-	isOneOf = words -> command -> contains command words,
-
-	dispatch = moves -> history -> state -> command -> input ->
-		if (isOneOf ["q"; "quit"; "exit"] command) (write (flatten [plain; "bye"]))
-		< if (isOneOf ["r"; "reset"] command)      (turn 0 [] initial "" input)
-		< if (isOneOf ["u"; "undo"] command)       (history > {
-			[] -> turn moves [] state "nothing to undo" input,
-			[previous, older] -> turn (pred moves) older previous "" input
-		})
-		< if (equal command "")                    (turn moves history state "" input)
-		< (directionOf command > maybe.mapDefault
-			(turn moves history state (prepend "not a command: " command) input)
-			(direction -> let next = move direction state in
-				if (equal next state)
-					(turn moves history state "blocked" input)
-					(turn (succ moves) [state, history] next "" input)))
+	dispatch = moves -> history -> state -> command -> input -> command > {
+		Quit  -> write (flatten [plain; "bye"]),
+		Reset -> turn 0 [] initial "" input,
+		Undo  -> history > {
+			Empty -> turn moves [] state "nothing to undo" input,
+			List previous older -> turn (pred moves) older previous "" input
+		},
+		Blank -> turn moves history state "" input,
+		Unknown word -> turn moves history state (prepend "not a command: " word) input,
+		Go direction -> let next = move direction state in
+			if (equal next state)
+				(turn moves history state "blocked" input)
+				(turn (succ moves) (List state history) next "" input)
+	}
 
 in
 	turn 0 [] initial "" stdin

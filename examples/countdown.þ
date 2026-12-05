@@ -4,12 +4,12 @@
 -- numbers, reach a target by combining them with + - * /, using each number at
 -- most once and only ever producing positive whole numbers.
 --
--- A node is a little expression tree [value, symbol, left, right]; a source
--- number is a leaf [n, 'given', [], []].
+-- An expression is a little tree of type Expr: a source number is a leaf
+-- `Given n`, and `Apply op v left right` is an operation with its value.
 --
 -- Strategy. Every expression is a binary tree whose leaves are some subset of
 -- the source numbers. We build each tree exactly once by structural recursion:
--- to evaluate a subset, split it into an ordered pair of non-isEmpty subsets,
+-- to evaluate a subset, split it into an ordered pair of non-empty subsets,
 -- take every result for each side, and combine the two with each operation.
 --
 -- Three things keep this fast:
@@ -27,24 +27,24 @@
 -- numbers and recursing, which produced every tree in many build orders and
 -- leaned on a slow final pass to remove the flood of duplicates.
 
-import list, core, text, comb, maybe in
-
--- An expression tree: the value it evaluates to, the operator that built it,
--- and its two operands. A leaf carries the symbol 'given' and empty operands.
--- One subset of the numbers, with every value reachable from it and the tree
--- that reaches each.
+import text, comb in
 
 let
 	target  = 364,
 	numbers = [100; 25; 1; 9; 4; 7],
 
-	-- Node accessors -------------------------------------------------------
+	-- Expression trees -----------------------------------------------------
+	--
+	-- A source number is a leaf; an internal node records the operation, the
+	-- value it evaluates to (computed once, when the node is built) and its two
+	-- operands.
 
-	leaf  = n -> [n, 'given', [], []],
-	-- Total, so that nothing downstream has to assume a node is non-empty. The
-	-- empty case cannot arise: only a leaf's operand slots are empty, and a leaf
-	-- is never asked for its value.
-	value = { [] -> 0, [v, sym, left, right] -> v },
+	type Op = Plus | Times | Minus | Divide,
+	type Expr = Given Number | Apply Op Number Expr Expr,
+
+	value = { Given n -> n, Apply _ v _ _ -> v },
+
+	symbol = { Plus -> "+", Times -> "*", Minus -> "-", Divide -> "/" },
 
 	-- Combine one left result with one right result into the nodes for each
 	-- legal operation. Both orderings of every partition are generated, so a
@@ -56,10 +56,10 @@ let
 	combineNodes = left -> right ->
 		let lv = value left, rv = value right in
 			flatten [
-				if (lte lv rv)                                 [ [add lv rv, '+', left, right]; ] [];
-				if (lte lv rv > and (gt 1 rv) > and (gt 1 lv)) [ [mul lv rv, '*', left, right]; ] [];
-				if (gt rv lv)                                  [ [sub rv lv, '-', left, right]; ] [];
-				if (mod rv lv > eq 0 > and (gt 1 rv))          [ [div rv lv, '/', left, right]; ] []
+				if (lte lv rv)                                 [Apply Plus   (add lv rv) left right] [];
+				if (lte lv rv > and (gt 1 rv) > and (gt 1 lv)) [Apply Times  (mul lv rv) left right] [];
+				if (gt rv lv)                                  [Apply Minus  (sub rv lv) left right] [];
+				if (mod rv lv > eq 0 > and (gt 1 rv))          [Apply Divide (div rv lv) left right] []
 			],
 
 	-- Every left result against every right result.
@@ -72,15 +72,15 @@ let
 	-- Subsets and partitions ----------------------------------------------
 
 	-- Every assignment of the elements to a [left, right] pair, then those
-	-- where both sides are non-isEmpty: the ordered partitions of the subset.
+	-- where both sides are non-empty: the ordered partitions of the subset.
 	-- Both orderings of each partition appear, which is what lets the ops
 	-- above pick the legal orientation for - and / and the canonical one for
 	-- + and *.
 
 	assignments = {
-		[] -> [ [[], []]; ],
-		[h, t] -> assignments t
-			> map ([l, r] -> [ [[h, l], r]; [l, [h, r]] ])
+		Empty -> [ [[], []] ],
+		List h t -> assignments t
+			> map ([l, r] -> [ [List h l, r]; [l, List h r] ])
 			> flatten
 	},
 
@@ -92,16 +92,16 @@ let
 	-- computed once and shared, not recomputed per use. The interpreter only
 	-- shares a value through a binding's thunk, so we build a memo bottom-up:
 	-- for each subset (smallest first, so every part is ready) we bind its
-	-- results to a name and store that name. eval forces the list to normal
-	-- form on first use, so later uses read it back rather than rebuilding it.
+	-- results to a name and store that name. The binding's thunk is forced on
+	-- first use, so later uses read it back rather than rebuilding it.
+	-- The memo is an association list, so the prelude's `lookup` reads it.
 
-	lookup = subset ->
-		find (first *> equal subset) *> maybe.andThen second,
+	resultsOf = memo -> subset -> lookup subset memo > default [],
 
 	resultsFor = memo -> {
-		[x;] -> [ leaf x; ],
+		List x Empty -> [Given x],
 		subset -> partitionsOf subset
-			> map ([l, r] -> combine (lookup l memo) (lookup r memo))
+			> map ([l, r] -> combine (resultsOf memo l) (resultsOf memo r))
 			> flatten
 	},
 
@@ -111,7 +111,7 @@ let
 		let
 			results = resultsFor memo subset
 		in
-			[[subset, results], memo],
+			List [subset, results] memo,
 
 	memo = subsets numbers
 		> filter (not <* isEmpty)
@@ -130,17 +130,19 @@ let
 	-- Flatten a solution tree into its internal (operation) nodes, post-order.
 
 	collect = {
-		[] -> [],
-		[v, 'given', [], []] -> [],
-		[v, sym, left, right] ->
-			flatten [ collect left; collect right; [ [v, sym, left, right]; ] ]
-		},
+		Given _ -> [],
+		Apply op v left right as node ->
+			flatten [ collect left; collect right; [node] ]
+	},
 
 	-- Render a solution tree as "a op b = c, …".
 
 	solutionToString = collect
-		*> map ([v, sym, left, right] ->
-			format '%v%s%v=%v' [ value left; sym; value right; v ])
+		*> map ({
+			Apply op v left right ->
+				format '%s%s%s=%s' [ string (value left); symbol op; string (value right); string v ],
+			Given _ -> crash "collect returns operation nodes only"
+		})
 		*> join ', ',
 
 	-- Drop duplicate solution strings, keeping the first occurrence. Two
@@ -153,9 +155,9 @@ let
 		> nub
 		> sortWith (on lt length),
 
-	header = format 'reaching %v from %v' [ target; numbers ],
-	footer = format '%v solution(s)' [ length solutions; ],
+	header = format 'reaching %s from %s' [ string target; string numbers ],
+	footer = format '%s solution(s)' [ string (length solutions) ],
 
-	report = prepend [ header; ] < prepend solutions < [ footer; ]
+	report = prepend [header] < prepend solutions < [footer]
 in
 	report > writeList

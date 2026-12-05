@@ -11,12 +11,15 @@
 -- endpoints are multiples, part 2 counts the multiples inside. Wrapping is left
 -- to a single `floorMod` where part 1 tests an endpoint.
 
-import core, list, text, math in
+import text, math in
 
 let
-	toOffset = [direction, steps] -> steps
-		> stringToInt
-		> if (eq direction (char 'L')) negate id,
+	toOffset = {
+		List direction steps -> steps
+			> stringToInt
+			> if (eq direction (char 'L')) negate id,
+		Empty -> crash "an empty line is not a turn"
+	},
 
 	positions = stdin > lines > map toOffset > scanl add 50,
 

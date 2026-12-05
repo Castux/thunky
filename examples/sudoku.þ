@@ -1,4 +1,4 @@
-import core, maybe, list, math, text, hashmap in
+import math, text, hashmap in
 
 let
 
@@ -16,16 +16,19 @@ let
 
 	peersMap = rangeIncl 0 80 > map (i -> [i, peerList i]) > hashmap.fromList,
 
-	-- Non-zero values of all peer cells via O(log 81) index lookups.
+	-- A cell is a Maybe Number: `Some d` holds digit d, `None` is empty. The
+	-- board is a hashmap from index to digit holding only the filled cells, so
+	-- a lookup answers both questions at once.
+
+	-- Values of all filled peer cells via O(log 81) index lookups.
 	peerValues = board -> i ->
 		hashmap.get i peersMap > maybe.value
-		> map (j -> hashmap.getOr 0 j board)
-		> filter (equal 0 *> not),
+		> mapFilter (j -> hashmap.get j board),
 
 	-- Solver state: [boardMap, emptiesList]
 	solutions = [board, empties] -> empties > {
-		[] -> [[board, empties];],
-		[emptyIdx, rest] ->let
+		Empty -> [[board, empties]],
+		List emptyIdx rest -> let
 			invalid = peerValues board emptyIdx
 		in
 			rangeIncl 1 9
@@ -34,9 +37,9 @@ let
 			> flatten
 	},
 
-	boardList = board -> rangeIncl 0 80 > map (i -> hashmap.getOr 0 i board),
+	boardList = board -> rangeIncl 0 80 > map (i -> hashmap.get i board),
 
-	cellStr = { 0 -> ".", n -> string n },
+	cellStr = { None -> ".", Some n -> string n },
 
 	rowStr = r -> board ->
 		let cells = map cellStr (rowCells r board) in
@@ -46,10 +49,10 @@ let
 				text.join " " (take 3 (drop 3 cells));
 				" | ";
 				text.join " " (drop 6 cells);
-				[text.lf;]
+				[text.lf]
 			],
 
-	sepLine = prepend "------+-------+------" [text.lf;],
+	sepLine = prepend "------+-------+------" [text.lf],
 
 	boardStr = board ->
 		rangeIncl 0 8
@@ -71,10 +74,13 @@ let puzzle = [
 ] in
 
 let
-	initBoard   = zip (rangeIncl 0 80) puzzle > hashmap.fromList,
-	initEmpties = zip (rangeIncl 0 80) puzzle > filter (second *> eq 0) > map first
+	-- 0 marks an empty cell in the literal above, and nowhere else.
+	givens      = puzzle > map { 0 -> None, n -> Some n },
+	indexed     = zip (rangeIncl 0 80) givens,
+	initBoard   = indexed > mapFilter ([i, cell] -> maybe.fmap (pair i) cell) > hashmap.fromList,
+	initEmpties = indexed > filter (second *> isNone) > map first
 in
 
 text.writeList < prepend
-	["Puzzle:"; boardStr puzzle; "Solutions:"]
+	["Puzzle:"; boardStr givens; "Solutions:"]
 	(solutions [initBoard, initEmpties] > map ([b, _] -> boardStr (boardList b)))

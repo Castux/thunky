@@ -25,22 +25,28 @@
 -- Columns are the same problem with the coordinates swapped, so `runs` is run
 -- twice, once over the loop and once over its mirror image.
 
-import core, list, math, text, maybe in
+import math, text in
 
 let
-	corners = stdin > lines > map (split "," *> map stringToInt *> ([x; y] -> [x, y])),
+	-- a two-element list as a pair
+	pairUp = {
+		List a (List b Empty) -> [a, b],
+		_ -> crash "expected two numbers"
+	},
+
+	corners = stdin > lines > map (split "," *> map stringToInt *> pairUp),
 
 	runs = points ->
 		let
 			-- each corner joined to the next, the last one back to the first
-			verticals = zip points (append [head points;] (tail points))
+			verticals = zip points (append [head points] (tail points))
 				> mapFilter ([[ax, ay], [bx, by]] ->
-					if (eq ax bx) (some [ax, min ay by, max ay by]) none),
+					if (eq ax bx) (Some [ax, min ay by, max ay by]) None),
 
 			-- where the line y = row enters and leaves the loop, in order
 			spans = row -> verticals
-				> mapFilter ([x, ylo, yhi] -> if (and (lt row ylo) (lt yhi row)) (some x) none)
-				> sort > splitEqual 2 > map ([a; b] -> [a, b]),
+				> mapFilter ([x, ylo, yhi] -> if (and (lt row ylo) (lt yhi row)) (Some x) None)
+				> sort > splitEqual 2 > map pairUp,
 
 			-- the stretch of that line containing x, if the line is inside there
 			spanAt = row -> x -> spans row > find ([a, b] -> and (lte x a) (lte b x)),
@@ -71,7 +77,7 @@ let
 in
 
 tiles > tails > foldl (best -> {
-	[] -> best,
-	[tile, rest] -> rest > foldl (acc -> other -> consider acc tile other) best
+	Empty -> best,
+	List tile rest -> rest > foldl (acc -> other -> consider acc tile other) best
 }) [0, 0]
 	> ([widest, fitting] -> show [widest; fitting])
