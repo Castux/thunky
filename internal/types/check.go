@@ -23,6 +23,14 @@ type Checker struct {
 	expanding []*syntax.AliasDecl
 	badSigs   map[*syntax.Binding]bool // signatures that failed to convert
 
+	// Overloaded names (overload.go): the choices still to make, the lambdas
+	// whose exhaustiveness waits on a constructor choice, each constructor's
+	// module (for messages), and the undo log of a trial unification.
+	pending    []*pending
+	deferred   []*syntax.Lambda
+	ctorModule map[*syntax.Ctor]string
+	trail      *[]func()
+
 	Errors int
 
 	// Bindings records every binding checked, with its final type, for
@@ -56,13 +64,16 @@ func (c *Checker) fail(pos source.SourcePos, msg string) {
 // guard runs f, absorbing an abort and restoring the level and the type
 // variable scope. It reports whether f completed.
 func (c *Checker) guard(f func()) (ok bool) {
-	level, depth := c.level, len(c.tyvars)
+	level, depth, pend := c.level, len(c.tyvars), len(c.pending)
 	defer func() {
 		if r := recover(); r != nil {
 			if _, isAbort := r.(abort); !isAbort {
 				panic(r)
 			}
 			c.level, c.tyvars = level, c.tyvars[:depth]
+			if len(c.pending) > pend {
+				c.pending = c.pending[:pend]
+			}
 			ok = false
 		}
 	}()
@@ -81,7 +92,8 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 		env:   make(map[syntax.Node]*Scheme),
 		ctors: make(map[*syntax.Ctor]*Scheme),
 
-		badSigs: make(map[*syntax.Binding]bool),
+		badSigs:    make(map[*syntax.Binding]bool),
+		ctorModule: make(map[*syntax.Ctor]string),
 	}
 
 	names := make([]string, 0, len(modules))
@@ -105,6 +117,11 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	}
 	for _, n := range names {
 		collect(modules[n])
+		for _, t := range modules[n].Types {
+			for _, ctor := range t.Ctors {
+				c.ctorModule[ctor] = n
+			}
+		}
 	}
 	collect(program)
 	c.declareTypes(typeDecls, aliasDecls)
@@ -119,6 +136,7 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	c.checkGroups(all, true)
 
 	c.guard(func() { c.infer(program.Body) })
+	c.resolvePending(0, true)
 	return c
 }
 
@@ -166,6 +184,11 @@ func (c *Checker) checkGroups(binds []*syntax.Binding, top bool) {
 				if fact, ok := c.res.Uses[x]; ok && fact.Kind != syntax.ResolveBuiltin {
 					def, _ = fact.Def.(*syntax.Binding)
 				}
+				for _, fact := range c.res.Overloads[x] {
+					if d, isB := fact.Def.(*syntax.Binding); isB && inGroup[d] && !c.isFull(d) {
+						out = append(out, d)
+					}
+				}
 			case *syntax.QualifiedName:
 				def = c.res.Quals[x]
 			}
@@ -186,6 +209,7 @@ func (c *Checker) checkComponent(comp []*syntax.Binding, top bool) {
 	if top {
 		mod = c.res.ModuleOf[comp[0]]
 	}
+	start := len(c.pending)
 	ok := c.guard(func() {
 		c.level++
 		monos := make(map[*syntax.Binding]Type)
@@ -226,7 +250,9 @@ func (c *Checker) checkComponent(comp []*syntax.Binding, top bool) {
 			}
 			c.tyvars = c.tyvars[:len(c.tyvars)-1]
 		}
+		c.resolvePending(start, top)
 		c.level--
+		c.pinPending(start)
 		for _, b := range comp {
 			if !c.isFull(b) {
 				c.env[b] = c.generalize(monos[b])
@@ -301,6 +327,9 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return &TCon{Decl: c.res.List, Args: []Type{numberType}}
 
 	case *syntax.Name:
+		if facts, ok := c.res.Overloads[e]; ok {
+			return c.overloaded(e.Value, e.Pos, c.valueCandidates(e, facts))
+		}
 		fact := c.res.Uses[e]
 		if fact.Kind == syntax.ResolveBuiltin {
 			return c.instantiate(c.builtins[e.Value])
@@ -312,6 +341,9 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return c.instantiate(s)
 
 	case *syntax.QualifiedName:
+		if n, ok := c.res.BuiltinQuals[e]; ok {
+			return c.instantiate(c.builtins[n.Value])
+		}
 		s := c.env[c.res.Quals[e]]
 		if s == nil {
 			panic("types: no type for " + e.Module + "." + e.Value)
@@ -319,6 +351,9 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return c.instantiate(s)
 
 	case *syntax.ConRef:
+		if ctors, ok := c.res.ConOverloads[e]; ok {
+			return c.overloaded(e.Value, e.Start, c.ctorCandidates(e, ctors))
+		}
 		return c.instantiate(c.ctors[c.res.Cons[e]])
 
 	case *syntax.TupleExpr:
@@ -394,7 +429,11 @@ func (c *Checker) inferLambda(lam *syntax.Lambda) Type {
 			c.unifyAt(syntax.NodePos(lc.Expression), res, bt, what)
 		})
 	}
-	c.checkExhaustive(lam)
+	if c.patternsChosen(lam) {
+		c.checkExhaustive(lam)
+	} else {
+		c.deferred = append(c.deferred, lam)
+	}
 	return &TFun{From: arg, To: res}
 }
 
@@ -419,6 +458,35 @@ func (c *Checker) inferPattern(p syntax.Pattern) Type {
 		c.env[x.Name] = mono(t)
 		return t
 	case *syntax.ConPattern:
+		if ctors, ok := c.res.ConOverloads[x.Con]; ok {
+			if _, chosen := c.res.Cons[x.Con]; !chosen {
+				var sameArity []*syntax.Ctor
+				for _, ctor := range ctors {
+					if len(ctor.Fields) == len(x.Args) {
+						sameArity = append(sameArity, ctor)
+					}
+				}
+				switch len(sameArity) {
+				case 0:
+					c.fail(syntax.NodePos(x), fmt.Sprintf("no constructor %s has %d field%s", x.Con.Value, len(x.Args), plural(len(x.Args))))
+				case 1:
+					c.res.Cons[x.Con] = sameArity[0]
+				default:
+					// The constructor is chosen by the type of the whole pattern.
+					t := Type(c.newVar())
+					result := t
+					args := make([]Type, len(x.Args))
+					for i, sub := range x.Args {
+						args[i] = c.inferPattern(sub)
+					}
+					for i := len(args) - 1; i >= 0; i-- {
+						t = &TFun{From: args[i], To: t}
+					}
+					c.overloadedAt(x.Con.Value, x.Con.Start, c.ctorCandidates(x.Con, sameArity), t)
+					return result
+				}
+			}
+		}
 		ctor := c.res.Cons[x.Con]
 		if len(x.Args) != len(ctor.Fields) {
 			c.fail(syntax.NodePos(x), fmt.Sprintf("constructor %s has %d field%s, the pattern gives %d",

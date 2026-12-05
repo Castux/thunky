@@ -74,6 +74,9 @@ func (c *Checker) bind(v *TVar, t Type) *unifyError {
 	if err := c.adjust(v, t); err != nil {
 		return err
 	}
+	if c.trail != nil {
+		*c.trail = append(*c.trail, func() { v.Link = nil })
+	}
 	v.Link = t
 	return nil
 }
@@ -89,6 +92,10 @@ func (c *Checker) adjust(v *TVar, t Type) *unifyError {
 				return &unifyError{a: v, b: x, reason: "escape"}
 			}
 		} else if x.Level > v.Level {
+			if c.trail != nil {
+				old := x.Level
+				*c.trail = append(*c.trail, func() { x.Level = old })
+			}
 			x.Level = v.Level
 		}
 	case *TCon:

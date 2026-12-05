@@ -1,0 +1,4 @@
+tests/cases/overloading/type-clash.þ:4:9: type Stack is defined by several imports (other.Stack, vec.Stack): qualify it
+let f : Stack Number -> Number, f = vec.length in show (f vec.Empty)
+        ^^^^^
+Analyzer found 1 error

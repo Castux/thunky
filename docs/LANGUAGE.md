@@ -144,10 +144,38 @@ its constructors. They can also be reached **qualified** as `module.name` (a
 value) or `module.Name` (a type or a constructor), but only for the modules
 explicitly listed in the `import` clause (and `builtin.Name`, which is always
 available) — a module loaded transitively (because another module imports it)
-is not in scope by either form. Later scopes shadow earlier ones: the builtin
-module first, then the import clause in order, then the unit's own
-declarations. The qualified form always reaches the intended declaration and so
-disambiguates.
+is not in scope by either form. The qualified form always reaches the
+intended declaration.
+
+**Overloaded names.** The builtin module and the imports form one flat layer:
+they do not shadow one another, and their order does not matter. A value or
+constructor that several of them define is *overloaded*, and an unqualified use
+of it is resolved by type: the type checker keeps the candidates whose type fits
+the use, and chooses when one is left. The choice is made at the end of the
+binding group the use is in, after its signature (if any) has been checked, so
+a signature decides the choices inside its binding, point-free ones included:
+
+```thunky-static
+import list, set in
+let
+  dropZeros : List Number -> List Number,
+  dropZeros = removeAll 0 *> remove 0  -- list.remove or set.remove?
+in …                                    -- the signature decides: list's
+```
+
+A choice still open at the end of a `let` group waits for the uses of the
+binding; at the top level (a module binding, or the program), it is an error —
+"`remove` is ambiguous here", with the candidates that fit — fixed by qualifying
+the name or adding a signature. No candidate fitting is an ordinary type error,
+which lists them all. Two imports defining a name with the same type therefore
+never silently replace one another: every use is ambiguous until qualified.
+Type names are not chosen by type: a type defined by several imports must be
+qualified wherever it is used.
+
+Above the flat layer, scoping is lexical as usual: a unit's own declarations
+shadow every import and the builtin module (inside a module, its own `add` is
+the one meant), and `let` bindings and pattern variables shadow everything
+outside them.
 
 ```thunky-static
 import list, mod2 in
@@ -392,10 +420,9 @@ Types and constructors are scoped exactly like value bindings: a module's
 declarations are importable, available unqualified, and reachable as
 `module.Name` when two imports clash; a `let`'s are visible in its bindings and
 body. Nothing special applies to the names `List`, `Empty` or `True`: a local
-declaration or an import shadows the builtin module's, and `builtin.Empty`
-always names the list's. A clash is never silent: using the wrong `Empty` is a
-type error. By convention the library avoids reusing builtin names (so `heap`
-names its empty case `Leaf`).
+declaration shadows the builtin module's; an import that also defines `Empty`
+overloads it, and each use of `Empty` is the one its type calls for
+([§3](#3-programs-and-modules)); `builtin.Empty` always names the list's.
 
 `show` prints a constructor value as it would be written, parenthesizing
 compound fields and negative numbers: `Some 3`, `Node Leaf 1 Leaf`,
@@ -1771,8 +1798,8 @@ The builtin comparators are numeric, so `list.sort` cannot order strings; use
 `text.sortStrings` (or `list.sortWith text.ltString`). Comparison is code point
 by code point, so uppercase sorts before lowercase, and a string sorts before
 any string that extends it (`"ab"` before `"abc"`). The `String` suffix is
-deliberate: an unqualified `import text` would otherwise shadow the numeric
-`lt`/`gt` builtins and `list.sort`.
+descriptive: named `lt`/`gt`/`sort`, they would be overloads of the numeric
+builtins and `list.sort`, resolvable by type but harder to read.
 
 ```
 import text, list in

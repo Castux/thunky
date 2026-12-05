@@ -1,0 +1,4 @@
+-- Type names are not chosen by type: one defined by several imports must be
+-- qualified.
+import vec, other in
+let f : Stack Number -> Number, f = vec.length in show (f vec.Empty)

@@ -1,0 +1,8 @@
+tests/cases/overloading/no-fit.þ:3:22: no add fits here
+  needed:  [Number, Number] -> Number -> a
+  candidates:
+    vec.add : [Number, Number] -> [Number, Number] -> [Number, Number]
+    builtin.add : Number -> Number -> Number
+show (length "abc" > add [1, 2])
+                     ^^^
+Type checker found 1 error

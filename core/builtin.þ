@@ -1,8 +1,8 @@
 -- builtin.þ: the types the language itself depends on, and the builtins' types.
 -- Every program and module imports this module implicitly, and only this one;
--- it cannot be shadowed by a local file. Its names live in the outermost scope,
--- so any declaration or import shadows them; builtin.Name always reaches the
--- types and constructors declared here.
+-- it cannot be shadowed by a local file. Like an import, its names are
+-- overloaded (not shadowed) by imports that define them too, and shadowed by a
+-- unit's own declarations; builtin.name always reaches what is declared here.
 --
 -- It is the one module whose signatures have no binding: each names a primitive
 -- implemented by the runtime, and every primitive must have one.

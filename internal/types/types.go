@@ -72,6 +72,10 @@ type Scheme struct {
 func mono(t Type) *Scheme { return &Scheme{Body: t} }
 
 // prune follows the links of bound variables to the type they stand for.
+// noCompress is non-zero during a trial unification (overload.go), whose
+// bindings are undone afterwards: path compression would leave links to them.
+var noCompress int
+
 func prune(t Type) Type {
 	for {
 		v, ok := t.(*TVar)
@@ -79,7 +83,7 @@ func prune(t Type) Type {
 			return t
 		}
 		// Path compression.
-		if w, ok := v.Link.(*TVar); ok && w.Link != nil {
+		if w, ok := v.Link.(*TVar); ok && w.Link != nil && noCompress == 0 {
 			v.Link = w.Link
 		}
 		t = v.Link

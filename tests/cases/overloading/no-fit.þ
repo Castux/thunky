@@ -1,0 +1,3 @@
+-- When no candidate fits, the message lists them with the type needed.
+import list, vec in
+show (length "abc" > add [1, 2])

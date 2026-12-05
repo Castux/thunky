@@ -1,0 +1,10 @@
+-- A signature decides the choices in its binding, point-free ones included;
+-- a choice left open in a let waits for the uses of the binding.
+import list, vec in
+let
+  size : List a -> Number,
+  size = length,
+  count : (a -> Bool) -> List a -> Number,
+  count = p -> filter p *> length,
+  plus = add
+in show [size [1; 2], count (gt 1) [1; 2; 3], plus 1 2, builtin.add 1 2]

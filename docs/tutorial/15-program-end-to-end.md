@@ -343,7 +343,7 @@ Four things about this split are worth noting.
 
 **The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers. `thunky --dump-types main.þ` prints the same lines for a module written without them.
 
-**The entry point is named `evalLine`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, and the unqualified name would then be `rpn`'s. Here that is a type error (a `String -> Number` applied to a list of strings); where the types happen to fit, it would silently change the meaning. Pick a name that does not collide.
+**The entry point is named `evalLine`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
 
 **`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `list.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
 

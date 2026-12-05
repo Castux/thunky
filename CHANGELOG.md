@@ -37,6 +37,14 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   true wildcard that binds nothing.
 - `--dump-types` prints every binding's type as signature lines; the
   playground's "Show types" does the same.
+- **Overloading by type across imports**: imports and the builtin module do
+  not shadow one another; a name defined by several is resolved by the type of
+  each use, at the end of its binding group (signatures decide), and an
+  undecided use at the top level is an "ambiguous" error that lists the
+  candidates. Constructors too. A unit's own declarations still shadow
+  imports. `builtin.add` names a builtin explicitly.
+- **List and string literal patterns** (`[]`, `[x]`, `[a; b]`, `"abc"`), sugar
+  for the builtin list constructors.
 - A **builtin module**, `core/builtin.þ`, the one implicit import: it declares
   `Bool`, `List` and `String`, and the builtins' types as bodiless signatures.
   `core`, `list` and `maybe` are still imported explicitly.

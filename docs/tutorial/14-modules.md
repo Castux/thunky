@@ -88,7 +88,7 @@ normalize = v -> let l = length v in scale (fdiv l 1) v
 
 Now `vadd` does not shadow anything, and `add` inside `vadd`'s body refers to the builtin.
 
-`length` is not a builtin, but it does clash with `list.length` wherever both modules are imported. Inside the module, which does not import `list`, there is no clash. In a program that imports `list` and then `vec2`, the unqualified `length` is `vec2`'s (later scopes shadow earlier ones); use `vec2.length` and `list.length` to be explicit.
+`length` is not a builtin, but `list` has one. Inside the module, which does not import `list`, there is no question. In a program that imports both, `length` is overloaded and each use is resolved by its argument's type: a pair goes to `vec2.length`, a list to `list.length` ([Qualified vs unqualified access](#qualified-vs-unqualified-access)). Note the difference with the `add` above: a module's own declarations *shadow* what it imports and the builtins, while two imports *overload* each other.
 
 ---
 
@@ -126,7 +126,7 @@ and qualified:
 show (vec2.length [3, 4])
 ```
 
-Unqualified access uses the **last definition in scope** when names clash: the builtin module first, then the import clause in order, then the unit's own declarations. With `import list, vec2 in`, the unqualified `length` is `vec2.length`. Use qualified names to be explicit:
+When two imports define the same name, neither hides the other: the name is **overloaded**, and each unqualified use is resolved by type. With `import list, vec2 in`, `length [1; 2; 3]` is `list.length` and `length [3, 4]` is `vec2.length`, because only one of them takes that argument. When the types do not decide — `size = length` with nothing else to go on — the compiler says the name is ambiguous and lists the candidates; qualify it, or give the binding a signature. Qualified names are always explicit:
 
 ```thunky-static
 import list, vec2 in
@@ -293,7 +293,7 @@ A few guidelines:
 
 **Use qualified names at call sites.** When the module name provides context (`vec2.normalize`, `stats.mean`), qualified access is clearer than importing everything unqualified and losing track of where things come from.
 
-**Avoid name collisions.** If your module exports `length`, it shadows `list.length` in every program that imports both. Prefer specific names (`vecLength`, or just always use qualified access). The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
+**Reuse names when the types differ.** An exported `length` on vectors overloads `list.length` in a program that imports both, and each use is resolved by type. A name with the *same* type as another module's is ambiguous at every use, so give it a different name. The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
 
 **Give the public bindings signatures.** They cost nothing at run time, document the interface where a reader looks for it, and turn a change in a binding's type into an error in the module rather than in some importer.
 

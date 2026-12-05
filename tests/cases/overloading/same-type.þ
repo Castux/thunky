@@ -1,0 +1,4 @@
+-- Two imports defining a name with the same type never silently replace one
+-- another: the use is ambiguous.
+import list, mylist in
+show (length [1; 2])

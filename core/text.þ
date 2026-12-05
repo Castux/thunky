@@ -175,9 +175,9 @@ stringToFloat = s ->
 -- these. They keep the threshold-first convention: `ltString a b` reads "does b
 -- sort before a", so `sortStrings` is `sortWith ltString`, mirroring `list.sort`.
 --
--- The String suffix is deliberate. Unqualified imports let a later module
--- shadow an earlier one, so calling these `lt`/`gt`/`sort` would hide the
--- numeric builtins and `list.sort` for every program that imports text.
+-- The String suffix keeps these apart from the numeric builtins and list.sort:
+-- under the same names they would be overloads, resolvable by type but harder
+-- to read.
 
 -- ltString a b: True when b sorts strictly before a, comparing code point by
 -- code point. A string sorts before any string that extends it, so "ab" < "abc".

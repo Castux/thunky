@@ -1,0 +1,7 @@
+tests/cases/overloading/same-type.þ:4:7: length is ambiguous here: 2 candidates fit
+    mylist.length : List a -> Number
+    list.length : List a -> Number
+  (qualify it, or add a signature that decides)
+show (length [1; 2])
+      ^^^^^^
+Type checker found 1 error

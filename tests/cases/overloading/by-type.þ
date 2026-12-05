@@ -1,0 +1,10 @@
+-- Imports do not shadow one another: an unqualified name defined by several
+-- of them (or by one of them and the builtin module) is chosen by its type.
+-- Inside vec.th, its own add and length shadow everything, as usual.
+import list, vec in
+let
+  depth = { Empty -> 0, Push _ s -> add 1 (depth s) },
+  isNil = { Empty -> True, List _ _ -> False }
+in
+show [add 1 2, add [1, 2] [3, 4], length [1; 2; 3], length (Push 1 (Push 2 Empty)),
+      depth (Push 1 Empty), isNil []]

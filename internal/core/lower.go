@@ -278,6 +278,9 @@ func (l *Lowerer) lowerValue(expr syntax.Expression) Expr {
 		return l.lowerName(e)
 
 	case *syntax.QualifiedName:
+		if n, ok := l.res.BuiltinQuals[e]; ok {
+			return l.lowerName(n)
+		}
 		binding := l.res.Quals[e]
 		return Var{Addr: Addr{Kind: AddrModule, Module: e.Module, Slot: l.modSlots[binding]}}
 

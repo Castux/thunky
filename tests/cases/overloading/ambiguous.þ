@@ -1,0 +1,4 @@
+-- A choice the types never decide is an error: qualify the name or add a
+-- signature.
+import list, vec in
+let size = length in show 0

@@ -19,7 +19,15 @@ import (
 // one table per scope; types have their own. The outermost scope holds the
 // builtin module (core/builtin.þ: Bool, List, String, and the primitives);
 // every program and module then sees its own import clause, then its own
-// declarations: each later scope shadows the earlier ones.
+// declarations.
+//
+// The builtin module and the imports form one flat layer: they do not shadow
+// one another. A value or constructor name defined by several of them is
+// overloaded; the resolver records every candidate (Overloads, ConOverloads)
+// and the type checker picks the one the types allow, filling in Uses or Cons.
+// A type name defined by several is an error: types are not chosen by type.
+// A unit's own declarations, its lets and its lambda variables shadow the
+// whole layer, as usual.
 //
 // List and string literals are sugar for the builtin List and Empty, wherever
 // they are written. The facts are plain use → definition maps.
@@ -67,14 +75,26 @@ type Resolution struct {
 	// module.
 	Builtins map[string]*Signature
 
+	// Overloads and ConOverloads hold the candidates of each unqualified use
+	// of a name that several imports (or an import and the builtin module)
+	// define. The type checker resolves them into Uses and Cons.
+	Overloads    map[*Name][]ResolutionFact
+	ConOverloads map[*ConRef][]*Ctor
+
+	// BuiltinQuals maps each qualified builtin value (`builtin.add`) to a
+	// synthetic unqualified name resolved to the builtin, which the later
+	// passes treat like any use of it.
+	BuiltinQuals map[*QualifiedName]*Name
+
 	// ModuleOf maps every module-level binding to its module.
 	ModuleOf map[*Binding]*Module
 }
 
 type scope struct {
-	node  Node
-	binds map[string]Node // values and constructors
-	types map[string]Node // types and aliases
+	node     Node
+	imported bool            // the builtin scope or an import: the flat layer
+	binds    map[string]Node // values and constructors
+	types    map[string]Node // types and aliases
 }
 
 type Resolver struct {
@@ -98,6 +118,10 @@ func Resolve(program *Program, modules map[string]*Module) *Resolution {
 			Cons:     make(map[*ConRef]*Ctor),
 			Types:    make(map[*TName]Node),
 			Builtins: make(map[string]*Signature),
+
+			Overloads:    make(map[*Name][]ResolutionFact),
+			ConOverloads: make(map[*ConRef][]*Ctor),
+			BuiltinQuals: make(map[*QualifiedName]*Name),
 			Sigs:     make(map[*Binding]*Signature),
 			ModuleOf: make(map[*Binding]*Module),
 		},
@@ -202,6 +226,7 @@ func (r *Resolver) importModule(name string, pos source.SourcePos) {
 	r.imported[name] = true
 	r.pushScope(mod)
 	s := r.currentScope()
+	s.imported = true
 	// An imported module's names were checked for duplicates where it is
 	// defined; here they are simply made visible.
 	for _, b := range mod.Bindings {
@@ -227,23 +252,67 @@ func (r *Resolver) handleImports(imports []*Name) {
 	}
 }
 
-func (r *Resolver) resolveName(name *Name) {
+// lookup finds what name means in table (binds or types) of the current scope
+// stack: the innermost definition outside the flat layer, or else every
+// definition in it (deduplicated: a module imported twice is one candidate).
+func (r *Resolver) lookup(name string, table func(*scope) map[string]Node) (defs []Node, scopes []*scope) {
 	for i := len(r.stack) - 1; i >= 0; i-- {
 		s := r.stack[i]
-		if def, ok := s.binds[name.Value]; ok {
-			kind := ResolveLocal
-			var mod *Module
-			if s.node == nil {
-				kind = ResolveBuiltin
-			} else if m, isMod := s.node.(*Module); isMod {
-				kind = ResolveModule
-				mod = m
+		def, ok := table(s)[name]
+		if !ok {
+			continue
+		}
+		if !s.imported {
+			if len(defs) == 0 {
+				return []Node{def}, []*scope{s}
 			}
-			r.res.Uses[name] = ResolutionFact{Kind: kind, Def: def, Module: mod}
-			return
+			continue
+		}
+		dup := false
+		for j, d := range defs {
+			if d == def && (def != nil || scopes[j].node == s.node) {
+				dup = true
+			}
+		}
+		if !dup {
+			defs = append(defs, def)
+			scopes = append(scopes, s)
 		}
 	}
-	r.errorf("no definition for "+name.Value, name.Pos)
+	return defs, scopes
+}
+
+func binds(s *scope) map[string]Node { return s.binds }
+func types(s *scope) map[string]Node { return s.types }
+
+func factIn(s *scope, def Node) ResolutionFact {
+	kind := ResolveLocal
+	var mod *Module
+	if s.node == nil {
+		kind = ResolveBuiltin
+	} else if m, isMod := s.node.(*Module); isMod {
+		kind = ResolveModule
+		mod = m
+	}
+	return ResolutionFact{Kind: kind, Def: def, Module: mod}
+}
+
+func (r *Resolver) resolveName(name *Name) {
+	defs, scopes := r.lookup(name.Value, binds)
+	var facts []ResolutionFact
+	for i, def := range defs {
+		if _, isCtor := def.(*Ctor); !isCtor {
+			facts = append(facts, factIn(scopes[i], def))
+		}
+	}
+	switch len(facts) {
+	case 0:
+		r.errorf("no definition for "+name.Value, name.Pos)
+	case 1:
+		r.res.Uses[name] = facts[0]
+	default:
+		r.res.Overloads[name] = facts
+	}
 }
 
 func (r *Resolver) qualifiedModule(module string, pos source.SourcePos) *Module {
@@ -259,6 +328,14 @@ func (r *Resolver) resolveQualified(name *QualifiedName) {
 	if mod == nil {
 		return
 	}
+	if name.Module == BuiltinModule {
+		if _, ok := r.res.Builtins[name.Value]; ok {
+			synthetic := &Name{Value: name.Value, Pos: name.Start}
+			r.res.Uses[synthetic] = ResolutionFact{Kind: ResolveBuiltin}
+			r.res.BuiltinQuals[name] = synthetic
+			return
+		}
+	}
 	for _, b := range mod.Bindings {
 		if b.Name.Value == name.Value {
 			r.res.Quals[name] = b
@@ -268,15 +345,17 @@ func (r *Resolver) resolveQualified(name *QualifiedName) {
 	r.errorf("no definition for "+name.Value+" in module "+name.Module, name.Start)
 }
 
-// lookupCtor finds the constructor a name means in the current scope, or nil.
-func (r *Resolver) lookupCtor(name string) *Ctor {
-	for i := len(r.stack) - 1; i >= 0; i-- {
-		if def, ok := r.stack[i].binds[name]; ok {
-			c, _ := def.(*Ctor)
-			return c
+// lookupCtors finds the constructors a name means in the current scope: one,
+// or several from the flat layer.
+func (r *Resolver) lookupCtors(name string) []*Ctor {
+	defs, _ := r.lookup(name, binds)
+	var ctors []*Ctor
+	for _, def := range defs {
+		if c, ok := def.(*Ctor); ok {
+			ctors = append(ctors, c)
 		}
 	}
-	return nil
+	return ctors
 }
 
 func moduleCtor(mod *Module, name string) *Ctor {
@@ -303,11 +382,14 @@ func (r *Resolver) resolveConRef(ref *ConRef) {
 		r.errorf("no constructor "+ref.Value+" in module "+ref.Module, NodePos(ref))
 		return
 	}
-	if c := r.lookupCtor(ref.Value); c != nil {
-		r.res.Cons[ref] = c
-		return
+	switch ctors := r.lookupCtors(ref.Value); len(ctors) {
+	case 0:
+		r.errorf("no constructor named "+ref.Value, NodePos(ref))
+	case 1:
+		r.res.Cons[ref] = ctors[0]
+	default:
+		r.res.ConOverloads[ref] = ctors
 	}
-	r.errorf("no constructor named "+ref.Value, NodePos(ref))
 }
 
 func (r *Resolver) resolveTypeName(t *TName) {
@@ -331,13 +413,22 @@ func (r *Resolver) resolveTypeName(t *TName) {
 		r.errorf("no type "+t.Name+" in module "+t.Module, NodePos(t))
 		return
 	}
-	for i := len(r.stack) - 1; i >= 0; i-- {
-		if def, ok := r.stack[i].types[t.Name]; ok {
-			r.res.Types[t] = def
-			return
+	defs, scopes := r.lookup(t.Name, types)
+	switch len(defs) {
+	case 0:
+		r.errorf("no type named "+t.Name, NodePos(t))
+	case 1:
+		r.res.Types[t] = defs[0]
+	default:
+		names := ""
+		for i, s := range scopes {
+			if i > 0 {
+				names += ", "
+			}
+			names += ScopeModuleName(s.node) + "." + t.Name
 		}
+		r.errorf("type "+t.Name+" is defined by several imports ("+names+"): qualify it", NodePos(t))
 	}
-	r.errorf("no type named "+t.Name, NodePos(t))
 }
 
 func (r *Resolver) markPattern(p Pattern) {
@@ -433,6 +524,7 @@ func (r *Resolver) resetToBuiltins() {
 	r.imported = map[string]bool{BuiltinModule: true}
 	r.pushScope(nil) // builtin scope
 	s := r.currentScope()
+	s.imported = true
 	for _, b := range KnownBuiltins {
 		s.binds[b] = nil
 	}
@@ -500,4 +592,12 @@ func (r *Resolver) analyze(root Node) {
 			r.popScope()
 		}
 	})
+}
+
+// ScopeModuleName names the module a flat-layer definition comes from.
+func ScopeModuleName(node Node) string {
+	if m, ok := node.(*Module); ok {
+		return m.Name
+	}
+	return BuiltinModule
 }

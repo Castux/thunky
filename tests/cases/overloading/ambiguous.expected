@@ -1,0 +1,7 @@
+tests/cases/overloading/ambiguous.þ:4:12: length is ambiguous here: 2 candidates fit
+    vec.length : Stack a -> Number
+    list.length : List a -> Number
+  (qualify it, or add a signature that decides)
+let size = length in show 0
+           ^^^^^^
+Type checker found 1 error

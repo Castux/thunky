@@ -35,6 +35,8 @@ Every match must be exhaustive and have no unreachable case; a deliberate failur
 
 The only implicit import is the builtin module, `core/builtin.þ`: it declares `Bool`, `List`, `String` and, as bodiless signatures, the builtins' types. Every library module, `core`, `list` and `maybe` included, is imported explicitly: `map` needs `import list`, `if` needs `import core`, `Some` needs `import maybe`. `True`, `Empty`, `List`, literals and builtins need nothing.
 
+Imports (and the builtin module) do not shadow one another: a name defined by several of them is overloaded, and each unqualified use is resolved by type at the end of its binding group (a signature helps decide); an unresolved choice at the top level is an "ambiguous" error, fixed by qualifying (`list.length`, `builtin.add`) or adding a signature. A unit's own declarations, `let`s and pattern variables still shadow imports.
+
 ## Comparator convention
 
 The builtin comparators (`lt`, `lte`, `gt`, `gte`) are **threshold-first**: the first argument is the reference value, the second is the value being tested. `lt 4` is the predicate "is less than 4". The natural reading is through the pipe: `x > lt 4` reads as "is x less than 4?". Written as `lt 4 x` it appears reversed but means the same thing: `x < 4`.
