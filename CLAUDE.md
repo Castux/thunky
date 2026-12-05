@@ -1,7 +1,7 @@
 Thunky (Þunky): a toy programming language and its compiler
 
-- Purely functional, dynamic, lazily evaluated. Language definition in docs/LANGUAGE.md (README.md is the short tour).
-- Compiler in Go. Architecture: `internal/{source,syntax,value,core,backend}`. Demos/tests: `examples/`, `tests/`.
+- Purely functional, statically typed (Hindley–Milner inference, types erased), lazily evaluated. Language definition in docs/LANGUAGE.md (README.md is the short tour); v1→v2 changes in docs/MIGRATING.md; the type system's design in docs/TYPES-V2-DESIGN.md.
+- Compiler in Go. Architecture: `internal/{source,syntax,types,value,core,backend}` (`types` is the checker, between resolution and lowering). Demos/tests: `examples/`, `tests/`.
 - `pointfree` command (lambdas → `core` combinators, like pointfree.io): `cmd/pointfree` + `internal/pointfree`, documented in docs/POINTFREE.md, tested by `go test ./internal/pointfree/` (checks outputs on the real engine).
 - Browser build: `main_wasm.go` (js/wasm entry) + `web/` (docs site & playground, assembled by `web/build.sh`, deployed to GitHub Pages by `.github/workflows/pages.yml`, smoke-tested headlessly with `node web/smoke.mjs`).
 
@@ -15,24 +15,21 @@ I am a 15 years programmer, I worked in network security, games, education.
 
 The unit tests in examples/core_tests.þ, written in Thunky itself, can be used as a quick regression test. If they all pass, it is likely that the compiler is still working.
 
-## Tuple vs list literals — a frequent mistake
+## Tuple vs list literals
 
-In Thunky, `[` … `]` uses **commas for tuples** and **semicolons for lists**:
+In Thunky 2, `[` … `]` uses **commas for tuples** and **semicolons (or a single element, or none) for lists**:
 
-- `[a, b]` — 2-element tuple (fixed-size, not a cons cell)
-- `[a; b]` — 2-element list = cons cell `[a, [b, []]]`
-- `[a, b, c]` — 3-element **tuple**
-- `[a; b; c]` — 3-element **list** = `[a, [b, [c, []]]]`
-- `[a]` — 1-element **tuple** — NOT a list, NOT a cons cell
-- `[a;]` — 1-element **list** = cons cell `[a, []]`
+- `[a, b]` — a 2-element tuple (fixed size, fields of any types)
+- `[a; b]` — a 2-element list = `List a (List b Empty)`
+- `[a, b, c]` — a 3-element **tuple**; `[a; b; c]` — a 3-element **list**
+- `[a]` (also `[a;]`) — a 1-element **list**; there are no 1-tuples
+- `[]` — the empty list, `Empty`
 
-The critical case is single-element containers. `[[k, v]]` is a 1-element tuple containing a 2-tuple — it is **not** a list and will fail at runtime when any list function (prepend, filter, lookup, …) tries to traverse it. The correct form is `[[k, v];]`.
+Any comma makes a tuple. `[[k, v]]` is a one-element list of pairs; `[[1, 2]; [3, 4]]` a two-element one.
 
-More examples — the separator determines the type, regardless of what the elements are:
-- `[[1, 2], [3, 4], [5, 6]]` — 3-element **tuple** of three 2-tuples
-- `[[1, 2]; [3, 4]; [5, 6]]` — 3-element **list** of three 2-tuples ✓
+A list's elements all have one type: values of different types go in a tuple. Lists are taken apart only through their constructors, `Empty` and `List h t`; `[h, t]` as a pattern matches a pair, not a list cell. Optional values are `Some x` / `None` (type `Maybe a`), not `[x]` / `[]`. Truth values are `True` / `False` (type `Bool`), which print as `1` / `0`.
 
-When writing list literals with compound elements (pairs, tuples as elements), always check that the outer separator is `;`, not `,`. Whenever there is only one element, the trailing `;` in `[x;]` is mandatory to make it a list.
+Every match must be exhaustive and have no unreachable case; a deliberate failure is a case ending in `crash "message"`.
 
 ## Comparator convention
 
@@ -42,6 +39,6 @@ The whole standard library is built around this convention:
 - `filter (lt 10) xs` — keep elements less than 10
 - `takeWhile (gt 0) xs` — take while positive
 - `sortWith lt xs` — ascending sort (elements less than pivot go before it)
-- `heap.merge lt` — max-heap (larger value wins, i.e., `lt threshold value = 1` when `value > threshold`)
+- `heap.merge lt` — max-heap (larger value wins, i.e., `lt threshold value = True` when `value > threshold`)
 
-**`heap` specifically:** `cmp a b = 1` means `a` beats `b` (goes to root). With `cmp = lt`: `lt a b = 1` when `b < a`, so `a` wins when `a > b` — that's a **max-heap**. With `cmp = gt`: **min-heap**. Use `heap.sortAsc` / `heap.sortDesc` to avoid thinking about this.
+**`heap` specifically:** `cmp a b = True` means `a` beats `b` (goes to root). With `cmp = lt`: `lt a b = True` when `b < a`, so `a` wins when `a > b` — that's a **max-heap**. With `cmp = gt`: **min-heap**. Use `heap.sortAsc` / `heap.sortDesc` to avoid thinking about this.

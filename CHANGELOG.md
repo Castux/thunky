@@ -7,17 +7,87 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+Thunky 2: static types. A major version: most v1 programs need mechanical
+changes, listed in [docs/MIGRATING.md](docs/MIGRATING.md). Where v1 syntax
+changes meaning, a v1 program fails to type-check rather than misbehaving.
+The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
+
 ### Added
 
+- **Static type checking** with Hindley–Milner inference and let-polymorphism.
+  Every program is type-checked before it runs; a type error stops compilation
+  with a located message naming what was checked, the expected type and the
+  found one. Annotations are optional everywhere: a program with none is fully
+  inferred. Types are erased; evaluation, laziness and memoization are
+  unchanged.
+- **Type declarations**: `type Shape = Circle Number | Rect Number Number`
+  declares a nominal algebraic type with curried, positional, lazy constructors;
+  `alias String = List Number` declares a synonym. Both may appear in any `let`
+  or module, and a module's types and constructors are importable, unqualified
+  or as `module.Name`.
+- **Signatures** `name : Type` in any binding list, checked with rigid type
+  variables; holes `_` for partial signatures; polymorphic recursion through a
+  signature; a signature's variables scope over its binding's body, so local
+  helpers can be annotated. Annotations `(e : T)` on any expression.
+- **Exhaustiveness and redundancy checking** (Maranget's algorithm): a match
+  that misses a case, naming it, or that has an unreachable case, is a
+  compile-time error. Deliberate failures use the new builtin
+  `crash : String -> a`.
+- **Patterns**: constructor patterns nested to any depth, `p as x`, and `_` as a
+  true wildcard that binds nothing.
+- `--dump-types` prints every binding's type as signature lines; the
+  playground's "Show types" does the same.
+- An implicit **prelude**: every program and module imports `core`, `list` and
+  `maybe`.
+- `tests/cases` goldens for inference, type errors, exhaustiveness and
+  algebraic types; the harnesses read an optional `<name>.flags`.
 - `hashmap.nub l`: the distinct elements of a finite list, in hash order, in
   O(n log n). `list.nub`, which is lazy and order-preserving, is O(n²); the
   reference now says so.
 
 ### Changed
 
+- **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
+  `core`; comparisons return it and `if` takes it. `true` and `false` are gone.
+  At run time `False` and `True` are still `0` and `1`, so `show` prints them
+  that way.
+- **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`,
+  declared in `list`, with `alias String = List Number`. Lists are matched only
+  through `Empty` and `List h t`; list and string literals are no longer
+  patterns, and `[h, t]` is a pair, not a list cell.
+- **Breaking:** `[x]` is a one-element list; tuples have at least two fields.
+  `[]` is the empty list.
+- **Breaking:** `type Maybe a = None | Some a`, declared in `maybe`;
+  `maybe.some`, `maybe.none` and `maybe.isMaybe` are gone, and `andThen` needs a
+  function returning a `Maybe`.
+- **Breaking:** library modules use declared types: `heap` (`Leaf`, `Node`),
+  `hashmap` (`Tip`, `Bin`), `big` (`BigInt`, `BigFloat`), `json` (`Json`, and
+  `path` takes a list of `Step`); `table` declares `alias Table k v`. Every
+  public library binding has a signature, and the reference tables show it.
+- **Breaking:** `text.format` takes a list of strings (`%v` is gone; render
+  values with `string`); `text.render` is gone; `text.writeList` and
+  `text.writeTable` take strings. `list.isList` is gone. `bit.testBit` returns a
+  `Bool`.
+- **Breaking:** `type`, `alias` and `as` are keywords; an identifier with an
+  uppercase initial names a type or a constructor.
+- The partial library functions (`head`, `tail`, `last`, `init`, `maximum`,
+  `minimum`, `nth`, `maybe.value`, `heap.top`, `heap.pop`, …) end in a `crash`
+  case with a message, instead of failing to match.
+- `show` tells a tuple from a list: a 2-tuple is no longer a list cell at run
+  time, so `[1, []]` prints as a pair and a one-element list as `[1]`.
+  Constructor values print as written: `Some (Rect 2 3)`.
+- The language reference gains chapters on types, type declarations, and
+  signatures and annotations (16 chapters in all); the implementation notes gain
+  "3b. Type checking".
 - `hashmap.fromList` is a strict left fold, so a long list no longer nests one
   call deep per pair. For a repeated key the last pair now wins; it used to be
   the first. The reference states the rule.
+
+### Removed
+
+- The run-time errors that typing makes impossible: a non-number passed to
+  arithmetic, applying a non-function, a match with no matching case, `write`
+  of something that is not a string. They remain in the machine as guards.
 
 ## [1.5.0] — 2026-12-05
 
