@@ -1,7 +1,28 @@
 # Proposal: the prelude, constructor naming, and the standard library under static types
 
-Status: **proposal, nothing here is implemented.** Each numbered decision is
+Status: **partly decided, partly implemented.** Each numbered decision is
 independent unless it says otherwise; the recommended option is listed first.
+
+## Decisions so far
+
+| Item | Decision | State |
+| --- | --- | --- |
+| §1 prelude | 1a: one implicit module, `builtin`, declaring `Bool`, `List`, `String` and the builtins' signatures | done |
+| §2 privacy | no `_` rule; a privacy mechanism is to be discussed (§2.2) | open |
+| §3.2 totality | rejected: short names stay partial, `…Safe` returns `Maybe` (the longer name for the less used form) | — |
+| §3.1 `set` | accepted | done (`set.fromList *> set.toList` replaces `hashmap.nub`) |
+| §3.1 `Ordering` | question: what it would be and do (§3.1.1) | open |
+| §3.3 one sort | accepted; its comparator type waits on `Ordering` | open |
+| §3.3 heap | being considered for removal | open |
+| §3.3 text | accepted; every function that works on any list moves to `list` | moved: `join` (was `list.intercalate`), `split`, `splitOne` (now `Maybe`), `startsWith`, `endsWith`, `containsSub`, `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`, `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight`; new `stripPrefix`. Parsing open (§3.3.1) |
+| §3.3 hashmap | no HAMT: pseudo-random hashes keep the tree balanced on average (measured, see LANGUAGE.md §16 `hashmap`) | — |
+| §3.3 big | split accepted; naming open (§2.3) | open |
+| code generation | not now; recorded as a TODO in implementation/IMPROVEMENTS.md §11 | — |
+
+Found while implementing: adding `hashmap.isEmpty`/`size` broke five examples,
+because an unqualified `import list, hashmap` lets hashmap's names shadow
+list's. Overloading across modules is safe (a clash is a type error) but not
+free; §2.3 is about that.
 
 The v2 port kept the v1 library's shape and only changed what typing forced.
 That left inconsistencies that dynamic typing hid or required, and missed
@@ -120,6 +141,42 @@ be used qualified (`hashmap.get`, `heap.insert`), which the reference would say
 up front. `list` is the exception, being imported unqualified by nearly every
 program.
 
+### 2.2 Privacy (open)
+
+Wanted: module-private bindings, and abstract types (type exported,
+constructors not). Without a `_` rule, the options are:
+
+- **2.2a Export list in the module header**: `module (Heap, empty, insert, pop)`.
+  A type named alone is exported without its constructors (abstract);
+  `Heap(..)` exports them too. Everything not listed is private. One place to
+  read a module's interface; a forgotten entry is a "no definition" error in the
+  importer, never a silent leak. Cost: the list duplicates names that the
+  signatures already declare.
+- **2.2b A `private` keyword** on declarations: `private magAdd : …`,
+  `private magAdd = …`, and `abstract type Heap a = …` to export a type without
+  its constructors. Local to each declaration; no duplicated list; two new
+  keywords.
+- **2.2c Signatures as the export list**: a module binding with a signature is
+  public, one without is private. No new syntax, but it makes signatures
+  semantically load-bearing, and gives no way to hide constructors.
+
+### 2.3 Name clashes under unqualified import (open)
+
+An import brings every name in unqualified, and a later import shadows an
+earlier one. Hence the library's prefixes (`big.intAdd`, `text.ltString`,
+`bit.bAnd`): `bigint.add` would shadow the `add` builtin for every program
+that imports `bigint`, and `builtin.add` (a qualified builtin *value*) is not
+supported today. Splitting `big` with plain names needs one of:
+
+- **2.3a A qualified-only import**: `import bigint as B in … B.add …`, or
+  `import qualified bigint` (only `bigint.add`). Container and numeric modules
+  get plain names; the rule "use them qualified" becomes enforceable.
+- **2.3b Keep distinguishing names**: `bigint.add` stays `big.intAdd`-like
+  (the split only moves code).
+- **2.3c Plain names, plus qualified builtin values** (`builtin.add`) as the
+  escape hatch: a program importing `bigint` unqualified writes `builtin.add`
+  for numbers.
+
 ---
 
 ## 3. Library review
@@ -138,6 +195,27 @@ program.
 - **A `set` module** (hash set over `hashmap`): `hashmap.nub` moves there as
   `set.fromList *> set.toList`, with `member`, `union`, `intersection`,
   `difference`.
+
+#### 3.1.1 What `Ordering` would be (open)
+
+`type Ordering = Less | Equal | Greater` and `compare : Number -> Number ->
+Ordering`, with `compare a b` read "how does b compare to a" (threshold first,
+like `lt`), plus `comparing f = on compare f`. What it buys:
+
+- One comparator convention for everything that orders: `sortBy compare`,
+  `sortBy (comparing length)`, `sortBy text.compare` for strings,
+  `sortBy bigint.compare`; today each needs its own `lt`-style predicate
+  (`ltString`, `intLt`, …) and sorting a heap needs the `lt`/`gt` puzzle
+  explained in CLAUDE.md.
+- A three-way answer in one call: a merge sort or a binary search learns
+  "equal" without a second comparison; `bigint.compare` already computes three
+  outcomes and today encodes them as `-1`/`0`/`1`.
+- Stability is stated in terms of `Equal`.
+
+What it costs: a second convention next to the Bool predicates (`filter (lt
+3)` stays as it is), and one more type to learn. Without it, the single sort
+takes a Bool comparator: `sortBy lt xs` (ascending, stable), as `sortWith`
+does now.
 
 ### 3.2 Totality by default
 
@@ -176,7 +254,7 @@ proposed `fold : b -> (a -> b) -> Maybe a -> b`. Add `toList`, `fromList`
 **math.** Sound. `even`/`odd`, `gcd`/`lcm`, rounding are fine. Add `divMod`,
 `isqrt` (exact integer square root, needed by several Euler solutions).
 
-**text.**
+**text.** *(Sublist functions moved to `list`; parsing open, §3.3.1.)*
 - `stringToInt`/`stringToFloat` do no validation: replace with
   `toNumber : String -> Maybe Number` (decimal, sign, fraction, exponent), keep
   `toInt` likewise.
@@ -193,10 +271,11 @@ proposed `fold : b -> (a -> b) -> Maybe a -> b`. Add `toList`, `fromList`
 common interface (`get`, `set`, …). Its first-match-wins semantics differs from
 `hashmap`'s; keep, document.
 
-**hashmap.** The tree is an unbalanced BST keyed by hash; expected O(log n)
-only because hashes are well spread, and collisions go right. Propose a
-hash-array-mapped trie on 5-bit chunks of the hash (bounded depth 11, no
-rebalancing, persistent) or a weight-balanced tree. Both keep the interface.
+**hashmap.** *(Decided: kept.)* The tree is an unbalanced BST keyed by hash.
+Measured over 100,000 keys of four kinds, it has the shape of a random BST
+(average depth 20.5–21.9, height 38–41, log₂ n = 16.6), which is what
+pseudo-random hashes predict; a HAMT would change constants, not the
+asymptotics.
 
 **heap.** The comparator is passed to every operation (`insert cmp x h`), so
 nothing stops mixing two comparators on one heap. Under types the heap can
@@ -215,6 +294,16 @@ reasonable; multiplication is schoolbook, fine at the sizes the examples use.
 
 **comb, bit.** Sound; `bit` names could drop the `b` prefix under qualified use
 (`bit.and`), same argument as `big`.
+
+#### 3.3.1 Parsing numbers (open)
+
+`stringToInt "12x"` silently returns a wrong number. Under the §3.2 decision
+(short name for the common use, `…Safe` for `Maybe`), the consistent form is:
+
+- **a)** `text.toNumber : String -> Number` (and `toInt`), validating and
+  crashing with the offending text, plus `toNumberSafe`/`toIntSafe :
+  String -> Maybe Number`.
+- **b)** `toNumber : String -> Maybe Number` only, as first proposed.
 
 ### 3.4 Conventions to write down (in LANGUAGE.md §16)
 

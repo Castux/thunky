@@ -191,6 +191,8 @@ A constructor may share its type's name, as `List` does, because types and const
 
 Types and constructors are scoped exactly like value bindings: a module's declarations are importable, available unqualified, and reachable as `module.Name` when two imports clash. Nothing special applies to `List`, `Empty` or `True`: another module may declare its own `Empty`, a later import or a local declaration shadows the prelude's, and `list.Empty` always names the list's. A clash is never silent: using the wrong `Empty` is a type error. The library still avoids reusing prelude names by convention, so `heap` names its empty case `Leaf`.
 
+> **Implementation note.** The implicit prelude was replaced by a single implicit *builtin module*, `core/builtin.þ`, which declares `Bool`, `List` and `String` and holds the builtins' signatures; `core`, `list` and `maybe` are imported explicitly, as in v1. List literals always build `builtin.List`, whatever `List` and `Empty` mean where they are written. See LANGUAGE.md §3.
+
 ### Literals
 
 | Expression | Means | Type |
@@ -401,7 +403,7 @@ Each milestone leaves `tests/run.sh` and `examples/core_tests.þ` green.
 5. **The breaking switch.** `[x]` is a list, list patterns only through `Empty`/`List`, `Bool` an ADT. Port modules in dependency order: `core`, `maybe`, `math`, `list`, `comb`, `table`, `bit`, `heap`, `hashmap`, `text`, `big`, `json`, flattening nested lambdas where a tuple match reads better; then examples and documentation snippets. Signatures on every public binding.
 6. **Exhaustiveness and redundancy** as compile errors, with `crash` cases added where functions are deliberately partial.
 7. **Enforcement and release.** Type errors always stop compilation; the development switch is removed. `LANGUAGE.md` (§1 principles, §5 grammar, §6 rewritten, new sections for type declarations and signatures, §11 lists, §14 type columns), a new implementation chapter "3b. Type checking", tutorial chapters 04–06, `CLAUDE.md`, `CHANGELOG.md`. Release 2.0.0.
-8. **After 2.0 (optional).** Decision trees for matches, direct matching of tuple-literal scrutinees, specialized known-arity calls. Removal of the prims' operand checks, which well-typed programs can no longer trigger.
+8. **After 2.0 (optional).** Decision trees for matches, direct matching of tuple-literal scrutinees, specialized known-arity calls. Removal of the prims' operand checks, which well-typed programs can no longer trigger. Tracked in implementation/IMPROVEMENTS.md §11.
 
 ### Tests
 
