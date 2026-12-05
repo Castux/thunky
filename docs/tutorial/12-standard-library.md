@@ -620,13 +620,13 @@ show [
   comb.choose 2 [1; 2; 3; 4],         -- all 2-element subsets, as lists [a; b]
   comb.pairs [1; 2; 3; 4],             -- the same selections, as tuples [a, b]
   comb.permutations [1; 2; 3],         -- all orderings
-  comb.crossPairs [1; 2] [10; 20]      -- Cartesian product, as tuples [x, y]
+  comb.cross [1; 2] [10; 20]           -- Cartesian product, as tuples [x, y]
 ]
 ```
 
 `subsets l` — the power set (all subsets, shortest first).
 
-`pairs` and `crossPairs` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so `choose 2` elements need the list pattern `[a; b]`.
+`pairs` and `cross` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so `choose 2` elements need the list pattern `[a; b]`.
 
 These operations can produce exponentially many results, so use `take` if you only need a few.
 
@@ -727,7 +727,7 @@ The full interface of all three is in
 | `text` | Strings: `char`, constants, formatting, classification, parsing |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `merge` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `keyValues` |
-| `comb` | `choose`, `pairs`, `permutations`, `crossPairs`, `subsets` |
+| `comb` | `choose`, `pairs`, `permutations`, `cross`, `subsets` |
 | `heap` | Priority queues: `insert`, `top`, `pop`, `sortAsc`, `sortDesc` |
 | `bit` | 32-bit bitwise operations: `bAnd`, `bOr`, `bXor`, `shiftLeft`, `popCount`, `toHex` |
 | `big` | Arbitrary precision: `intFromString`, `intAdd`, `intPow`, `intToString`, `floatSqrt` |

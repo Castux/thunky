@@ -4,11 +4,34 @@
 
 "use strict";
 
+// The language reference is a single file in the repository, which is how it is
+// read on GitHub and handed to tools, but several pages here: `section` 0 is
+// everything before "## 1." (title and contents), and section N is the
+// "## N. …" chapter. See loadLanguage.
+const LANGUAGE_FILE = "docs/LANGUAGE.md";
+const LANGUAGE_GROUP = "Language reference";
+
 // Pages, grouped for the sidebar. `file` is relative to the site root, which
-// mirrors the repository layout (see web/build.sh).
+// mirrors the repository layout (see web/build.sh). The language chapters'
+// titles repeat LANGUAGE.md's headings; page-smoke.mjs checks they still match.
 const PAGES = [
     { id: "home", title: "Overview", file: "README.md", group: "Thunky" },
-    { id: "language", title: "Language reference", file: "docs/LANGUAGE.md", group: "Thunky" },
+
+    { id: "language", title: "Introduction", file: LANGUAGE_FILE, section: 0, group: LANGUAGE_GROUP },
+    { id: "lang1", title: "1. Design principles", file: LANGUAGE_FILE, section: 1, group: LANGUAGE_GROUP },
+    { id: "lang2", title: "2. Running a program", file: LANGUAGE_FILE, section: 2, group: LANGUAGE_GROUP },
+    { id: "lang3", title: "3. Programs and modules", file: LANGUAGE_FILE, section: 3, group: LANGUAGE_GROUP },
+    { id: "lang4", title: "4. Lexical elements", file: LANGUAGE_FILE, section: 4, group: LANGUAGE_GROUP },
+    { id: "lang5", title: "5. Grammar", file: LANGUAGE_FILE, section: 5, group: LANGUAGE_GROUP },
+    { id: "lang6", title: "6. Values and types", file: LANGUAGE_FILE, section: 6, group: LANGUAGE_GROUP },
+    { id: "lang7", title: "7. Expressions", file: LANGUAGE_FILE, section: 7, group: LANGUAGE_GROUP },
+    { id: "lang8", title: "8. Operators", file: LANGUAGE_FILE, section: 8, group: LANGUAGE_GROUP },
+    { id: "lang9", title: "9. Lambdas and pattern matching", file: LANGUAGE_FILE, section: 9, group: LANGUAGE_GROUP },
+    { id: "lang10", title: "10. Bindings: let", file: LANGUAGE_FILE, section: 10, group: LANGUAGE_GROUP },
+    { id: "lang11", title: "11. Lists, strings, and other sugar", file: LANGUAGE_FILE, section: 11, group: LANGUAGE_GROUP },
+    { id: "lang12", title: "12. Lazy evaluation", file: LANGUAGE_FILE, section: 12, group: LANGUAGE_GROUP },
+    { id: "lang13", title: "13. Built-in functions", file: LANGUAGE_FILE, section: 13, group: LANGUAGE_GROUP },
+    { id: "lang14", title: "14. Standard library", file: LANGUAGE_FILE, section: 14, group: LANGUAGE_GROUP },
 
     { id: "tut", title: "Introduction", file: "docs/tutorial/README.md", group: "Tutorial" },
     { id: "tut1", title: "1. Getting started", file: "docs/tutorial/01-getting-started.md", group: "Tutorial" },
@@ -99,11 +122,24 @@ const REPO_BLOB = REPO + "/blob/" + BRANCH + "/";
 // tutorial chapter and `docs/LANGUAGE.md` from the README both find the same
 // page. A repo-relative link the site does not host goes to GitHub rather than
 // 404ing.
-function rewriteLinks(root, fromFile) {
+//
+// A link into the language reference goes to the page holding its anchor, which
+// needs the reference's anchor index (`lang`, from loadLanguage). On a language
+// page that includes bare #anchor links, which may point at another chapter.
+function rewriteLinks(root, fromFile, lang) {
     const baseDir = fromFile.includes("/") ? fromFile.replace(/\/[^/]*$/, "") : "";
+    const currentSection = fromFile === LANGUAGE_FILE ? currentPage().section : null;
     for (const a of root.querySelectorAll("a[href]")) {
         const href = a.getAttribute("href");
-        if (/^[a-z]+:/i.test(href) || href.startsWith("#")) continue;
+        if (/^[a-z]+:/i.test(href)) continue;
+        if (href.startsWith("#")) {
+            if (currentSection === null || !lang) continue;
+            const section = lang.anchorSection.get(decodeURIComponent(href.slice(1)));
+            if (section !== undefined && section !== currentSection) {
+                a.setAttribute("href", "index.html?page=" + languagePage(section).id + href);
+            }
+            continue;
+        }
         const [pathPart, fragment] = href.split("#");
         if (!pathPart) continue;
 
@@ -115,6 +151,12 @@ function rewriteLinks(root, fromFile) {
             else segments.push(seg);
         }
         const resolved = segments.join("/");
+
+        if (resolved === LANGUAGE_FILE) {
+            const section = (fragment && lang && lang.anchorSection.get(decodeURIComponent(fragment))) || 0;
+            a.setAttribute("href", "index.html?page=" + languagePage(section).id + (fragment ? "#" + fragment : ""));
+            continue;
+        }
 
         const target = PAGES.find(p => p.file === resolved);
         if (target) {
@@ -306,25 +348,79 @@ function addScratchEditors(root) {
     }
 }
 
+// --- the language reference, split into chapters ---
+
+function languagePage(section) {
+    return PAGES.find(p => p.file === LANGUAGE_FILE && p.section === section);
+}
+
+async function fetchText(file) {
+    const resp = await fetch(encodeURI(file));
+    if (!resp.ok) throw new Error(resp.status);
+    return resp.text();
+}
+
+// Renders the whole of LANGUAGE.md once, so heading ids are exactly the ones
+// the full document has on GitHub (duplicate headings get the same -1, -2
+// suffixes), then cuts it at each "## N." heading. Everything before "## 1."
+// is section 0.
+let languagePromise = null;
+function loadLanguage() {
+    languagePromise ??= fetchText(LANGUAGE_FILE).then(md => {
+        const whole = document.createElement("div");
+        whole.innerHTML = marked.parse(md);
+        addHeadingIds(whole);
+        const sections = [[]];
+        for (const node of [...whole.childNodes]) {
+            const m = node.nodeName === "H2" && /^(\d+)\./.exec(node.textContent);
+            if (m) sections[Number(m[1])] = [];
+            sections[sections.length - 1].push(node);
+        }
+        const anchorSection = new Map();
+        sections.forEach((nodes, i) => {
+            for (const node of nodes) {
+                if (node.nodeType !== Node.ELEMENT_NODE) continue;
+                if (node.id) anchorSection.set(node.id, i);
+                for (const el of node.querySelectorAll("[id]")) anchorSection.set(el.id, i);
+            }
+        });
+        return { sections, anchorSection };
+    });
+    return languagePromise;
+}
+
 async function main() {
     const page = currentPage();
-    document.title = page.id === "home" ? "Thunky (Þunky)" : page.title + " — Thunky";
+    document.title = page.id === "home" ? "Thunky (Þunky)"
+        : page.group === LANGUAGE_GROUP ? page.title + " — Thunky language reference"
+        : page.title + " — Thunky";
     buildSidebar(page);
 
     const content = document.getElementById("content");
-    let md;
+    let lang = null;
     try {
-        const resp = await fetch(encodeURI(page.file));
-        if (!resp.ok) throw new Error(resp.status);
-        md = await resp.text();
+        if (page.file === LANGUAGE_FILE) {
+            lang = await loadLanguage();
+            // An anchor that lives in another chapter (an old ?page=language#…
+            // link, or a hand-typed one) goes to that chapter's page.
+            const wanted = lang.anchorSection.get(decodeURIComponent(location.hash.slice(1)));
+            if (wanted !== undefined && wanted !== page.section) {
+                location.replace("index.html?page=" + languagePage(wanted).id + location.hash);
+                return;
+            }
+            content.replaceChildren(...(lang.sections[page.section] || []));
+        } else {
+            const md = await fetchText(page.file);
+            content.innerHTML = marked.parse(md);
+            addHeadingIds(content);
+            if (md.includes("LANGUAGE.md")) lang = await loadLanguage();
+        }
     } catch (err) {
         content.textContent = "Could not load " + page.file + " (" + err.message + ")";
         return;
     }
 
-    content.innerHTML = marked.parse(md);
-    addHeadingIds(content);
-    rewriteLinks(content, page.file);
+    rewriteLinks(content, page.file, lang);
     upgradeCodeBlocks(content);
     addScratchEditors(content);
 

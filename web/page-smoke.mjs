@@ -176,7 +176,7 @@ function main(cdp, origin, requests) {
         await cdp.send("Page.navigate", { url: "about:blank" });
         await waitFor("location.href === 'about:blank'", "a blank page", 10000);
         requests.length = 0;
-        const pathname = path.split("#")[0];
+        const pathname = path.split(/[?#]/)[0];
         await cdp.send("Page.navigate", { url: origin + path });
         await waitFor(
             `location.pathname === ${JSON.stringify(pathname)} && document.readyState === 'complete'`,
@@ -229,6 +229,40 @@ function main(cdp, origin, requests) {
                 " && window.__box.querySelector('.snippet-output').textContent.trim() || false",
                 "snippet output");
             if (!out.includes(PRIMES)) fail(`snippet output missing the primes: ${JSON.stringify(out.slice(0, 200))}`);
+            await noPageErrors();
+        }],
+
+        ["the language reference has a page per chapter, and links find them", async () => {
+            await goto("/index.html?page=language");
+            await waitFor("!!document.querySelector('#content h1')", "the reference introduction");
+            const pages = JSON.parse(await evalIn(
+                "JSON.stringify(PAGES.filter(p => p.file === LANGUAGE_FILE).map(p => [p.id, p.title, p.section]))"));
+            const chapters = await evalIn("loadLanguage().then(l => l.sections.length)");
+            if (pages.length !== chapters) {
+                fail(`LANGUAGE.md has ${chapters - 1} numbered chapters but the sidebar lists ${pages.length - 1}`);
+            }
+            const contentsLink = await evalIn(
+                "document.querySelector('#content a[href*=\"13-built-in-functions\"]').getAttribute('href')");
+            if (contentsLink !== "index.html?page=lang13#13-built-in-functions") {
+                fail(`the contents link to chapter 13 is ${JSON.stringify(contentsLink)}`);
+            }
+            for (const [id, title, section] of pages) {
+                if (section === 0) continue;
+                await goto("/index.html?page=" + id);
+                const h2 = await waitFor(
+                    "document.querySelector('#content h2') && document.querySelector('#content h2').textContent",
+                    `${id} to render`);
+                if (h2 !== title) fail(`${id}: the sidebar says ${JSON.stringify(title)}, LANGUAGE.md says ${JSON.stringify(h2)}`);
+            }
+            // A deep link from before the split lands on the chapter holding it.
+            await goto("/index.html?page=language#13-built-in-functions");
+            await waitFor("location.search === '?page=lang13'", "the redirect to chapter 13");
+            // And so does a link from another page.
+            await goto("/index.html?page=tut12");
+            const fromTutorial = await waitFor(
+                "(document.querySelector('#content a[href*=\"14-standard-library\"]') || {}).href || false",
+                "the tutorial's link into the reference");
+            if (!fromTutorial.includes("page=lang14#14-standard-library")) fail(`tutorial link goes to ${fromTutorial}`);
             await noPageErrors();
         }],
 

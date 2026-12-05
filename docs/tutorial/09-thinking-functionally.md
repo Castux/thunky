@@ -32,7 +32,7 @@ Once that clicks, most imperative code translates almost mechanically.
 | `while (cond) { … }` | `list.iterate` + `list.takeWhile`, or guarded recursion |
 | `break` out of a search | `list.find`, `list.takeWhile`, or laziness |
 | a mutable dictionary updated in the loop | a `hashmap` (or `table`) threaded through a fold |
-| nested loops | `comb.crossPairs`, or nested `list.flatMap` |
+| nested loops | `comb.cross`, or nested `list.flatMap` |
 | recursion over something that is not a list | plain recursion — see below |
 
 The rest of this section works through the entries.
@@ -293,7 +293,7 @@ Two loops produce one list of pairs. Either name it directly:
 
 ```
 import list, comb in
-comb.crossPairs (list.rangeIncl 1 3) (list.rangeIncl 1 2) > show
+comb.cross (list.rangeIncl 1 3) (list.rangeIncl 1 2) > show
 ```
 
 Output: `[[1, 1]; [1, 2]; [2, 1]; [2, 2]; [3, 1]; [3, 2]]`
@@ -319,7 +319,7 @@ A full example — Pythagorean triples with both legs at most 20:
 
 ```
 import list, comb, math in
-comb.crossPairs (list.rangeIncl 1 20) (list.rangeIncl 1 20)
+comb.cross (list.rangeIncl 1 20) (list.rangeIncl 1 20)
   > list.filter ([a, b] -> lt b a)
   > list.map ([a, b] -> [a, b, sqrt (add (mul a a) (mul b b))])
   > list.filter ([a, b, c] -> math.isInteger c)
@@ -631,7 +631,7 @@ what it says. Chapter 10 goes into what forces what.
   rest.
 - A mutable dictionary is an accumulator like any other: thread a `hashmap`
   through a fold.
-- Nested loops are `crossPairs` or nested `flatMap`.
+- Nested loops are `cross` or nested `flatMap`.
 - Prefer the pipeline: no index arithmetic, no off-by-one, each stage
   separately inspectable.
 - Drop back to recursion when the data is not a list, when consecutive elements
@@ -733,12 +733,12 @@ Output: `62`
 the inner loop starting at `b = a + 1`. `list.count p` is `filter p > length`
 in one step.
 
-The same with `crossPairs`, which is the double loop over the full square,
+The same with `cross`, which is the double loop over the full square,
 needs a filter to cut it down to the triangle (`lt b a` asks whether `a < b`):
 
 ```
 import list, comb in
-comb.crossPairs (list.rangeIncl 1 30) (list.rangeIncl 1 30)
+comb.cross (list.rangeIncl 1 30) (list.rangeIncl 1 30)
   > list.filter ([a, b] -> lt b a)
   > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
   > show

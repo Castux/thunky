@@ -318,8 +318,8 @@ runTests [
 	assert "comb.pairs-singleton" (comb.pairs [1;]) [];
 	assert "comb.pairs" (comb.pairs [1; 2; 3]) [[1, 2]; [1, 3]; [2, 3]];
 	assert "comb.pairs-infinite" (comb.pairs (list.upFrom 1) > list.take 3) [[1, 2]; [1, 3]; [1, 4]];
-	assert "comb.crossPairs-empty" (comb.crossPairs [1; 2] []) [];
-	assert "comb.crossPairs" (comb.crossPairs [1; 2] [3; 4]) [[1, 3]; [1, 4]; [2, 3]; [2, 4]];
+	assert "comb.cross-empty" (comb.cross [1; 2] []) [];
+	assert "comb.cross" (comb.cross [1; 2] [3; 4]) [[1, 3]; [1, 4]; [2, 3]; [2, 4]];
 	assert "comb.sequences-zero" (comb.sequences 0 [1; 2]) [[];];
 	assert "comb.sequences-empty" (comb.sequences 2 []) [];
 	assert "comb.sequences" (comb.sequences 2 [1; 2]) [[1; 1]; [1; 2]; [2; 1]; [2; 2]];

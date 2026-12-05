@@ -165,6 +165,8 @@ The compiler and runtime also build to WebAssembly (`main_wasm.go`), powering a
 static documentation site with a playground: every Thunky code snippet in the
 language reference and tutorial is editable, and every one that is a whole
 program is runnable in place (fragments are editable but have no Run button).
+The language reference stays one file here, but the site shows each of its
+numbered chapters as a page of its own, like the tutorial's.
 The playground itself offers a full editor with example programs, stdin, stage
 dumps (AST / Core IR / bytecode), and shareable URLs.
 
@@ -200,8 +202,9 @@ node web/page-smoke.mjs _site                    # headless check of the pages t
 The two smoke tests cover different things: `smoke.mjs` runs a Thunky program
 through the wasm binary under Node, while `page-smoke.mjs` drives a headless
 Chrome over the DevTools protocol and checks that the documentation renders, a
-snippet runs, the playground runs, and a share link round-trips its program and
-its standard input. Both run in CI, and neither needs anything installed.
+snippet runs, the language reference's chapter pages match its headings and its
+links find them, the playground runs, and a share link round-trips its program
+and its standard input. Both run in CI, and neither needs anything installed.
 
 ## Contributing
 

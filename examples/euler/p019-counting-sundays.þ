@@ -16,7 +16,7 @@ let
 		< if (contains m [4; 6; 9; 11]) 30
 		< 31,
 
-	months = comb.crossPairs (rangeIncl 1900 2000) (rangeIncl 1 12),
+	months = comb.cross (rangeIncl 1900 2000) (rangeIncl 1 12),
 
 	-- 0 is Sunday; 1 Jan 1900 was a Monday.
 	step = [dayOfWeek, sundays] -> [year, month] -> [

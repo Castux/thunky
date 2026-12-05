@@ -5,7 +5,10 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
-## [Unreleased]
+## [1.5.0] — 2026-12-05
+
+A breaking rename in the standard library, released as a minor version, as
+1.2.0 was.
 
 ### Added
 
@@ -13,6 +16,15 @@ interface is the language, the standard library, and the command line.
   repetition, in lexicographic order.
 - `math.digitsBase b n`: the digits of `n` in base `b`. `math.digits` is now
   `digitsBase 10`.
+
+### Changed
+
+- **Breaking:** `comb.crossPairs` is renamed `comb.cross`. Same function, same
+  2-tuples in the same order.
+- The documentation site shows the language reference as its own sidebar
+  section, one page per numbered chapter, like the tutorial. `LANGUAGE.md`
+  stays a single file. Links into it, including old `?page=language#…` links,
+  land on the chapter that holds their anchor.
 
 ## [1.4.1] — 2026-12-04
 
