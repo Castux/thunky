@@ -75,13 +75,27 @@ var PrimArity = [primOpCount]int{
 	PrimSeq:   2,
 }
 
-// boolValue encodes a comparison result as a core.Bool, whose run-time
-// representation is 0 for False and 1 for True.
-func boolValue(b bool) Value {
+// BoolInfo describes core.Bool's two constructors, False (tag 0) and True
+// (tag 1). The builtins build Bools without seeing core, so the lowerer maps
+// core.Bool's constructors to these shared descriptors rather than making its
+// own: every Bool in a program, whoever built it, has one of these two infos.
+var BoolInfo = [2]*ConInfo{
+	{Name: "False", Type: "Bool", Tag: 0},
+	{Name: "True", Type: "Bool", Tag: 1},
+}
+
+// FalseValue and TrueValue are the two Bool values, shared.
+var (
+	FalseValue = ConValue(&Con{Info: BoolInfo[0]})
+	TrueValue  = ConValue(&Con{Info: BoolInfo[1]})
+)
+
+// BoolValue encodes a Go bool as a core.Bool.
+func BoolValue(b bool) Value {
 	if b {
-		return NumberValue(1)
+		return TrueValue
 	}
-	return NumberValue(0)
+	return FalseValue
 }
 
 // EvalPrim executes a saturated numeric primitive. The machine forces every
@@ -130,17 +144,17 @@ func EvalPrim2(op PrimOp, a, b float64) Value {
 	case PrimPow:
 		return NumberValue(math.Pow(b, a))
 	case PrimEq:
-		return boolValue(a == b)
+		return BoolValue(a == b)
 	case PrimNeq:
-		return boolValue(a != b)
+		return BoolValue(a != b)
 	case PrimLt:
-		return boolValue(b < a)
+		return BoolValue(b < a)
 	case PrimLte:
-		return boolValue(b <= a)
+		return BoolValue(b <= a)
 	case PrimGte:
-		return boolValue(b >= a)
+		return BoolValue(b >= a)
 	case PrimGt:
-		return boolValue(b > a)
+		return BoolValue(b > a)
 	default:
 		panic("EvalPrim2: not a binary numeric primitive")
 	}

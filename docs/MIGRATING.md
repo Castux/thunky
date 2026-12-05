@@ -12,7 +12,7 @@ misbehaving, so the compiler finds every place to change.
 | v1 | v2 |
 | --- | --- |
 | `import core, list, maybe in …` | the prelude (`core`, `list`, `maybe`) is imported implicitly; the clause can go, other modules (`math`, `text`, …) are still imported explicitly |
-| `true`, `false` (the numbers 1 and 0) | `True`, `False`, constructors of `type Bool = False \| True` |
+| `true`, `false` (the numbers 1 and 0) | `True`, `False`, constructors of `type Bool = False \| True`; a Bool is not a number |
 | `{ 1 -> a, 0 -> b }` on a truth value | `{ True -> a, False -> b }` |
 | `[]` as a pattern | `Empty` |
 | `[h, t]` as a pattern on a list | `List h t` |
@@ -39,8 +39,9 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
 - **"type mismatch in list element"** on a list of mixed values: make it a tuple.
 - **"expected: Maybe a, found: List b"** on `[x]` or `[]`: write `Some x` or
   `None`.
-- **"expected: Bool, found: Number"**: a comparison used as a number, or `1`/`0`
-  used as a truth value. Write `True`/`False`; to count, `if c 1 0`.
+- **"expected: Bool, found: Number"** (or the reverse): a comparison used as a
+  number, or `1`/`0` used as a truth value. Write `True`/`False`; to count,
+  `if c 1 0`.
 - **"[a, b] does not match List a"**: a cons cell written as a pair; write
   `List a b`.
 - **"this match does not cover every value"**, with the missing case: add it.
@@ -78,5 +79,4 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
 `show` still prints the erased value, so a few outputs change: a tuple prints
 with commas, a list with semicolons, and the two are never confused (`[1, []]`
 is a pair, `[1]` a one-element list). Constructors print as written: `Some 3`,
-`Node Leaf 1 Leaf`. `True` and `False` print as `1` and `0`, their run-time
-representation.
+`Node Leaf 1 Leaf`, `True`.

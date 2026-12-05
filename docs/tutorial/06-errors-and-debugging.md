@@ -644,11 +644,11 @@ let fruits = ["pear"; "fig"; "apple"] in
 Output:
 
 ```text
-0
+False
 apple, fig, pear
 ```
 
-`text.join` turns the sorted list back into one string so `write` can print it as text, and `eval` forces both fields so both lines are printed. They are a tuple, not a list: `show` returns its `Bool` argument and `write` its `String`, two different types. The result is `0`, not `1`: the first fruit is `"pear"`.
+`text.join` turns the sorted list back into one string so `write` can print it as text, and `eval` forces both fields so both lines are printed. They are a tuple, not a list: `show` returns its `Bool` argument and `write` its `String`, two different types. The result is `False`: the first fruit is `"pear"`.
 
 </details>
 

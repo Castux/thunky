@@ -22,10 +22,7 @@ func EvalStructuralBuiltin(op PrimOp, args []Value) Value {
 	switch op {
 	case PrimEqual:
 		// DeepEqual takes a seen map for cycle detection.
-		if DeepEqual(args[1], args[0], make(map[comparisonPair]bool)) {
-			return NumberValue(1)
-		}
-		return NumberValue(0)
+		return BoolValue(DeepEqual(args[1], args[0], make(map[comparisonPair]bool)))
 
 	case PrimEval:
 		return FullNormalForm(args[0], make(map[*Thunk]bool))

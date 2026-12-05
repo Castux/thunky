@@ -28,11 +28,11 @@ show [
   [10; 20; 30] > list.head,   -- 10
   [10; 20; 30] > list.tail,   -- [20; 30]
   [10; 20; 30] > list.last,   -- 30
-  [] > list.isEmpty            -- 1 (True)
+  [] > list.isEmpty            -- True
 ]
 ```
 
-`isEmpty` returns a `Bool`; `show` prints `True` as `1`. `head`, `tail` and `last` are partial: on an empty list they stop the program with a message.
+`isEmpty` returns a `Bool`. `head`, `tail` and `last` are partial: on an empty list they stop the program with a message.
 
 ### Transformation
 
@@ -110,7 +110,7 @@ show [
 
 ```
 show [
-  [1; 2; 3; 4] > list.contains 3,    -- 1 (True)
+  [1; 2; 3; 4] > list.contains 3,    -- True
   [10; 20; 30] > list.nth 2,         -- 30 (zero-based)
   [1; 2; 4; 5] > list.find (gt 3)    -- Some 4
 ]

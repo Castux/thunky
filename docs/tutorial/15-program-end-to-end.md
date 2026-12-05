@@ -33,7 +33,7 @@ let isNumber = tok -> allMatch text.isDigit tok in
   show (text.split " " "3 4 + 2 *" > map isNumber)
 ```
 
-Output: `[1; 1; 0; 1; 0]` — a list of `Bool`, which `show` prints as `1` and `0`.
+Output: `[True; True; False; True; False]`.
 
 Note what `allMatch` does on the *empty* string: it returns `True`, because vacuously every character of nothing is a digit. So the empty token classifies as a number. Hold that thought — it comes back to bite us at the end of this section.
 
@@ -171,7 +171,7 @@ let
 in show [allMatch text.isDigit "", text.stringToInt "", rpn "3  4 +"]
 ```
 
-Output: `[1, 0, 4]`
+Output: `[True, 0, 4]`
 
 `3  4 +` should be `7`; it is `4`, because the stack was `[4; 0; 3]` and `+` added the top two. No error, no warning — the wrong answer, which is the worst kind of bug.
 

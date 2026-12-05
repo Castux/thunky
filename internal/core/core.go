@@ -51,7 +51,7 @@ type Cons struct{ Head, Tail Expr }
 // Tuple is a tuple of arity >= 2. (The empty list is the constant EmptyList.)
 type Tuple struct{ Fields []Expr }
 
-// Con is a saturated constructor of a declared type other than Bool and List,
+// Con is a saturated constructor of a declared type other than List,
 // with lazy fields. A nullary one is a shared constant instead (Const).
 type Con struct {
 	Info   *value.ConInfo
@@ -133,8 +133,7 @@ type PatternCons struct {
 
 type PatternEmpty struct{}
 
-// PatternCon matches a constructor of a declared type other than Bool and List.
-// (True and False match as the constants 1 and 0.)
+// PatternCon matches a constructor of a declared type other than List.
 type PatternCon struct {
 	Info   *value.ConInfo
 	Fields []Pattern

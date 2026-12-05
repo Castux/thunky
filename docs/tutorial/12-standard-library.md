@@ -99,14 +99,14 @@ if cond1 val1
 
 ```
 show [
-  core.and True True,     -- 1
-  core.and True False,    -- 0
-  core.or  False True,    -- 1
-  core.not True           -- 0
+  core.and True True,     -- True
+  core.and True False,    -- False
+  core.or  False True,    -- True
+  core.not True           -- False
 ]
 ```
 
-The comparison builtins return a `Bool`, and `show` prints one as its run-time representation, `1` or `0`. `and` and `or` are short-circuiting: if the first argument determines the result, the second is not evaluated. This is pure laziness — not a special instruction.
+The comparison builtins return a `Bool`. `and` and `or` are short-circuiting: if the first argument determines the result, the second is not evaluated. This is pure laziness — not a special instruction.
 
 ### Tuple accessors
 
@@ -142,8 +142,8 @@ show [
   math.max 3 7,       -- 7
   math.min 3 7,       -- 3
   math.clamp 0 10 15, -- 10 (clamped to upper bound)
-  math.even 4,        -- 1
-  math.odd 7,         -- 1
+  math.even 4,        -- True
+  math.odd 7,         -- True
   math.gcd 18 48,     -- 6
   math.factorial 6    -- 720
 ]
@@ -182,8 +182,8 @@ in
 show [
   None,                   -- None
   Some 99,                -- Some 99
-  maybe.isSome (Some 1),  -- 1
-  maybe.isNone None       -- 1
+  maybe.isSome (Some 1),  -- True
+  maybe.isNone None       -- True
 ]
 ```
 
@@ -450,9 +450,9 @@ them, for a report assembled before it is written.
 ```
 import text in
 show [
-  text.isDigit (text.char "5"),    -- 1
-  text.isAlpha (text.char "a"),    -- 1
-  text.isSpace (text.char " "),    -- 1
+  text.isDigit (text.char "5"),    -- True
+  text.isAlpha (text.char "a"),    -- True
+  text.isSpace (text.char " "),    -- True
   text.toUpper (text.char "a")     -- 65 (code point for 'A')
 ]
 ```
@@ -465,7 +465,7 @@ show [
   text.stringToInt "123",                 -- 123
   text.stringToFloat "3.14",              -- 3.14
   text.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
-  text.startsWith "he" "hello"            -- 1
+  text.startsWith "he" "hello"            -- True
 ]
 ```
 
@@ -509,7 +509,7 @@ in
     table.get "ada" t,           -- Some 449
     table.getOr 0 "dan" t,       -- 0
     table.values t,              -- [461; 312; 449]
-    table.containsKey "bob" t    -- 1
+    table.containsKey "bob" t    -- True
   ]
 ```
 

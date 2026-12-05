@@ -355,9 +355,9 @@ in
   show (map (x -> equal (fwd x) (bwd x)) [0; 1; 5; 100])
 ```
 
-Output: `[1; 1; 1; 1]`
+Output: `[True; True; True; True]`
 
-`equal` returns a `Bool`, and `True` prints as `1`. Functions cannot be compared directly: `equal fwd bwd` is `False`, because equality on functions is identity, not behaviour. "Same function" therefore has to be tested pointwise, by applying both to a sample of inputs. The result prints with semicolons because `map` returns a list, not a tuple.
+`equal` returns a `Bool`. Functions cannot be compared directly: `equal fwd bwd` is `False`, because equality on functions is identity, not behaviour. "Same function" therefore has to be tested pointwise, by applying both to a sample of inputs. The result prints with semicolons because `map` returns a list, not a tuple.
 
 </details>
 

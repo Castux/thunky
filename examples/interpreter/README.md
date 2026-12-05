@@ -96,18 +96,19 @@ have rejected; it ends in `crash`.
 
 Three representation decisions come from the compiler's own run time:
 
-- **`False` and `True` are the numbers 0 and 1**, so a comparison returns a
-  `VNumber` and a boolean pattern is a number pattern. **`list.List` cells are
-  `VCons` and `VEmpty`**, distinct from tuples, which is what lets `show` print
-  `[1, []]` and `[1]` apart. Every other constructor is `VData`.
+- **`False` and `True` are two fixed constructors** (`VData` with negative
+  identities), because the comparison builtins build them without seeing
+  `core`; `core.Bool`'s declaration binds its names to those two. **`list.List`
+  cells are `VCons` and `VEmpty`**, distinct from tuples, which is what lets
+  `show` print `[1, []]` and `[1]` apart. Every other constructor is `VData`.
 - **A constructor's identity is where it is declared.** The lexer numbers each
   source's offsets from an origin of its own, so a declaration's offset is
   unique across the program, and two `type T = A`s in different scopes stay
   distinct.
 - **A constructor pattern is resolved by looking its name up**, in the scope the
   lambda was written in, and what the name is bound to says how to match:
-  a number for a boolean, `VEmpty` or the list cell constructor for a list,
-  an identity for anything else. Constructors and values share one map; the
+  `VEmpty` or the list cell constructor for a list, an identity for anything
+  else. Constructors and values share one map; the
   uppercase initial keeps them apart. List and string literals are resolved the
   same way, through whatever `List` and `Empty` are in scope.
 

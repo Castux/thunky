@@ -18,7 +18,7 @@ A number literal in pattern position matches only that specific number:
 
 ```
 let isZero = { 0 -> True, n -> False } in
-  show [isZero 0, isZero 5]    -- [1, 0]
+  show [isZero 0, isZero 5]    -- [True, False]
 ```
 
 The `{ ... }` syntax is a **multi-case lambda**. Cases are separated by commas; when the function is applied, the argument is matched against each pattern in order. The first matching case wins.
@@ -101,7 +101,7 @@ You can mix number patterns and name patterns:
 
 ```
 let firstIsZero = { [0, _] -> True, _ -> False } in
-  show [firstIsZero [0, 99], firstIsZero [5, 0]]    -- [1, 0]
+  show [firstIsZero [0, 99], firstIsZero [5, 0]]    -- [True, False]
 ```
 
 `[0, _]` matches a 2-tuple whose first field is exactly `0`; `_` accepts the second without naming it.

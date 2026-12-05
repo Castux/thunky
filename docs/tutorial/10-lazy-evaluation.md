@@ -187,10 +187,10 @@ If you build a complex structure but only examine part of it, only the examined 
 
 ```
 let someLongComputation = peek "never printed" > isEmpty in
-  and False someLongComputation > show    -- 0; someLongComputation is never forced
+  and False someLongComputation > show    -- False; someLongComputation is never forced
 ```
 
-`and` is defined so that if the first argument is `False`, the second is never forced (`False` prints as `0`). This is a property of lazy evaluation, not a special "short-circuit" instruction.
+`and` is defined so that if the first argument is `False`, the second is never forced (`False` prints as `False`). This is a property of lazy evaluation, not a special "short-circuit" instruction.
 
 ### Watch out: `eval` and `show` force everything
 

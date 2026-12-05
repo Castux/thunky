@@ -85,10 +85,10 @@ let
   isEven = { 0 -> True,  n -> sub 1 n > isOdd },
   isOdd  = { 0 -> False, n -> sub 1 n > isEven }
 in
-  show [isEven 4, isOdd 3]    -- [1, 1]
+  show [isEven 4, isOdd 3]    -- [True, True]
 ```
 
-Both names are in scope for both definitions. (`True` prints as `1`.) The type checker treats the group the same way: it infers `isEven` and `isOdd` together, both `Number -> Bool`.
+Both names are in scope for both definitions. The type checker treats the group the same way: it infers `isEven` and `isOdd` together, both `Number -> Bool`.
 
 ---
 
@@ -294,7 +294,7 @@ let scan = depth -> {
   show [scan 0 "(a(b)c)", scan 0 "(()", scan 0 ")(", scan 0 "abc"]
 ```
 
-Output: `[1, 0, 0, 1]`
+Output: `[True, False, False, True]`
 
 The recursion walks the string one code point at a time while the argument `depth` carries the state. `"(()"` ends at depth `1`, so the base case reports `False`; `")("` fails early on the leading `)`.
 

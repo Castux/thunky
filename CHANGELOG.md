@@ -49,8 +49,7 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 
 - **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
   `core`; comparisons return it and `if` takes it. `true` and `false` are gone.
-  At run time `False` and `True` are still `0` and `1`, so `show` prints them
-  that way.
+  `True` and `False` are constructors at run time too, and print as such.
 - **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`,
   declared in `list`, with `alias String = List Number`. Lists are matched only
   through `Empty` and `List h t`; list and string literals are no longer

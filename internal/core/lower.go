@@ -459,9 +459,9 @@ func (l *Lowerer) lowerName(e *syntax.Name) Expr {
 	panic("lowerName: unknown resolution kind")
 }
 
-// lowerPattern translates a pattern. Constructors of core.Bool match as the
-// numbers 0 and 1, and those of list.List as the empty value and the cons cell;
-// every other constructor matches by its ConInfo. Pattern variables allocate a
+// lowerPattern translates a pattern. Constructors of list.List match as the
+// empty value and the cons cell; every other constructor (core.Bool's
+// included) matches by its ConInfo. Pattern variables allocate a
 // frame slot here and keep their name for traces and show.
 func (l *Lowerer) lowerPattern(p syntax.Pattern) Pattern {
 	switch pat := p.(type) {
@@ -493,8 +493,6 @@ func (l *Lowerer) lowerPattern(p syntax.Pattern) Pattern {
 			fields = append(fields, l.lowerPattern(sub))
 		}
 		switch ctor.Type {
-		case l.res.Bool:
-			return PatternConst{Val: value.NumberValue(float64(ctor.Index))}
 		case l.res.List:
 			if len(fields) == 0 {
 				return PatternEmpty{}
@@ -542,6 +540,11 @@ func (l *Lowerer) conInfo(ctor *syntax.Ctor) *value.ConInfo {
 	if info, ok := l.conInfos[ctor]; ok {
 		return info
 	}
+	if ctor.Type == l.res.Bool {
+		// The builtins' Bools: see value.BoolInfo.
+		l.conInfos[ctor] = value.BoolInfo[ctor.Index]
+		return value.BoolInfo[ctor.Index]
+	}
 	info := &value.ConInfo{
 		Name:  ctor.Name.Value,
 		Type:  ctor.Type.Name.Value,
@@ -555,10 +558,7 @@ func (l *Lowerer) conInfo(ctor *syntax.Ctor) *value.ConInfo {
 
 // nullary is the value of a constructor without fields.
 func (l *Lowerer) nullary(ctor *syntax.Ctor) Expr {
-	switch ctor.Type {
-	case l.res.Bool:
-		return Num{Val: float64(ctor.Index)}
-	case l.res.List:
+	if ctor.Type == l.res.List {
 		return Const{Val: value.EmptyList}
 	}
 	return Const{Val: value.MakeCon(l.conInfo(ctor), nil)}

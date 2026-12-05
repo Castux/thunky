@@ -180,8 +180,7 @@ show [
 ]
 ```
 
-Output: `[1, 0, 1, 1]` — a `Bool` prints as `1` or `0`, which is how `True` and
-`False` are stored.
+Output: `[True, False, True, True]`.
 
 `eq "ab" "ab"` is a type error (`eq` takes numbers), and so is
 `equal 1 "1"`: both arguments of `equal` must have the same type. Use `eq` on
@@ -253,7 +252,7 @@ let isPalindrome = xs -> equal xs (reverse xs) in
   ]
 ```
 
-Output: `[1, 0, 1]`. `isPalindrome` works on lists of any type:
+Output: `[True, False, True]`. `isPalindrome` works on lists of any type:
 `thunky --dump-types` reports `isPalindrome : List a -> Bool`.
 
 </details>

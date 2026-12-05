@@ -32,7 +32,7 @@ const (
 	NumberTag      Tag = iota // Num holds the value; Ref is nil
 	ConsTag                   // Ref = *Cons    (a non-empty list.List cell)
 	TupleTag                  // Ref = *Tuple   (a tuple of arity >= 2, or, with no fields, the empty list)
-	ConTag                    // Ref = *Con     (a value of a declared type, other than Bool and List)
+	ConTag                    // Ref = *Con     (a value of a declared type other than List)
 	ClosureTag                // Ref = *Closure
 	BuiltinTag                // Ref = *Builtin
 	CompositionTag            // Ref = *Composition
@@ -114,8 +114,8 @@ type ConInfo struct {
 }
 
 // A Con is a value of a declared type: its constructor and its (lazy) fields.
-// Values of core.Bool and list.List never take this form (see ConInfo.List and
-// the Bool encoding as 0/1).
+// Values of list.List never take this form (see ConInfo.List); core.Bool's are
+// the two shared values of BoolInfo.
 type Con struct {
 	Info   *ConInfo
 	Fields []Value

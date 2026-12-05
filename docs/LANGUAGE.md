@@ -325,8 +325,8 @@ same type:
 
 `Bool` is declared in `core` as `type Bool = False | True`. The comparison
 builtins return it, `if` takes it, and a lambda branches on it by matching its
-constructors: `{ True -> …, False -> … }`. At run time `False` and `True` are
-the numbers `0` and `1`, so `show (eq 1 1)` prints `1`.
+constructors: `{ True -> …, False -> … }`. Like every constructor, they print
+as written: `show (eq 1 1)` prints `True`.
 
 ### What can still fail at run time
 
@@ -900,9 +900,9 @@ The binary comparison builtins follow a **threshold-first** convention: the firs
 ```
 let x = 3 in
 show [
-  x > lt 4,      -- 1 : is x less than 4?
-  x > gt 0,      -- 1 : is x positive?
-  x > gte 100    -- 0 : is x at least 100?
+  x > lt 4,      -- True : is x less than 4?
+  x > gt 0,      -- True : is x positive?
+  x > gte 100    -- False : is x at least 100?
 ]
 ```
 
@@ -1023,7 +1023,7 @@ show [ap add (mul 2) 5, mean [1; 2; 3; 4]]    -- [15, 2.5]
 
 | Name | Type | Description |
 |------|------|-------------|
-| `Bool` | type | `False \| True`; at run time `0` and `1` |
+| `Bool` | type | `False \| True` |
 | `if cond t f` | `Bool -> a -> a -> a` | `t` when `cond` is `True`, `f` when it is `False` |
 | `and a b` | `Bool -> Bool -> Bool` | logical and (short-circuits: if `a` is `False`, `b` is not evaluated) |
 | `or a b` | `Bool -> Bool -> Bool` | logical or (short-circuits: if `a` is `True`, `b` is not evaluated) |

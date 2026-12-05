@@ -394,7 +394,7 @@ func (c *compiler) compilePattern(pat core.Pattern) []int {
 		return c.compilePattern(p.Inner)
 
 	case core.PatternConst:
-		// Every constant pattern is a number (True and False lower to 1 and 0).
+		// Every constant pattern is a number literal.
 		return []int{c.placeholder(MatchNumber, c.internConst(p.Val))}
 
 	case core.PatternEmpty:

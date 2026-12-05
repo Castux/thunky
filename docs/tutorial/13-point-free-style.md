@@ -121,7 +121,7 @@ let isPalindrome = ap equal reverse in
   show [isPalindrome "racecar", isPalindrome "banana", string 12321 > isPalindrome]
 ```
 
-Output: `[1, 0, 1]`
+Output: `[True, False, True]`
 
 The longhand form, `s -> equal s (reverse s)`, is the kind of lambda that gets retyped in file after file because it has no name. That is the signal to look for: not that a lambda *can* be made point-free, but that the same lambda keeps reappearing.
 
@@ -137,7 +137,7 @@ in
   rangeIncl 0 1000 > allMatch (ap eq (encode *> decode)) > show
 ```
 
-Output: `1`
+Output: `True`
 
 `ap eq (encode *> decode)` is "equal to its own round trip", which is exactly what the test is checking.
 
@@ -158,7 +158,7 @@ in
   ]
 ```
 
-Output: `[[1, 1, 0, 0], [1, 1]]`
+Output: `[[True, True, False, False], [True, True]]`
 
 So `ap f g` is `fork id f g`, and `fork h f g` is `ap (f *> h) g`. Prefer **`fork` when you would have to invent a composition to fold the combiner into a branch**, and **`ap` when the branch is already a function of two arguments** with the first one supplied. `fork fdiv length sum` reads as "divide the length by the sum"; the `ap` spelling of it, `ap (length *> fdiv) sum`, buries the operator in the middle of a pipeline where nobody looks for it.
 
@@ -338,7 +338,7 @@ in
   show [map spelled years; map forked years]
 ```
 
-Output: `[[0; 1; 1; 0; 1]; [0; 1; 1; 0; 1]]`
+Output: `[[False; True; True; False; True]; [False; True; True; False; True]]`
 
 They agree. Commit `spelled`.
 
@@ -366,7 +366,7 @@ in
   ]
 ```
 
-Output: `[[1, 1, 0], [16, 16]]`
+Output: `[[True, True, False], [16, 16]]`
 
 `fork id f g x` is `id (f x) (g x)`, and `id` applied to two arguments applies the first to the second — so it is `f x (g x)`, which is `ap f g x`. Going the other way, folding `h` onto the end of the `f` branch turns `f`'s result into the combiner that `ap` expects.
 

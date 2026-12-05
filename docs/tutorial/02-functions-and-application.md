@@ -122,7 +122,7 @@ The arithmetic builtins are ordered so that partial application produces useful 
 | `lt 0 x`  | `x < 0` → `True` or `False` | `lt 0` = "is negative"   |
 | `gte 18 x`| `x ≥ 18`                     | `gte 18` = "is adult"    |
 
-The comparison builtins (`lt`, `lte`, `gt`, `gte`, `eq`, `neq`) return a `Bool`: `True` or `False` (Chapter 5 branches on them). A `Bool` is not a number — `add 1 (lt 0 x)` is a type error — but at run time `True` and `False` are represented as `1` and `0`, which is what `show` prints.
+The comparison builtins (`lt`, `lte`, `gt`, `gte`, `eq`, `neq`) return a `Bool`: `True` or `False` (Chapter 5 branches on them). A `Bool` is not a number — `add 1 (lt 0 x)` is a type error — and `show` prints it as `True` or `False`.
 
 ---
 
@@ -236,7 +236,7 @@ let between = lo -> hi -> x -> and (gte lo x) (lte hi x) in
   show [between 0 10 5, between 0 10 15, between 0 10 0]
 ```
 
-Output: `[1, 0, 1]` — `True` and `False` print as `1` and `0`.
+Output: `[True, False, True]`.
 
 Note: `gte lo x` tests `x ≥ lo` (threshold-first), and `lte hi x` tests `x ≤ hi`. The inferred type is `between : Number -> Number -> Number -> Bool`.
 

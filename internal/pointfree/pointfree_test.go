@@ -103,7 +103,7 @@ func TestRoundTrip(t *testing.T) {
 				prog := fmt.Sprintf("import math in equal ((%s) %s) ((%s) %s)", in, args, out, args)
 				if res, err := run(prog); err != nil {
 					t.Errorf("%s on %s: %v\n  program: %s", c.in, args, err, prog)
-				} else if res != "1" {
+				} else if res != "True" {
 					t.Errorf("%s on %s: input and output differ\n  program: %s", c.in, args, prog)
 				}
 			}

@@ -1,10 +1,11 @@
 -- value.th: runtime values, and rendering them the way the compiler does.
 --
 -- The object language's values are the host's values, one constructor each.
--- Its booleans are not among them: `False` and `True` are the numbers 0 and 1
--- at run time, here as natively, so a comparison returns a VNumber. Its lists
--- are, because a cell of `list.List` is a dedicated cell at run time, which
--- prints with semicolons where a pair prints with a comma.
+-- Its booleans are ordinary constructed values (VData), as natively, but with
+-- two fixed constructors, since the builtins build them without seeing `core`.
+-- Its lists have constructors of their own, because a cell of `list.List` is a
+-- dedicated cell at run time, which prints with semicolons where a pair prints
+-- with a comma.
 --
 -- Nothing here forces anything it does not have to: the fields of a tuple, a
 -- list cell or a constructor are whatever the evaluator put there, evaluated
@@ -42,9 +43,17 @@ type Env = Env (List [String, Value]) (hashmap.HashMap String Value),
 number : Number -> Value,
 number = n -> seq n (VNumber n),
 
--- truth: a host Bool as the object language's, which is a number.
+-- falseConstructor, trueConstructor: core.Bool's constructors. Every other
+-- constructor's identity is the offset where it is declared, never negative,
+-- so these two cannot be confused with one.
+falseConstructor : Constructor,
+falseConstructor = Constructor "False" 0 (negate 1),
+trueConstructor : Constructor,
+trueConstructor = Constructor "True" 0 (negate 2),
+
+-- truth: a host Bool as the object language's.
 truth : Bool -> Value,
-truth = b -> VNumber (if b 1 0),
+truth = b -> VData (if b trueConstructor falseConstructor) [],
 
 -- fromText: a list of code points as a list value, which is what a string is.
 fromText : String -> Value,

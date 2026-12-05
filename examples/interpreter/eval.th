@@ -95,8 +95,8 @@ matchAll = patterns -> items -> env -> [patterns, items] > {
 
 -- A constructor pattern is resolved by looking its name up, in the scope the
 -- lambda was written in: what the name is bound to says how to match it. The
--- prelude's booleans are numbers, its list constructors the list cells, and
--- any other constructor is recognised by its identity.
+-- prelude's list constructors are the list cells, and any other constructor
+-- (booleans included) is recognised by its identity.
 matchConstructor : Value -> List Pattern -> Value -> Env -> Maybe Env,
 matchConstructor = constructor -> patterns -> subject -> env -> constructor > {
 	VNumber n -> if (isNumber n subject) (Some env) None,
@@ -197,12 +197,14 @@ declarations = unit -> env -> flatMap {
 
 -- The value of each constructor of a declared type, by the unit (the module,
 -- or "" in a let) that declares it. Two types are special, as they are in the
--- compiler: core.Bool's constructors are the numbers 0 and 1, in their order,
--- and list.List's are the list cells that `stdin`, `write` and `show` know.
+-- compiler: core.Bool's constructors are the two the builtins build, in their
+-- order, and list.List's are the list cells that `stdin`, `write` and `show`
+-- know.
 constructorValues : String -> String -> List Constructor -> List [String, Value],
 constructorValues = unit -> typeName -> constructors ->
 	if (and (equal unit "core") (equal typeName "Bool"))
-		(constructors > mapIndex (index -> { Constructor name _ _ -> [name, VNumber index] }))
+		(zipWith (constructor -> builtin -> constructor > { Constructor name _ _ -> [name, VData builtin []] })
+			constructors [falseConstructor; trueConstructor])
 	< if (and (equal unit "list") (equal typeName "List"))
 		(constructors > map { Constructor name arity _ ->
 			[name, if (eq 0 arity) VEmpty (VListCell [])] })
