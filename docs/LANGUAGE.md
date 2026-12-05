@@ -936,7 +936,7 @@ once, in the accessor, rather than twice.
 | `replaceAt idx val l` | overwrite the element at zero-based index `idx` |
 | `insertAt idx val l` | insert `val` before index `idx`, shifting the rest right |
 | `removeAt idx l` | remove the element at zero-based index `idx` |
-| `nub l` | remove duplicates, keeping the first occurrence of each value |
+| `nub l` | remove duplicates, keeping the first occurrence of each value; O(n²) comparisons, but lazy: works on infinite lists. For large finite lists, `hashmap.nub` is O(n log n) |
 
 **Higher-order**
 
@@ -1149,7 +1149,7 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 |------|-------------|
 | `empty` | the empty hashmap |
 | `singleton k v` | single-entry hashmap |
-| `fromList pairs` | build a hashmap from a list of `[k, v]` pairs |
+| `fromList pairs` | build a hashmap from a finite list of `[k, v]` pairs; for a repeated key the last pair wins (unlike `table`, where the first does) |
 | `get k m` | `some v` if `k` is present, `none` otherwise; O(log n) |
 | `getOr def k m` | value for `k`, or `def` if absent; O(log n) |
 | `set k v m` | insert or replace the entry for `k`; O(log n) |
@@ -1159,6 +1159,7 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 | `keys m` | all keys in hash order |
 | `values m` | all values in hash order |
 | `keyValues m` | all `[k, v]` pairs in hash order |
+| `nub l` | the distinct elements of the list `l`, in hash order; O(n log n), against `list.nub`'s O(n²), but forces all of `l` and loses its order |
 
 ```
 import hashmap in

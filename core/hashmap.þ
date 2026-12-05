@@ -11,7 +11,8 @@ empty = [],
 
 singleton = k -> v -> [hash k, k, v, [], []],
 
-fromList = foldr ([k,v] -> set k v) empty,
+-- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
+fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
 
 -- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
 minNode = {
@@ -112,6 +113,11 @@ keys = {
 	[] -> [],
 	[h, k, v, left, right] -> prepend (keys left) [k, keys right]
 },
+
+-- nub l: the distinct elements of l, in hash order. O(n log n), against
+-- list.nub's O(n^2), but forces the whole of l (which must be finite) and
+-- does not keep the original order.
+nub = foldlStrict (m -> k -> set k true m) empty *> keys,
 
 -- values m: list of all values in hash order
 values = {

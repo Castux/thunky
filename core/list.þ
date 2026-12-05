@@ -443,7 +443,9 @@ nthSafe = n -> drop n *> headSafe,
 -- nthOr def n l: the element at index n, or def if the list is shorter.
 nthOr = def -> n -> nthSafe n *> maybe.default def,
 
--- nub l: remove duplicates, keeping only the first occurrence of each value
+-- nub l: remove duplicates, keeping only the first occurrence of each value.
+-- O(n^2) comparisons with equal, but lazy and order-preserving; hashmap.nub is
+-- O(n log n).
 nub = {
 	[] -> [],
 	[h, t] -> [h, nub (filter (x -> not (equal x h)) t)]

@@ -481,6 +481,8 @@ runTests [
 	assert "hashmap.fromList"
 		([["a", 1]; ["b", 2]; ["c", 3]] > hashmap.fromList > hashmap.values > sort)
 		[1;2;3];
+	assert "hashmap.fromList-last-wins"
+		([[1, "a"]; [2, "b"]; [1, "c"]] > hashmap.fromList > hashmap.get 1) (maybe.some "c");
 	assert "hashmap.fromList-empty" (hashmap.fromList []) [];
 	assert "hashmap.fromList-single" (hashmap.fromList [["2","blah"];]) (hashmap.singleton "2" "blah");
 	assert "hashmap.keyValues"
@@ -698,6 +700,11 @@ runTests [
 	assert "hashmap.updateOr-present"
 		(hashmap.empty > hashmap.set 1 10 > hashmap.updateOr 1 (add 5) 99 > hashmap.get 1)
 		(maybe.some 15);
+	assert "hashmap.nub-empty" (hashmap.nub []) [];
+	assert "hashmap.nub"
+		(hashmap.nub [3; 1; 3; 2; 1; 1] > sort) [1; 2; 3];
+	assert "hashmap.nub-structured"
+		(hashmap.nub ["a"; [1, 2]; "a"; [1, 2]; [2, 1]] > length) 3;
 	assert "hashmap.updateOr-missing"
 		(hashmap.empty > hashmap.updateOr 2 (add 5) 99 > hashmap.get 2)
 		(maybe.some 99);

@@ -5,6 +5,20 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [Unreleased]
+
+### Added
+
+- `hashmap.nub l`: the distinct elements of a finite list, in hash order, in
+  O(n log n). `list.nub`, which is lazy and order-preserving, is O(n²); the
+  reference now says so.
+
+### Changed
+
+- `hashmap.fromList` is a strict left fold, so a long list no longer nests one
+  call deep per pair. For a repeated key the last pair now wins; it used to be
+  the first. The reference states the rule.
+
 ## [1.5.0] — 2026-12-05
 
 A breaking rename in the standard library, released as a minor version, as
