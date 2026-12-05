@@ -139,15 +139,15 @@ import list in
 let
   prices    = [10; 20; 30; 40],
   expensive = filter (gt 100) prices,
-  priciest  = head expensive
+  priciest  = head! expensive
 in
   show priciest
 ```
 
 ```text
-core/list.þ:41:11: head: empty list
-	Empty -> crash "head: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^
+core/list.þ:47:11: head!: empty list
+	Empty -> crash "head!: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^^
 while reducing: priciest
 ```
 
@@ -163,11 +163,11 @@ This is the one idea in the chapter worth memorising.
 
 Because evaluation is lazy, a value travels. You can build it in your code, pass it through three functions, and have the fourth find it unusable — and the error is reported at the fourth, because that is where somebody finally looked at it.
 
-In the example above, your program is not mentioned in the location at all. The blame is on `core/list.þ`, inside the standard library's `head`, because that is where the empty list was taken apart. The mistake, of course, is in *your* code: the filter kept nothing.
+In the example above, your program is not mentioned in the location at all. The blame is on `core/list.þ`, inside the standard library's `head!`, because that is where the empty list was taken apart. The mistake, of course, is in *your* code: the filter kept nothing.
 
 **When a location points into `core/`, the bug is in the value you passed in, not in the library.** Work backwards:
 
-1. Read the *message*, not the location. `head: empty list` names the function and what it was given.
+1. Read the *message*, not the location. `head!: empty list` names the function and what it was given.
 2. Read the trace, if there is one. It names the bindings in your code that led here.
 3. Ask which of *your* values the library function was chewing on.
 
@@ -175,18 +175,18 @@ The trace is what makes step 2 possible. Without names there is none:
 
 ```thunky-static
 import list in
-show (head (filter (gt 100) [10; 20]))
+show (head! (filter (gt 100) [10; 20]))
 ```
 
 ```text
-core/list.þ:41:11: head: empty list
-	Empty -> crash "head: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^
+core/list.þ:47:11: head!: empty list
+	Empty -> crash "head!: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^^
 ```
 
 Everything here is an anonymous subexpression, so there is nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
 
-The other way out is not to crash at all. `headSafe` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake.
+The other way out is not to crash at all. `head` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake. The `!` in `head!` is the warning: every function that can crash is named with one, and the compiler checks it — a module function that calls `head!` must be named with a `!` itself.
 
 ---
 
@@ -203,7 +203,8 @@ Nearly every error a beginner hits is one of these.
 | `… is applied to too many arguments` | two expressions juxtaposed | combine them into one |
 | `this match does not cover every value` | a missing case | add it, or end with `crash` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
-| a `crash` message from `core/` | a partial function given the value it rejects | use the `…Safe` or `…Or` variant |
+| a `crash` message from `core/` | a `!` function given the value it rejects | use the plain (`Maybe`) or `…Or` variant |
+| `f can crash (through …): name it f!` | a module function reaches `crash` or a `!` function | handle the case, or name it `f!` |
 | *hangs, no message at all* | a `let` binding defined in terms of itself | rename the binding |
 
 The last one has no diagnostic and gets its own section below. The rest, in order:
@@ -539,7 +540,7 @@ import list in
 let
   readings = [3; 7; 5],
   high     = filter (gt 10) readings,
-  peak     = maximum high
+  peak     = maximum! high
 in
   show peak
 ```
@@ -646,7 +647,7 @@ Type checker found 2 errors
 import list, text in
 let fruits = ["pear"; "fig"; "apple"] in
   eval [
-    show (equal "fig" (head fruits)),
+    show (equal "fig" (head! fruits)),
     write (fruits > text.sortStrings > list.join ", ")
   ]
 ```

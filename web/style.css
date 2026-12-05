@@ -241,6 +241,7 @@ select {
 .cm-s-thunky span.cm-operator { color: var(--operator); }
 .cm-s-thunky span.cm-builtin { color: var(--accent); }
 .cm-s-thunky span.cm-type { color: var(--number); font-weight: 600; }
+.cm-s-thunky span.cm-partial { color: var(--keyword); text-decoration: underline dotted; }
 .CodeMirror-selected { background: rgba(111, 66, 193, 0.18) !important; }
 
 /* --- playground --- */

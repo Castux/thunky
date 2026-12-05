@@ -22,7 +22,7 @@ let
 	queue = heap.fromList byPriority tasks,
 
 	-- Draining the queue is unfold-shaped: pop until empty.
-	drain = h -> if (heap.isEmpty h) [] (List (heap.top h) (drain (heap.pop byPriority h))),
+	drain = h -> if (heap.isEmpty h) [] (List (heap.top! h) (drain (heap.pop! byPriority h))),
 
 	render = [priority, name] -> format "%s  %s" [string priority; name]
 in

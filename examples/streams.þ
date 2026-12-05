@@ -41,7 +41,7 @@ let
 	-- The definition mentions the list it is defining. Sharing is what makes it
 	-- linear: `fibonacci` and `tail fibonacci` are the same cells, read twice.
 
-	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)),
+	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)),
 
 	-- Hamming numbers -------------------------------------------------------
 	--

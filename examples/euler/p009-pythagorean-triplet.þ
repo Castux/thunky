@@ -16,6 +16,6 @@ let
 in
 	triplets
 	> find isRight
-	> maybe.value
+	> maybe.value!
 	> ([a, b, c] -> mul a (mul b c))
 	> show

@@ -86,10 +86,14 @@ scanNumber = rest -> offset ->
 scanWord : String -> Number -> List Token,
 scanWord = rest -> offset ->
 	let
-		word = takeWhile isIdentifierPart rest,
+		bare = takeWhile isIdentifierPart rest,
+		-- A lowercase name may end in `!`, the mark of a partial function.
+		marked = and (startsWith "!" (drop (length bare) rest))
+			(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (contains bare keywords)))),
+		word = if marked (append "!" bare) bare,
 		lexeme = if (contains word keywords) (LKeyword word)
 			< if (equal word "_")            LWildcard
-			< if (isUpper (head word))       (LUpper word)
+			< if (isUpper (headOr 0 word))    (LUpper word)
 			< LName word
 	in
 		List (Token lexeme offset) (scan (drop (length word) rest) (add offset (length word))),
@@ -99,8 +103,8 @@ scanWord = rest -> offset ->
 scanString : String -> Number -> List Token,
 scanString = rest -> offset ->
 	let
-		quoteChar = head rest,
-		body      = takeWhile (neq quoteChar) (tail rest),
+		quoteChar = headOr 0 rest,
+		body      = takeWhile (neq quoteChar) (drop 1 rest),
 		consumed  = add 2 (length body)
 	in
 		List (Token (LString body) offset)

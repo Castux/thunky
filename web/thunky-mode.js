@@ -13,7 +13,7 @@ CodeMirror.defineMode("thunky", () => {
         "eq", "neq", "lt", "lte", "gt", "gte",
         "equal", "eval", "seq", "hash", "string",
         "peek", "show", "write", "bwrite",
-        "stdin", "bstdin", "crash",
+        "stdin", "bstdin", "crash", "unreachable",
     ]);
 
     return {
@@ -26,6 +26,8 @@ CodeMirror.defineMode("thunky", () => {
             const word = stream.match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
             if (word) {
                 if (/^[A-Z]/.test(word[0])) return "type";
+                // A trailing ! marks a partial function (one that can crash).
+                if (stream.eat("!")) return "partial";
                 return BUILTINS.has(word[0]) ? "builtin" : "variable";
             }
 

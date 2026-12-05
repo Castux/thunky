@@ -30,6 +30,9 @@ misbehaving, so the compiler finds every place to change.
 | an identifier with an uppercase initial | rename it: uppercase names are types and constructors |
 | `as` as an identifier | rename it: `as`, `type`, `alias` are keywords |
 | `_` used as a variable | `_` is a wildcard: it binds nothing |
+| `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `maybe.value`, `heap.top`, `heap.pop` (crashing) | `head!`, `tail!`, …, `value!`, `top!`, `pop!`; the plain names now return a `Maybe` |
+| `headSafe`, `tailSafe`, `lastSafe`, `initSafe`, `nthSafe`, `topSafe`, `popSafe` | `head`, `tail`, `last`, `init`, `nth`, `top`, `pop` |
+| a module function that can crash | name it with a trailing `!` (the compiler says which ones) |
 
 List literals still build lists: `[]`, `[a]`, `[a; b; c]`, and a trailing `;`
 is accepted (`[a;]`). Commas build tuples of two fields or more.

@@ -13,5 +13,5 @@ in
 	rangeIncl 100 999
 	> flatMap (a -> rangeIncl a 999 > map (mul a))
 	> filter isPalindrome
-	> maximum
+	> maximum!
 	> show

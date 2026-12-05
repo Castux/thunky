@@ -1,0 +1,17 @@
+-- Correctly marked: first! can crash, safeFirst cannot, firstOfAll! reaches
+-- head! through map (blamed where head! is named), and nonEmpty uses
+-- unreachable, which does not make it partial.
+import list, maybe in
+module
+
+first! : List a -> a,
+first! = { List x _ -> x, Empty -> crash "first!: empty" },
+
+safeFirst : List a -> Maybe a,
+safeFirst = { List x _ -> Some x, Empty -> None },
+
+firstOfAll! : List (List a) -> List a,
+firstOfAll! = map head!,
+
+nonEmpty : Number -> List Number,
+nonEmpty = n -> List n [] > { List x _ -> [x; x], Empty -> unreachable "just built" }

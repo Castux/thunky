@@ -33,6 +33,7 @@ const (
 	PrimString
 	PrimHash
 	PrimCrash
+	PrimUnreachable
 
 	PrimSeq // seq a b: force a to WHNF, return b unforced (the only non-numeric,
 	// non-structural prim — handled directly by the machine, never by EvalPrim or
@@ -51,8 +52,8 @@ var PrimNames = [primOpCount]string{
 	PrimEqual: "equal",
 	PrimEval:  "eval", PrimPeek: "peek", PrimShow: "show", PrimWrite: "write", PrimBwrite: "bwrite", PrimString: "string",
 	PrimHash:  "hash",
-	PrimCrash: "crash",
-	PrimSeq:   "seq",
+	PrimCrash: "crash", PrimUnreachable: "unreachable",
+	PrimSeq: "seq",
 }
 
 // PrimName returns the source-level name of a primitive operation.
@@ -71,8 +72,8 @@ var PrimArity = [primOpCount]int{
 	PrimEqual: 2,
 	PrimEval:  1, PrimPeek: 1, PrimShow: 1, PrimWrite: 1, PrimBwrite: 1, PrimString: 1,
 	PrimHash:  1,
-	PrimCrash: 1,
-	PrimSeq:   2,
+	PrimCrash: 1, PrimUnreachable: 1,
+	PrimSeq: 2,
 }
 
 // BoolInfo describes builtin.Bool's two constructors, False (tag 0) and True

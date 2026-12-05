@@ -81,7 +81,7 @@ let
 
 	-- 5. Laziness -----------------------------------------------------------
 
-	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)),
+	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)),
 	sieve = {
 		List p rest -> List p (sieve (filter (x -> neq 0 (mod p x)) rest)),
 		Empty -> []
@@ -99,7 +99,7 @@ let
 	--
 	-- Run-length encoding: group equal neighbours, describe each run.
 
-	encodeRuns = groupBy equal *> mapFilter (run -> headSafe run > maybe.fmap (h -> [h, length run])),
+	encodeRuns = groupBy equal *> mapFilter (run -> head run > maybe.fmap (h -> [h, length run])),
 	decodeRuns = flatMap ([value, n] -> replicate n value),
 
 	sample = "aaabccddddbbb",

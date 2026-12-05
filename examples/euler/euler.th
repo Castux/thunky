@@ -43,7 +43,7 @@ factoriseWith = n -> ps -> if (lte 1 n) [] (ps > {
 		< if (divides p n)  (prepend [[p, multiplicity p n]]
 			(factoriseWith (withoutFactor p n) rest))
 		< factoriseWith n rest,
-	Empty -> crash "factoriseWith: the prime stream is infinite"
+	Empty -> unreachable "factoriseWith: the prime stream is infinite"
 }),
 
 -- divisorCount n: the number of divisors, from the exponents alone.

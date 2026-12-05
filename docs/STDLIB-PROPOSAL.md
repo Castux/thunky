@@ -29,7 +29,7 @@ qualification or signature.
 | §1 implicit imports | one implicit module, `builtin`: `Bool`, `List`, `String`, the builtins' signatures | done |
 | name clashes | overloading by type across imports (constructors included); a unit's own declarations still shadow | done (prototype) |
 | literal patterns | list and string literals are patterns again | done |
-| totality | short names stay partial; `…Safe` returns `Maybe` / `Result` | decided |
+| totality | superseded by §9: plain names total, `!` names partial | done |
 | `set` | hash sets over `hashmap` | done |
 | `text` → `list` | every function that works on any list lives in `list` | done |
 | `hashmap` | keep the unbalanced hash-keyed tree (measured: random-BST shape) | decided |
@@ -39,9 +39,9 @@ qualification or signature.
 | §4 `Ordering` and one sort | accepted | to do |
 | §5 heap | accepted: keep, carrying its comparator | to do |
 | §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | to do |
-| §7 parsing | accepted: the short form checks and crashes, plus a `Maybe` form | to do; naming waits on §9 |
+| §7 parsing | accepted: `toNumber` returns a `Maybe`, `toNumber!` checks and crashes | to do |
 | §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | to do |
-| §9 marking partial functions | proposed | open |
+| §9 marking partial functions | accepted (9a); builtin run-time errors not tracked | done: the check, `unreachable`, the library renamed |
 
 ---
 
@@ -277,7 +277,7 @@ Recommended, each independent:
 
 ---
 
-## 9. Marking partial functions (open)
+## 9. Marking partial functions (done)
 
 Every match is exhaustive, so in a well-typed program `crash` is the only
 place a function can fail by itself (the builtins' own run-time errors aside:

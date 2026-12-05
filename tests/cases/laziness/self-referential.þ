@@ -3,6 +3,6 @@ import list in
 
 let
   ones = List 1 ones,
-  fibs = prepend [0; 1] (zipWith add fibs (tail fibs))
+  fibs = prepend [0; 1] (zipWith add fibs (tail! fibs))
 in
 show [take 4 ones; take 8 fibs]

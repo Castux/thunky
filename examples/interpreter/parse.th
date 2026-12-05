@@ -84,11 +84,27 @@ type Skipped = Skipped,
 
 -- --- token helpers --------------------------------------------------------
 
+-- current and advance take a token list apart. It always ends with an LEnd
+-- token that nothing consumes, so it is never empty where they are used (nor is
+-- the list of an operator's operands, the one other list they take apart): the
+-- empty case is unreachable, and the parser stays total.
+current : List a -> a,
+current = {
+	List t _ -> t,
+	Empty -> unreachable "parse: past the end of the tokens"
+},
+
+advance : List a -> List a,
+advance = {
+	List _ rest -> rest,
+	Empty -> unreachable "parse: past the end of the tokens"
+},
+
 offsetAt : List Token -> Number,
-offsetAt = head *> lex.offsetOf,
+offsetAt = current *> lex.offsetOf,
 
 atEnd : List Token -> Bool,
-atEnd = head *> lex.lexemeOf *> { LEnd -> True, _ -> False },
+atEnd = current *> lex.lexemeOf *> { LEnd -> True, _ -> False },
 
 isSymbol : String -> Token -> Bool,
 isSymbol = symbol -> lex.lexemeOf *> { LSymbol s -> equal symbol s, _ -> False },
@@ -97,26 +113,26 @@ isKeyword : String -> Token -> Bool,
 isKeyword = word -> lex.lexemeOf *> { LKeyword w -> equal word w, _ -> False },
 
 atSymbol : String -> List Token -> Bool,
-atSymbol = symbol -> head *> isSymbol symbol,
+atSymbol = symbol -> current *> isSymbol symbol,
 
 atKeyword : String -> List Token -> Bool,
-atKeyword = word -> head *> isKeyword word,
+atKeyword = word -> current *> isKeyword word,
 
 -- expect symbol continue tokens: continue after the symbol, which must be next.
 expect : String -> (List Token -> Result a) -> List Token -> Result a,
 expect = symbol -> continue -> tokens -> if (atSymbol symbol tokens)
-	(continue (tail tokens))
+	(continue (advance tokens))
 	(Err (prepend "expected " symbol) (offsetAt tokens)),
 
 expectName : List Token -> Result String,
-expectName = tokens -> tokens > head > lex.lexemeOf > {
-	LName name -> Ok name (tail tokens),
+expectName = tokens -> tokens > current > lex.lexemeOf > {
+	LName name -> Ok name (advance tokens),
 	_ -> Err "expected a name" (offsetAt tokens)
 },
 
 expectUpper : List Token -> Result String,
-expectUpper = tokens -> tokens > head > lex.lexemeOf > {
-	LUpper name -> Ok name (tail tokens),
+expectUpper = tokens -> tokens > current > lex.lexemeOf > {
+	LUpper name -> Ok name (advance tokens),
 	_ -> Err "expected an uppercase name" (offsetAt tokens)
 },
 
@@ -126,12 +142,12 @@ expectUpper = tokens -> tokens > head > lex.lexemeOf > {
 -- side of a lambda arrow.
 parseExpr : List Token -> Result Expr,
 parseExpr = tokens -> if (atKeyword "let" tokens)
-	(parseLet (tail tokens))
+	(parseLet (advance tokens))
 	(parsePatternSide tokens > andThen (left -> rest ->
 		if (atSymbol "->" rest)
 			(toPattern left > mapDefault
 				(Err "the left of -> is not a pattern" (offsetAt tokens))
-				(pattern -> parseExpr (tail rest) > fmapResult (body ->
+				(pattern -> parseExpr (advance rest) > fmapResult (body ->
 					ELambda [[pattern, body]])))
 			(Ok left rest))),
 
@@ -140,13 +156,13 @@ parseExpr = tokens -> if (atKeyword "let" tokens)
 parsePatternSide : List Token -> Result Expr,
 parsePatternSide = tokens -> parseOperation tokens > andThen (left -> rest ->
 	if (atKeyword "as" rest)
-		(expectName (tail rest) > fmapResult (EAs left))
+		(expectName (advance rest) > fmapResult (EAs left))
 		(Ok left rest)),
 
 parseLet : List Token -> Result Expr,
 parseLet = tokens -> parseDecls tokens > andThen (decls -> rest ->
 	if (atKeyword "in" rest)
-		(parseExpr (tail rest) > fmapResult (ELet decls))
+		(parseExpr (advance rest) > fmapResult (ELet decls))
 		(Err "expected in" (offsetAt rest))),
 
 -- --- declarations ---------------------------------------------------------
@@ -156,16 +172,16 @@ parseLet = tokens -> parseDecls tokens > andThen (decls -> rest ->
 parseDecls : List Token -> Result (List Decl),
 parseDecls = tokens -> parseDecl tokens > andThen (decl -> rest ->
 	if (atSymbol "," rest)
-		(parseDecls (tail rest) > fmapResult (prepend decl))
+		(parseDecls (advance rest) > fmapResult (prepend decl))
 		(Ok decl rest)),
 
 parseDecl : List Token -> Result (List Decl),
 parseDecl = tokens ->
-	if (atKeyword "type" tokens)    (parseTypeDecl (tail tokens) > fmapResult (decl -> [decl]))
-	< if (atKeyword "alias" tokens) (parseAlias (tail tokens) > fmapResult (const []))
+	if (atKeyword "type" tokens)    (parseTypeDecl (advance tokens) > fmapResult (decl -> [decl]))
+	< if (atKeyword "alias" tokens) (parseAlias (advance tokens) > fmapResult (const []))
 	< (expectName tokens > andThen (name -> rest ->
 		if (atSymbol ":" rest)
-			(parseType (tail rest) > fmapResult (const []))
+			(parseType (advance rest) > fmapResult (const []))
 			(expect "=" parseExpr rest > fmapResult (expr -> [Binding name expr])))),
 
 -- type Name params = Con atoms | Con atoms …
@@ -179,7 +195,7 @@ parseConstructors = tokens -> expectUpper tokens > andThen (name -> rest ->
 	parseTypeAtoms rest > andThen (arity -> afterAtoms ->
 		let constructor = Constructor name arity (offsetAt tokens) in
 			if (atSymbol "|" afterAtoms)
-				(parseConstructors (tail afterAtoms) > fmapResult (List constructor))
+				(parseConstructors (advance afterAtoms) > fmapResult (List constructor))
 				(Ok [constructor] afterAtoms))),
 
 -- alias Name params = Type
@@ -195,7 +211,7 @@ skipParameters = dropWhile (lex.lexemeOf *> { LName _ -> True, _ -> False }),
 -- Type := TypeApp ('->' Type)?
 parseType : List Token -> Result Skipped,
 parseType = tokens -> parseTypeApp tokens > andThen (_ -> rest ->
-	if (atSymbol "->" rest) (parseType (tail rest)) (Ok Skipped rest)),
+	if (atSymbol "->" rest) (parseType (advance rest)) (Ok Skipped rest)),
 
 -- TypeApp := TypeName TypeAtom* | TypeAtom
 parseTypeApp : List Token -> Result Skipped,
@@ -212,7 +228,7 @@ parseTypeAtoms = tokens -> if (startsTypeAtom tokens)
 	(Ok 0 tokens),
 
 startsTypeAtom : List Token -> Bool,
-startsTypeAtom = tokens -> tokens > head > lex.lexemeOf > {
+startsTypeAtom = tokens -> tokens > current > lex.lexemeOf > {
 	LUpper _ -> True,
 	LName _ -> True,
 	LWildcard -> True,
@@ -222,32 +238,32 @@ startsTypeAtom = tokens -> tokens > head > lex.lexemeOf > {
 
 -- TypeName := Upper | name '.' Upper
 atTypeName : List Token -> Bool,
-atTypeName = tokens -> tokens > head > lex.lexemeOf > {
+atTypeName = tokens -> tokens > current > lex.lexemeOf > {
 	LUpper _ -> True,
-	LName _ -> atSymbol "." (tail tokens),
+	LName _ -> atSymbol "." (advance tokens),
 	_ -> False
 },
 
 parseTypeName : List Token -> Result Skipped,
-parseTypeName = tokens -> tokens > head > lex.lexemeOf > {
-	LName _ -> expect "." (expectUpper *> fmapResult (const Skipped)) (tail tokens),
+parseTypeName = tokens -> tokens > current > lex.lexemeOf > {
+	LName _ -> expect "." (expectUpper *> fmapResult (const Skipped)) (advance tokens),
 	_ -> expectUpper tokens > fmapResult (const Skipped)
 },
 
 -- TypeAtom := TypeName | name | '_' | '(' Type ')' | '[' Type (',' Type)+ ']'
 parseTypeAtom : List Token -> Result Skipped,
 parseTypeAtom = tokens -> if (atTypeName tokens) (parseTypeName tokens)
-	< if (atNameOrWildcard tokens) (Ok Skipped (tail tokens))
-	< if (atSymbol "(" tokens) (parseType (tail tokens) > andThen (_ -> expect ")" (Ok Skipped)))
-	< if (atSymbol "[" tokens) (parseType (tail tokens) > andThen (_ -> expect "," parseTupleType))
+	< if (atNameOrWildcard tokens) (Ok Skipped (advance tokens))
+	< if (atSymbol "(" tokens) (parseType (advance tokens) > andThen (_ -> expect ")" (Ok Skipped)))
+	< if (atSymbol "[" tokens) (parseType (advance tokens) > andThen (_ -> expect "," parseTupleType))
 	< Err "expected a type" (offsetAt tokens),
 
 atNameOrWildcard : List Token -> Bool,
-atNameOrWildcard = head *> lex.lexemeOf *> { LName _ -> True, LWildcard -> True, _ -> False },
+atNameOrWildcard = current *> lex.lexemeOf *> { LName _ -> True, LWildcard -> True, _ -> False },
 
 parseTupleType : List Token -> Result Skipped,
 parseTupleType = tokens -> parseType tokens > andThen (_ -> rest ->
-	if (atSymbol "," rest) (parseTupleType (tail rest)) (expect "]" (Ok Skipped) rest)),
+	if (atSymbol "," rest) (parseTupleType (advance rest)) (expect "]" (Ok Skipped) rest)),
 
 -- --- operations -----------------------------------------------------------
 
@@ -260,7 +276,7 @@ parseOperation : List Token -> Result Expr,
 parseOperation = tokens -> parseOperand tokens > andThen (first -> rest ->
 	operators > find (o -> atSymbol o rest) > {
 		None -> Ok first rest,
-		Some operator -> parseChain operator [first] (tail rest)
+		Some operator -> parseChain operator [first] (advance rest)
 	}),
 
 parseChain : String -> List Expr -> List Token -> Result Expr,
@@ -268,15 +284,15 @@ parseChain = operator -> collected -> tokens ->
 	parseOperand tokens > andThen (next -> rest ->
 		let sofar = append [next] collected in
 			if (atSymbol operator rest)
-				(parseChain operator sofar (tail rest))
+				(parseChain operator sofar (advance rest))
 				(Ok (foldOperator operator sofar) rest)),
 
 -- a > b > c  is  c (b a);  a < b < c  is  a (b c).
 -- a *> b *> c is  x -> c (b (a x));  a <* b <* c is  x -> a (b (c x)).
 foldOperator : String -> List Expr -> Expr,
 foldOperator = operator -> parts ->
-	if (equal operator ">")    (foldl (acc -> f -> EApply f acc) (head parts) (tail parts))
-	< if (equal operator "<")  (foldr EApply (last parts) (init parts))
+	if (equal operator ">")    (foldl (acc -> f -> EApply f acc) (current parts) (advance parts))
+	< if (equal operator "<")  (reverse parts > (r -> foldl (acc -> f -> EApply f acc) (current r) (advance r)))
 	< if (equal operator "*>") (composeAll parts)
 	< composeAll (reverse parts),
 
@@ -290,7 +306,7 @@ parseOperand : List Token -> Result Expr,
 parseOperand = tokens -> parseAtom tokens > andThen parseArguments,
 
 parseArguments : Expr -> List Token -> Result Expr,
-parseArguments = applied -> tokens -> if (startsAtom (head tokens))
+parseArguments = applied -> tokens -> if (startsAtom (current tokens))
 	(parseAtom tokens > andThen (argument -> parseArguments (EApply applied argument)))
 	(Ok applied tokens),
 
@@ -308,7 +324,7 @@ startsAtom = lex.lexemeOf *> {
 -- --- atoms ----------------------------------------------------------------
 
 parseAtom : List Token -> Result Expr,
-parseAtom = tokens -> let rest = tail tokens in tokens > head > lex.lexemeOf > {
+parseAtom = tokens -> let rest = advance tokens in tokens > current > lex.lexemeOf > {
 	LNumber n   -> Ok (ENumber n) rest,
 	LString s   -> Ok (EString s) rest,
 	LName name  -> parseNameOrQualified name rest,
@@ -326,9 +342,9 @@ parseAtom = tokens -> let rest = tail tokens in tokens > head > lex.lexemeOf > {
 -- its qualified name, the way a qualified value is.
 parseNameOrQualified : String -> List Token -> Result Expr,
 parseNameOrQualified = name -> tokens -> if (atSymbol "." tokens)
-	(tail tokens > (afterDot -> afterDot > head > lex.lexemeOf > {
-		LName field  -> Ok (EQualified name field) (tail afterDot),
-		LUpper field -> Ok (ECon (flatten [name; "."; field])) (tail afterDot),
+	(advance tokens > (afterDot -> afterDot > current > lex.lexemeOf > {
+		LName field  -> Ok (EQualified name field) (advance afterDot),
+		LUpper field -> Ok (ECon (flatten [name; "."; field])) (advance afterDot),
 		_ -> Err "expected a name after ." (offsetAt afterDot)
 	}))
 	(Ok (EVar name) tokens),
@@ -337,7 +353,7 @@ parseNameOrQualified = name -> tokens -> if (atSymbol "." tokens)
 parseParenthesised : List Token -> Result Expr,
 parseParenthesised = tokens -> parseExpr tokens > andThen (inner -> rest ->
 	if (atSymbol ":" rest)
-		(parseType (tail rest) > andThen (_ -> expect ")" (Ok inner)))
+		(parseType (advance rest) > andThen (_ -> expect ")" (Ok inner)))
 		(expect ")" (Ok inner) rest)),
 
 -- --- brackets: the separator decides --------------------------------------
@@ -347,27 +363,27 @@ parseParenthesised = tokens -> parseExpr tokens > andThen (inner -> rest ->
 
 parseBracketed : List Token -> Result Expr,
 parseBracketed = tokens -> if (atSymbol "]" tokens)
-	(Ok (EList []) (tail tokens))
+	(Ok (EList []) (advance tokens))
 	(parseExpr tokens > andThen (first -> rest ->
-		if (atSymbol "," rest)   (parseTupleRest [first] (tail rest))
-		< if (atSymbol ";" rest) (parseListRest [first] (tail rest))
-		< if (atSymbol "]" rest) (Ok (EList [first]) (tail rest))
+		if (atSymbol "," rest)   (parseTupleRest [first] (advance rest))
+		< if (atSymbol ";" rest) (parseListRest [first] (advance rest))
+		< if (atSymbol "]" rest) (Ok (EList [first]) (advance rest))
 		< Err "expected , ; or ] in brackets" (offsetAt rest))),
 
 parseTupleRest : List Expr -> List Token -> Result Expr,
 parseTupleRest = collected -> tokens -> parseExpr tokens > andThen (item -> rest ->
 	let sofar = append [item] collected in
-		if (atSymbol "," rest)   (parseTupleRest sofar (tail rest))
-		< if (atSymbol "]" rest) (Ok (ETuple sofar) (tail rest))
+		if (atSymbol "," rest)   (parseTupleRest sofar (advance rest))
+		< if (atSymbol "]" rest) (Ok (ETuple sofar) (advance rest))
 		< Err "expected , or ] in a tuple" (offsetAt rest)),
 
 parseListRest : List Expr -> List Token -> Result Expr,
 parseListRest = collected -> tokens -> if (atSymbol "]" tokens)
-	(Ok (EList collected) (tail tokens))
+	(Ok (EList collected) (advance tokens))
 	(parseExpr tokens > andThen (item -> rest ->
 		let sofar = append [item] collected in
-			if (atSymbol ";" rest)   (parseListRest sofar (tail rest))
-			< if (atSymbol "]" rest) (Ok (EList sofar) (tail rest))
+			if (atSymbol ";" rest)   (parseListRest sofar (advance rest))
+			< if (atSymbol "]" rest) (Ok (EList sofar) (advance rest))
 			< Err "expected ; or ] in a list" (offsetAt rest))),
 
 -- --- brace lambda ---------------------------------------------------------
@@ -382,7 +398,7 @@ parseCases = tokens -> parsePatternSide tokens > andThen (left -> afterLeft ->
 		(Err "the left of -> is not a pattern" (offsetAt tokens))
 		(pattern -> expect "->" parseExpr afterLeft > andThen (body -> rest ->
 			if (atSymbol "," rest)
-				(parseCases (tail rest) > fmapResult (List [pattern, body]))
+				(parseCases (advance rest) > fmapResult (List [pattern, body]))
 				(Ok [[pattern, body]] rest)))),
 
 -- --- patterns -------------------------------------------------------------
@@ -418,13 +434,13 @@ constructorPattern = function -> arguments -> function > {
 -- imports: the names of an `import a, b in` clause, and what follows it.
 parseImports : List Token -> Result (List String),
 parseImports = tokens -> if (atKeyword "import" tokens)
-	(parseImportNames (tail tokens))
+	(parseImportNames (advance tokens))
 	(Ok [] tokens),
 
 parseImportNames : List Token -> Result (List String),
 parseImportNames = tokens -> expectName tokens > andThen (name -> rest ->
-	if (atSymbol "," rest)     (parseImportNames (tail rest) > fmapResult (List name))
-	< if (atKeyword "in" rest) (Ok [name] (tail rest))
+	if (atSymbol "," rest)     (parseImportNames (advance rest) > fmapResult (List name))
+	< if (atKeyword "in" rest) (Ok [name] (advance rest))
 	< Err "expected , or in after an import" (offsetAt rest)),
 
 -- parseProgram origin source: [imports, expression] or a failure. The origin is
@@ -442,7 +458,7 @@ parseModule : Number -> String -> Result [List String, List Decl],
 parseModule = origin -> source -> lex.tokens origin source > (tokens ->
 	parseImports tokens > andThen (imports -> afterImports ->
 		if (atKeyword "module" afterImports)
-			(parseDecls (tail afterImports) > andThen (decls -> rest ->
+			(parseDecls (advance afterImports) > andThen (decls -> rest ->
 				if (atEnd rest)
 					(Ok [imports, decls] rest)
 					(Err "unexpected trailing input in a module" (offsetAt rest))))

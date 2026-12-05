@@ -18,11 +18,11 @@ let
 
 	addCoin = previous -> coin ->
 		let current = previous > mapIndex (i -> ways ->
-			if (lt coin i) ways (add ways (nth (sub coin i) current)))
+			if (lt coin i) ways (add ways (nth! (sub coin i) current)))
 		in
 			current,
 
 	-- One way to make nothing; no ways to make anything else, before any coin.
 	initial = prepend [1] (replicate target 0)
 in
-	foldl addCoin initial coins > last > show
+	foldl addCoin initial coins > last! > show

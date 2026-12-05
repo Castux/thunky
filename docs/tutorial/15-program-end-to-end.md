@@ -61,7 +61,7 @@ import core, list, maybe in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   }
 in
@@ -91,7 +91,7 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
@@ -115,12 +115,12 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head!
 in show [rpn "3 4 +", rpn "3 4 + 2 *", rpn "10 2 -", rpn "20 4 /"]
 ```
 
@@ -139,7 +139,7 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
@@ -163,12 +163,12 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head!
 in show [allMatch text.isDigit "", text.stringToInt "", rpn "3  4 +"]
 ```
 
@@ -183,13 +183,13 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
   tokens = s -> s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)),
-  rpn    = s -> s > tokens > foldl step [] > head
+  rpn    = s -> s > tokens > foldl step [] > head!
 in show [rpn "3  4 +", rpn "  10 2 -  ", rpn "3 4 + 2 *"]
 ```
 
@@ -259,12 +259,12 @@ import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn   = s -> s > list.split " " > foldl step [] > head,
+  rpn   = s -> s > list.split " " > foldl step [] > head!,
   lines = stdin > list.split [text.lf] > filter (l -> gt 0 (length l))
 in
   lines > map (l -> flatten [l; " = "; string (rpn l)]) > map write > eval
@@ -303,18 +303,18 @@ operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
 isNumber : String -> Bool,
 isNumber = tok -> allMatch text.isDigit tok,
 
-apply : String -> Stack -> Stack,
-apply = tok -> {
-  List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+apply! : String -> Stack -> Stack,
+apply! = tok -> {
+  List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
   _ -> crash "stack underflow"
 },
 
-step : Stack -> String -> Stack,
-step = stack -> tok ->
-  if (isNumber tok) (List (text.stringToInt tok) stack) (apply tok stack),
+step! : Stack -> String -> Stack,
+step! = stack -> tok ->
+  if (isNumber tok) (List (text.stringToInt tok) stack) (apply! tok stack),
 
-evalLine : String -> Number,
-evalLine = line -> line > list.split " " > foldl step [] > head
+evalLine! : String -> Number,
+evalLine! = line -> line > list.split " " > foldl step! [] > head!
 ```
 
 ```thunky-static
@@ -323,7 +323,7 @@ import list, text, rpn in
 
 let
   lines  = stdin > list.split [text.lf] > filter (l -> gt 0 (length l)),
-  render = line -> flatten [line; " = "; string (rpn.evalLine line)]
+  render = line -> flatten [line; " = "; string (rpn.evalLine! line)]
 in
   lines > map render > map write > eval
 ```
@@ -339,15 +339,17 @@ printf '3 4 +\n3 4 + 2 *\n10 2 -\n20 4 /\n' | thunky main.þ
 20 4 / = 5
 ```
 
-Four things about this split are worth noting.
+Five things about this split are worth noting.
 
-**The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers. `thunky --dump-types main.þ` prints the same lines for a module written without them.
+**The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers.
 
-**The entry point is named `evalLine`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
+**The `!` says the module can crash.** `apply!` crashes on a stack underflow and on an unknown operator (through `maybe.value!`), `step!` calls it, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each: a module binding that can reach `crash` is named with a `!`, so `main.þ` cannot call `rpn.evalLine!` without seeing that it may stop the program. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
+
+**The entry point is named `evalLine!`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
 
 **`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `list.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
 
-**The module has no idea input exists.** `rpn.evalLine` takes a string and returns a number. It can be tested from a `show` at the top level, called from a web front end, or driven from a file — and `main.þ` is the only thing that has to change. That separation is worth more than the line count suggests.
+**The module has no idea input exists.** `rpn.evalLine!` takes a string and returns a number. It can be tested from a `show` at the top level, called from a web front end, or driven from a file — and `main.þ` is the only thing that has to change. That separation is worth more than the line count suggests.
 
 ---
 
@@ -413,12 +415,12 @@ let
     ["^", flip pow]; ["%", flip mod]
   ],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head!
 in
   show [rpn "2 10 ^", rpn "17 5 %", rpn "3 4 + 2 ^", rpn "2 3 ^ 5 %"]
 ```
@@ -433,7 +435,7 @@ Adding an operator is adding an entry to the table; nothing else in the program 
 
 ### Exercise 15.2 — Reject bad input
 
-`rpn "3 4 + +"` crashes with `stack underflow`, `rpn "3 4 x"` crashes in `maybe.value`, and `rpn "3 4"` quietly returns the wrong element. Write `rpnSafe` that returns `Some v` for a well-formed expression and `None` otherwise, *without* evaluating the bad ones.
+`rpn "3 4 + +"` crashes with `stack underflow`, `rpn "3 4 x"` crashes in `maybe.value!`, and `rpn "3 4"` quietly returns the wrong element. Write `rpnSafe` that returns `Some v` for a well-formed expression and `None` otherwise, *without* evaluating the bad ones.
 
 An expression is well formed when every token is a number or a known operator, and the stack depth — which rises by one per number and falls by one per operator — is at least 1 after every token and exactly 1 at the end. `scanl` gives you the depth after each token in one pass.
 
@@ -448,7 +450,7 @@ let
 
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value) a b) rest,
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
@@ -457,11 +459,11 @@ let
   valid = toks ->
     let depths = scanl (d -> tok -> if (isNumber tok) (add 1 d) (sub 1 d)) 0 toks in
       and (allMatch known toks)
-        (and (tail depths > allMatch (gte 1)) (eq 1 (last depths))),
+        (and (tail! depths > allMatch (gte 1)) (eq 1 (last! depths))),
 
   rpnSafe = s ->
     let toks = s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)) in
-      maybe.when (and (gt 0 (length toks)) (valid toks)) (foldl step [] toks > head)
+      maybe.when (and (gt 0 (length toks)) (valid toks)) (foldl step [] toks > head!)
 in
   show [rpnSafe "10 2 - 3 *", rpnSafe "3 4 + +", rpnSafe "3 4", rpnSafe "3 4 x", rpnSafe ""]
 ```

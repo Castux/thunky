@@ -16,6 +16,6 @@ let
 in
 	upFrom 1
 	> filter (n -> gt 500 (divisorCountOfTriangle n))
-	> head
+	> head!
 	> euler.triangle
 	> show

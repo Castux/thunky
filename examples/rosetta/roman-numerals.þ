@@ -15,17 +15,17 @@ let
 
 	encode = n -> if (eq n 0) "" (table
 		> find ([value, symbol] -> lte n value)      -- the largest value <= n
-		> maybe.value
+		> maybe.value!
 		> ([value, symbol] -> prepend symbol (encode (sub value n)))),
 
 	letterValue = c -> table
-		> find ([value, symbol] -> and (eq 1 (length symbol)) (eq c (head symbol)))
+		> find ([value, symbol] -> and (eq 1 (length symbol)) (eq c (head! symbol)))
 		> maybe.mapDefault 0 first,
 
 	-- A letter counts negative when a larger one follows it: IX is -1 + 10.
 	decode = roman -> let values = map letterValue roman in
 		zipWith (current -> next -> if (lt next current) (negate current) current)
-			values (append [0] (tail values))
+			values (append [0] (tail! values))
 		> sum,
 
 	samples = [1; 4; 9; 14; 40; 90; 400; 1990; 2008; 3999]

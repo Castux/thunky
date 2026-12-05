@@ -57,8 +57,8 @@ let
   -- Normalize a shape: translate it to the origin and sort its cells by
   -- [column, row], so equal shapes are structurally equal and deduplicable.
   norm = cells -> let
-      minX = cells > map first > minimum,
-      minY = cells > map second > minimum
+      minX = cells > map first > minimum!,
+      minY = cells > map second > minimum!
     in
       cells > map ([x, y] -> [sub minX x, sub minY y]) > sortWith ltPair,
 
@@ -97,7 +97,7 @@ let
   -- its right, on free rows of the anchor column; this holds for any shape
   -- height, and only the rows need checking.
   placementFor = r -> cells -> let
-      anchor  = head cells,
+      anchor  = head! cells,
       anchorX = first anchor,
       anchorY = second anchor,
       positions = cells
@@ -107,7 +107,7 @@ let
 
   -- masksOf positions: one 3-bit mask per column from 0 to the rightmost
   -- column, with bit dy set when positions contains [dx, dy].
-  masksOf = positions -> let maxDx = positions > map first > maximum in
+  masksOf = positions -> let maxDx = positions > map first > maximum! in
     rangeIncl 0 maxDx
     > map (dx ->
         positions
@@ -124,7 +124,7 @@ let
   -- others keep all of their orientations.
   pieceEntries = basePieces > mapIndex (i -> cells ->
       let shapes = if (eq 0 i) (fRepresentatives cells) (symmetries cells) in
-        [nth i pieceLetters, placements shapes]),
+        [nth! i pieceLetters, placements shapes]),
 
   -- conflict a b: 1 when the 3-bit masks a and b share a set bit.
   conflictTable = [
@@ -137,7 +137,7 @@ let
     [0;0;1;1;1;1;1;1];
     [0;1;1;1;1;1;1;1]
   ],
-  conflict = a -> b -> conflictTable > nth a > nth b,
+  conflict = a -> b -> conflictTable > nth! a > nth! b,
 
   -- place masks cols: check the columns the piece would occupy and, if they are
   -- all free and inside the board, return the updated board.  A passing
@@ -179,7 +179,7 @@ let
         pickEach remaining
         > flatMap ([[letter, byRow], restPieces] ->
             byRow
-            > nth r
+            > nth! r
             > flatMap (masks ->
                 place masks cols
                 > maybe.mapDefault [] (updatedCols ->

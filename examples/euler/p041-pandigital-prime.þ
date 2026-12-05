@@ -18,5 +18,5 @@ in
 	[7; 4]                                 -- the only lengths whose digit sum is not a multiple of 3
 	> flatMap pandigitalsOfLength
 	> find euler.isPrime
-	> maybe.value
+	> maybe.value!
 	> show

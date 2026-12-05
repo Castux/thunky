@@ -30,11 +30,11 @@ andThen = f -> {
 	Some x -> f x
 },
 
--- value m: the value in Some x; crashes on None.
-value : Maybe a -> a,
-value = {
+-- value! m: the value in Some x; crashes on None.
+value! : Maybe a -> a,
+value! = {
 	Some x -> x,
-	None -> crash "maybe.value: None"
+	None -> crash "value!: None"
 },
 
 default : a -> Maybe a -> a,

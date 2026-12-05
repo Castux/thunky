@@ -53,30 +53,30 @@ merge = cmp -> h1 -> h2 -> [h1, h2] > {
 insert : (a -> a -> Bool) -> a -> Heap a -> Heap a,
 insert = cmp -> x -> h -> merge cmp (singleton x) h, -- insert x into heap h ($O(\log n)$)
 
--- top h: return the root value; crashes on empty heap.
-top : Heap a -> a,
-top = {
+-- top! h: the root value; crashes on an empty heap.
+top! : Heap a -> a,
+top! = {
 	Node _ value _ _ -> value,
-	Leaf -> crash "heap.top: empty heap"
+	Leaf -> crash "top!: empty heap"
 },
 
--- topSafe h: return Some value for the root, or None if empty.
-topSafe : Heap a -> Maybe a,
-topSafe = {
+-- top h: Some value at the root, or None if the heap is empty.
+top : Heap a -> Maybe a,
+top = {
 	Leaf -> None,
 	Node _ value _ _ -> Some value
 },
 
--- pop cmp h: remove the root and return the new heap; crashes on empty heap ($O(\log n)$).
-pop : (a -> a -> Bool) -> Heap a -> Heap a,
-pop = cmp -> {
+-- pop! cmp h: remove the root and return the new heap; crashes on empty heap ($O(\log n)$).
+pop! : (a -> a -> Bool) -> Heap a -> Heap a,
+pop! = cmp -> {
 	Node _ _ left right -> merge cmp left right,
-	Leaf -> crash "heap.pop: empty heap"
+	Leaf -> crash "pop!: empty heap"
 },
 
--- popSafe cmp h: return Some (new heap) after removing the root, or None if empty.
-popSafe : (a -> a -> Bool) -> Heap a -> Maybe (Heap a),
-popSafe = cmp -> {
+-- pop cmp h: Some heap without its root, or None if the heap is empty.
+pop : (a -> a -> Bool) -> Heap a -> Maybe (Heap a),
+pop = cmp -> {
 	Leaf -> None,
 	Node _ _ left right -> Some (merge cmp left right)
 },

@@ -29,61 +29,74 @@ length = {
 	List _ t -> succ (length t)
 },
 
--- head l: first element of a non-empty list
-head : List a -> a,
+-- Accessors. Each comes in two forms: the total one returns a Maybe, and the
+-- partial one, marked with `!`, crashes with a message on the empty list (see
+-- the `!` rule in LANGUAGE.md §8). The `…Or` family below takes a default.
+
+-- head l: Some first element, or None for the empty list
+head : List a -> Maybe a,
 head = {
-	List h _ -> h,
-	Empty -> crash "head: empty list"
-},
-
--- tail l: everything but the first element of a non-empty list
-tail : List a -> List a,
-tail = {
-	List _ t -> t,
-	Empty -> crash "tail: empty list"
-},
-
-headSafe : List a -> Maybe a,
-headSafe = {
 	Empty -> None,
 	List h _ -> Some h
 },
 
-tailSafe : List a -> Maybe (List a),
-tailSafe = {
+-- head! l: the first element of a non-empty list
+head! : List a -> a,
+head! = {
+	List h _ -> h,
+	Empty -> crash "head!: empty list"
+},
+
+-- tail l: Some list of all elements but the first, or None for the empty list
+tail : List a -> Maybe (List a),
+tail = {
 	Empty -> None,
 	List _ t -> Some t
 },
 
--- last l: last element of a non-empty list
-last : List a -> a,
+-- tail! l: everything but the first element of a non-empty list
+tail! : List a -> List a,
+tail! = {
+	List _ t -> t,
+	Empty -> crash "tail!: empty list"
+},
+
+-- last l: Some last element, or None for the empty list
+last : List a -> Maybe a,
 last = {
-	List x Empty -> x,
-	List _ t -> last t,
-	Empty -> crash "last: empty list"
-},
-
--- The safe wrappers hand the partial accessor the cell they just matched, named
--- with `as`: the value is visibly non-empty, which is the same reason the reader
--- has for believing the call is safe.
-lastSafe : List a -> Maybe a,
-lastSafe = {
 	Empty -> None,
-	List _ _ as l -> Some (last l)
+	List x Empty -> Some x,
+	List _ t -> last t
 },
 
--- init l: everything but the last element of a non-empty list
-init : List a -> List a,
+-- last! l: the last element of a non-empty list
+last! : List a -> a,
+last! = l -> last l > {
+	Some x -> x,
+	None -> crash "last!: empty list"
+},
+
+-- init l: Some list of all elements but the last, or None for the empty list
+init : List a -> Maybe (List a),
 init = {
-	List _ Empty -> [],
-	List h t -> List h (init t),
-	Empty -> crash "init: empty list"
+	Empty -> None,
+	List _ _ as l -> Some (initCell l)
 },
 
-initSafe : List a -> Maybe (List a),
-initSafe = {
-	Empty -> None,
-	List _ _ as l -> Some (init l)
+-- initCell: init of a non-empty list, as a lazy copy (the empty case cannot
+-- be reached from init and init!, which match a cell first).
+initCell : List a -> List a,
+initCell = {
+	List _ Empty -> [],
+	List h t -> List h (initCell t),
+	Empty -> []
+},
+
+-- init! l: everything but the last element of a non-empty list
+init! : List a -> List a,
+init! = {
+	List _ _ as l -> initCell l,
+	Empty -> crash "init!: empty list"
 },
 
 -- uncons l: the head and tail together, or None if empty. The total destructor
@@ -99,9 +112,9 @@ uncons = {
 -- hand — `headOr 0 x` says what `if (isEmpty x) 0 (head x)` says, but states the
 -- requirement once instead of twice.
 headOr : a -> List a -> a,
-headOr = def -> headSafe *> default def,
+headOr = def -> head *> default def,
 lastOr : a -> List a -> a,
-lastOr = def -> lastSafe *> default def,
+lastOr = def -> last *> default def,
 
 -- tails l: all successive suffixes of a list
 tails : List a -> List (List a),
@@ -246,7 +259,7 @@ flatMap = f -> map f *> flatten,
 
 -- find p l: first element of l matching predicate p (returns a Maybe)
 find : (a -> Bool) -> List a -> Maybe a,
-find = p -> filter p *> headSafe,
+find = p -> filter p *> head,
 
 -- findIndex p l: index of first element of l matching predicate p (returns a Maybe)
 findIndex : (a -> Bool) -> List a -> Maybe Number,
@@ -549,7 +562,7 @@ splitOneWith = f -> l ->
 		[Empty, _] -> None,
 		[matched, rest] -> Some [left, matched, rest]
 	}) >
-	headSafe,
+	head,
 
 -- splitWith f l: split on all runs satisfying f; the parts between them
 splitWith : (a -> Bool) -> List a -> List (List a),
@@ -586,10 +599,17 @@ contains : a -> List a -> Bool,
 contains = elem -> anyMatch (equal elem), -- True if the list contains elem
 
 -- maximum l: largest element in list l (crashes on empty list)
-maximum : List Number -> Number,
+maximum : List Number -> Maybe Number,
 maximum = {
+	Empty -> None,
+	List h t -> Some (foldlStrict max h t)
+},
+
+-- maximum! l: largest element of a non-empty list
+maximum! : List Number -> Number,
+maximum! = {
 	List h t -> foldlStrict max h t,
-	Empty -> crash "maximum: empty list"
+	Empty -> crash "maximum!: empty list"
 },
 
 -- maximumOr def l: largest element, or def for the empty list. Note this is not
@@ -601,11 +621,18 @@ maximumOr = def -> {
 	List h t -> foldlStrict max h t
 },
 
--- minimum l: smallest element in list l (crashes on empty list)
-minimum : List Number -> Number,
+-- minimum l: Some smallest element, or None for the empty list
+minimum : List Number -> Maybe Number,
 minimum = {
+	Empty -> None,
+	List h t -> Some (foldlStrict min h t)
+},
+
+-- minimum! l: smallest element of a non-empty list
+minimum! : List Number -> Number,
+minimum! = {
 	List h t -> foldlStrict min h t,
-	Empty -> crash "minimum: empty list"
+	Empty -> crash "minimum!: empty list"
 },
 
 -- minimumOr def l: smallest element, or def for the empty list
@@ -615,24 +642,27 @@ minimumOr = def -> {
 	List h t -> foldlStrict min h t
 },
 
--- nth n l: zero-based index into list l.
---
--- Partial in a different way from head. head's requirement is about the shape of
--- its argument, and matching a cell settles it; nth's is a relation between n and
--- the length, which the argument alone cannot show — `nth 0 [1]` works and
--- `nth 5 [1]` does not, for lists of the same shape. So every caller carries the
--- requirement. Reach for nthSafe or nthOr instead unless the index is already
--- known to be in range for a reason of your own.
-nth : Number -> List a -> a,
+-- nth n l: Some element at zero-based index n, or None if the list is shorter.
+nth : Number -> List a -> Maybe a,
 nth = n -> drop n *> head,
 
--- nthSafe n l: the element at index n, or None if the list is shorter.
-nthSafe : Number -> List a -> Maybe a,
-nthSafe = n -> drop n *> headSafe,
+-- nth! n l: the element at zero-based index n.
+--
+-- Partial in a different way from head!. head!'s requirement is about the shape
+-- of its argument, and matching a cell settles it; nth!'s is a relation between
+-- n and the length, which the argument alone cannot show — `nth! 0 [1]` works
+-- and `nth! 5 [1]` does not, for lists of the same shape. So every caller
+-- carries the requirement. Reach for nth or nthOr instead unless the index is
+-- already known to be in range for a reason of your own.
+nth! : Number -> List a -> a,
+nth! = n -> l -> drop n l > {
+	List h _ -> h,
+	Empty -> crash "nth!: index out of range"
+},
 
 -- nthOr def n l: the element at index n, or def if the list is shorter.
 nthOr : a -> Number -> List a -> a,
-nthOr = def -> n -> nthSafe n *> default def,
+nthOr = def -> n -> nth n *> default def,
 
 -- nub l: remove duplicates, keeping only the first occurrence of each value.
 -- O(n^2) comparisons with equal, but lazy and order-preserving; hashmap.nub is

@@ -54,8 +54,8 @@ let
 
 	search = visited -> frontier -> frontier > {
 		Leaf -> [],
-		h -> heap.top h > ([dist, node, path] ->
-			let rest = heap.pop byDistance h in
+		h -> heap.top! h > ([dist, node, path] ->
+			let rest = heap.pop! byDistance h in
 				if (table.containsKey node visited)
 					(search visited rest)
 					(let

@@ -33,5 +33,5 @@ in
 	range 0 size
 	> flatMap (y -> range 0 size
 		> flatMap (x -> directions > map (runProduct x y)))
-	> maximum
+	> maximum!
 	> show

@@ -39,7 +39,7 @@ let
 
 	key = [0; 1; 2] > map bestLetter,
 
-	plain = codes > mapIndex (i -> c -> xor c (nth (mod 3 i) key))
+	plain = codes > mapIndex (i -> c -> xor c (nth! (mod 3 i) key))
 in
 	[
 		flatten ["key: "; key];

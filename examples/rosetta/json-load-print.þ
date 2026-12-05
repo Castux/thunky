@@ -15,7 +15,7 @@ let
 		' "counts": {"builtins": 24, "modules": 12}}'
 	],
 
-	value = json.parse document > maybe.value,
+	value = json.parse document > maybe.value!,
 
 	-- Recursive descent over an unknown document: add up every number in it.
 	total = { JNumber n -> n,
@@ -43,5 +43,5 @@ in
 		json.stringifyPretty 2 built;
 		"";
 		flatten ["round trip identical: ";
-			string (equal (json.parse (json.stringify value) > maybe.value) value)]
+			string (equal (json.parse (json.stringify value) > maybe.value!) value)]
 	] > writeList

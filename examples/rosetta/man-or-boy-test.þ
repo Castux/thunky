@@ -66,5 +66,5 @@ in
 	rangeIncl 0 10
 	> map (k -> let got = manOrBoy k in flatten [
 		"k = "; padLeft 2 space (string k); " -> "; padLeft 4 space (string got);
-		if (eq got (nth k expected)) "" (prepend "  EXPECTED " (string (nth k expected)))])
+		if (eq got (nth! k expected)) "" (prepend "  EXPECTED " (string (nth! k expected)))])
 	> writeList

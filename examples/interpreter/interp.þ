@@ -64,7 +64,7 @@ let
 	bindingsOf = name -> origin -> source -> parse.parseModule origin source > {
 		Ok [imports, decls] _ ->
 			let
-				items = eval.declarations name inner decls,
+				items = eval.declarations! name inner decls,
 				inner = eval.bindAll items (environmentFor imports)
 			in items,
 		Err message offset ->
@@ -107,7 +107,7 @@ let
 			-- Rendering the result to full normal form is what runs the program:
 			-- any output it produces on the way happens first, as it would
 			-- natively.
-			value.renderFull (eval.expression (environmentFor imports) body),
+			value.renderFull (eval.expression! (environmentFor imports) body),
 		Err message offset -> lex.lineColumn mainSource offset > ([line, column] ->
 			write (format "parse error at line %s, column %s: %s"
 				[string line; string column; message]))

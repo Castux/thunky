@@ -17,7 +17,7 @@ let
 			probe = low -> high -> if (lt low high) None
 				(let
 					middle = div 2 (add low high),
-					value  = nth middle items
+					value  = nth! middle items
 				in
 					if (eq value target)   (Some middle)
 					< if (lt target value) (probe (succ middle) high)  -- lt t v: v < t, go right

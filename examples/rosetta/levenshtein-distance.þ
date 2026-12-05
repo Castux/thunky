@@ -13,16 +13,16 @@ import core, list, math, text in
 let
 	nextRow = target -> above -> ca ->
 		let
-			leading = succ (head above),
+			leading = succ (head! above),
 
 			cell = row -> [cb, diagonal, up] ->
 				let substitution = add diagonal (if (eq ca cb) 0 1) in
-					List (min (min (succ (head row)) (succ up)) substitution) row
+					List (min (min (succ (head! row)) (succ up)) substitution) row
 		in
-			foldl cell [leading] (zip3 target above (tail above)) > reverse,
+			foldl cell [leading] (zip3 target above (tail! above)) > reverse,
 
 	distance = source -> target ->
-		foldl (nextRow target) (rangeIncl 0 (length target)) source > last,
+		foldl (nextRow target) (rangeIncl 0 (length target)) source > last!,
 
 	pairs = [
 		["kitten", "sitting"];

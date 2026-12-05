@@ -1,0 +1,6 @@
+import list in
+module
+
+first = { List x _ -> x, Empty -> crash "first: empty" },
+second = l -> head! (tail! l),
+safe! = l -> length l

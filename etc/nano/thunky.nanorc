@@ -21,7 +21,7 @@ color cyan "\<(let|in|module|import|type|alias|as)\>"
 color brightblue "\<[A-Z][A-Za-z0-9_]*\>"
 
 # Built-in functions
-color magenta "\<(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash)\>"
+color magenta "\<(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash|unreachable)\>"
 
 # Numeric literals (integer and fractional)
 color yellow "\<[0-9]+(\.[0-9]+)?\>"
@@ -34,3 +34,6 @@ color white "[][(){}]"
 
 # Punctuation
 color white "[=,;.:]"
+
+# Partial functions: a trailing ! (they can crash)
+color brightred "\<[a-z_][a-zA-Z0-9_]*!"

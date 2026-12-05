@@ -138,7 +138,7 @@ var KnownBuiltins = []string{
 	"add", "sub", "mul", "div", "fdiv", "mod", "fmod", "pow", "sqrt",
 	"eq", "lt", "lte", "gte", "gt", "neq",
 	"eval", "peek", "show", "write", "bwrite", "equal", "string", "hash", "stdin", "bstdin",
-	"seq", "crash",
+	"seq", "crash", "unreachable",
 }
 
 func (r *Resolver) errorf(msg string, pos source.SourcePos) {

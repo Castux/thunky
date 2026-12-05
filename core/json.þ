@@ -67,7 +67,7 @@ get = key -> {
 -- at index value: the element at a zero-based index of an array, or None.
 at : Number -> Json -> Maybe Json,
 at = index -> {
-	JArray items -> if (gte 0 index) (items > drop index > headSafe) None,
+	JArray items -> if (gte 0 index) (items > drop index > head) None,
 	_ -> None
 },
 

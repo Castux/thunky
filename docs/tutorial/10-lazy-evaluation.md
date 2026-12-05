@@ -110,7 +110,7 @@ The most elegant use of laziness is a **self-referential definition**: a value t
 
 ```
 import list in
-let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail fibonacci)) in
+let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail! fibonacci)) in
   fibonacci > list.take 10 > show
 ```
 
@@ -383,7 +383,7 @@ Or the self-referential version:
 import list in
 let
   nats    = list.upFrom 1,
-  triNums = list.prepend [1] (list.zipWith add (list.tail nats) triNums)
+  triNums = list.prepend [1] (list.zipWith add (list.tail! nats) triNums)
 in
   triNums > list.take 10 > show
 ```
@@ -405,7 +405,7 @@ let
   divBy    = d -> x -> eq 0 (mod d x),
   isDivBy77 = x -> and (divBy 7 x) (divBy 11 x)
 in
-  list.upFrom 1 > list.filter isDivBy77 > list.head > show
+  list.upFrom 1 > list.filter isDivBy77 > list.head! > show
 ```
 
 Output: `77`
@@ -458,8 +458,8 @@ Lazy stream (fast — each element computed once):
 
 ```
 import list in
-let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail fibonacci)) in
-  fibonacci > list.nth 35 > show
+let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail! fibonacci)) in
+  fibonacci > list.nth! 35 > show
 ```
 
 Output: `14930352`

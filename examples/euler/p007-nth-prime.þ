@@ -14,4 +14,4 @@ let
 		> takeWhile (lte (sqrt n))
 		> noneMatch (p -> eq 0 (mod p n))
 in
-	nth 10000 primes > show
+	nth! 10000 primes > show

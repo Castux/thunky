@@ -22,7 +22,7 @@ let
 		[[]]
 		(rangeIncl lowest 9 > flatMap (d -> multisets (pred size) d > map (prepend [d]))),
 
-	factorialSum = map (d -> nth d digitFactorials) *> sum,
+	factorialSum = map (d -> nth! d digitFactorials) *> sum,
 
 	-- A multiset qualifies when the sum it produces is itself made of those
 	-- digits. Single-digit sums are excluded by the problem statement.

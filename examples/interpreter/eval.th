@@ -56,8 +56,8 @@ insert = table -> [name, item] -> hashmap.set name item table,
 -- Constructors live in the same map as values: an uppercase initial keeps the
 -- two apart. `module.name` is bound under that very name alongside the
 -- unqualified one, so a qualified reference is an ordinary lookup too.
-lookupIn : Env -> String -> Value,
-lookupIn = env -> name -> env > { Env locals table ->
+lookupIn! : Env -> String -> Value,
+lookupIn! = env -> name -> env > { Env locals table ->
 	locals > find ([bound, _] -> equal bound name) > {
 		Some [_, item] -> item,
 		None -> hashmap.get name table > default (crash (prepend "unbound name " name))
@@ -69,26 +69,26 @@ lookupIn = env -> name -> env > { Env locals table ->
 -- match pattern subject env: the extended environment, or None. A name pattern
 -- forces nothing; the others force only as far as the shape they test.
 
-match : Pattern -> Value -> Env -> Maybe Env,
-match = pattern -> subject -> env -> pattern > {
+match! : Pattern -> Value -> Env -> Maybe Env,
+match! = pattern -> subject -> env -> pattern > {
 	PVar name -> Some (bind name subject env),
 	PWildcard -> Some env,
 	PNumber n -> if (isNumber n subject) (Some env) None,
 	PTuple patterns -> subject > {
-		VTuple items -> matchAll patterns items env,
+		VTuple items -> matchAll! patterns items env,
 		_ -> None
 	},
-	PAs inner name -> match inner subject (bind name subject env),
-	PCon name patterns -> matchConstructor (lookupIn env name) patterns subject env
+	PAs inner name -> match! inner subject (bind name subject env),
+	PCon name patterns -> matchConstructor! (lookupIn! env name) patterns subject env
 },
 
 isNumber : Number -> Value -> Bool,
 isNumber = wanted -> { VNumber n -> eq wanted n, _ -> False },
 
-matchAll : List Pattern -> List Value -> Env -> Maybe Env,
-matchAll = patterns -> items -> env -> [patterns, items] > {
+matchAll! : List Pattern -> List Value -> Env -> Maybe Env,
+matchAll! = patterns -> items -> env -> [patterns, items] > {
 	[List pattern morePatterns, List item moreItems] ->
-		match pattern item env > maybe.andThen (matchAll morePatterns moreItems),
+		match! pattern item env > maybe.andThen (matchAll! morePatterns moreItems),
 	[Empty, Empty] -> Some env,
 	_ -> None
 },
@@ -97,37 +97,37 @@ matchAll = patterns -> items -> env -> [patterns, items] > {
 -- lambda was written in: what the name is bound to says how to match it. The
 -- builtin module's list constructors are the list cells, and any other constructor
 -- (booleans included) is recognised by its identity.
-matchConstructor : Value -> List Pattern -> Value -> Env -> Maybe Env,
-matchConstructor = constructor -> patterns -> subject -> env -> constructor > {
+matchConstructor! : Value -> List Pattern -> Value -> Env -> Maybe Env,
+matchConstructor! = constructor -> patterns -> subject -> env -> constructor > {
 	VNumber n -> if (isNumber n subject) (Some env) None,
 	VEmpty -> subject > { VEmpty -> Some env, _ -> None },
 	VListCell _ -> subject > {
-		VCons h t -> matchAll patterns [h; t] env,
+		VCons h t -> matchAll! patterns [h; t] env,
 		_ -> None
 	},
-	VData wanted _ -> matchData wanted patterns subject env,
-	VConstructor wanted _ -> matchData wanted patterns subject env,
+	VData wanted _ -> matchData! wanted patterns subject env,
+	VConstructor wanted _ -> matchData! wanted patterns subject env,
 	_ -> crash "a constructor pattern names something that is not a constructor"
 },
 
-matchData : Constructor -> List Pattern -> Value -> Env -> Maybe Env,
-matchData = wanted -> patterns -> subject -> env -> [wanted, subject] > {
+matchData! : Constructor -> List Pattern -> Value -> Env -> Maybe Env,
+matchData! = wanted -> patterns -> subject -> env -> [wanted, subject] > {
 	[Constructor _ _ identity, VData (Constructor _ _ found) fields] ->
-		if (eq identity found) (matchAll patterns fields env) None,
+		if (eq identity found) (matchAll! patterns fields env) None,
 	_ -> None
 },
 
 -- --- application ----------------------------------------------------------
 
-apply : Value -> Value -> Value,
-apply = function -> argument -> function > {
-	VClosure cases env -> applyCases cases env argument,
+apply! : Value -> Value -> Value,
+apply! = function -> argument -> function > {
+	VClosure cases env -> applyCases! cases env argument,
 	VPrimitive primitive arity collected ->
-		gather arity collected argument (runPrimitive primitive) (VPrimitive primitive arity),
+		gather arity collected argument (runPrimitive! primitive) (VPrimitive primitive arity),
 	VConstructor constructor collected -> constructor > { Constructor _ arity _ ->
 		gather arity collected argument (VData constructor) (VConstructor constructor) },
 	VListCell collected ->
-		gather 2 collected argument (fields -> VCons (head fields) (nth 1 fields)) VListCell,
+		gather 2 collected argument (fields -> VCons (head! fields) (nth! 1 fields)) VListCell,
 	_ -> crash "applied a value that is not a function"
 },
 
@@ -139,11 +139,11 @@ gather = arity -> collected -> argument -> saturated -> partial ->
 	let gathered = append [argument] collected in
 		if (eq arity (length gathered)) (saturated gathered) (partial gathered),
 
-applyCases : List [Pattern, Expr] -> Env -> Value -> Value,
-applyCases = cases -> env -> argument -> cases > {
+applyCases! : List [Pattern, Expr] -> Env -> Value -> Value,
+applyCases! = cases -> env -> argument -> cases > {
 	Empty -> crash "no case of the lambda matched its argument",
-	List [pattern, body] rest -> match pattern argument env
-		> mapDefault (applyCases rest env argument) (extended -> expression extended body)
+	List [pattern, body] rest -> match! pattern argument env
+		> mapDefault (applyCases! rest env argument) (extended -> expression! extended body)
 },
 
 -- --- evaluation -----------------------------------------------------------
@@ -154,44 +154,44 @@ applyCases = cases -> env -> argument -> cases > {
 -- application of *this* function and silently did nothing — no output, no
 -- error. Finding 12 again, reached through a module this time.
 
-expression : Env -> Expr -> Value,
-expression = env -> {
+expression! : Env -> Expr -> Value,
+expression! = env -> {
 	ENumber n -> VNumber n,
-	EString s -> listValue env (map VNumber s),
-	EVar name -> lookupIn env name,
-	EQualified unit name -> lookupIn env (flatten [unit; "."; name]),
-	ECon name -> lookupIn env name,
-	ETuple items -> VTuple (map (expression env) items),
-	EList items -> listValue env (map (expression env) items),
+	EString s -> listValue! env (map VNumber s),
+	EVar name -> lookupIn! env name,
+	EQualified unit name -> lookupIn! env (flatten [unit; "."; name]),
+	ECon name -> lookupIn! env name,
+	ETuple items -> VTuple (map (expression! env) items),
+	EList items -> listValue! env (map (expression! env) items),
 	ELambda cases -> VClosure cases env,
 	-- The argument is passed unevaluated: this single line is where the
 	-- object language's laziness comes from.
-	EApply f a -> apply (expression env f) (expression env a),
-	ELet decls body -> expression (letEnv env decls) body,
+	EApply f a -> apply! (expression! env f) (expression! env a),
+	ELet decls body -> expression! (letEnv! env decls) body,
 	EWildcard -> crash "_ is a pattern, not an expression",
 	EAs _ name -> crash (prepend "as is only for patterns: as " name)
 },
 
 -- A list or string literal means the builtin module's `List` and `Empty`
 -- wherever it is written: the qualified names, which no declaration shadows.
-listValue : Env -> List Value -> Value,
-listValue = env -> items -> let cell = lookupIn env "builtin.List" in
-	foldr (item -> rest -> apply (apply cell item) rest) (lookupIn env "builtin.Empty") items,
+listValue! : Env -> List Value -> Value,
+listValue! = env -> items -> let cell = lookupIn! env "builtin.List" in
+	foldr (item -> rest -> apply! (apply! cell item) rest) (lookupIn! env "builtin.Empty") items,
 
 -- The knot: every binding is evaluated in the environment that contains them
 -- all, including itself. Laziness makes the definition legal and memoisation
 -- makes it efficient.
-letEnv : Env -> List Decl -> Env,
-letEnv = outer -> decls ->
-	let inner = bindAll (declarations "" inner decls) outer
+letEnv! : Env -> List Decl -> Env,
+letEnv! = outer -> decls ->
+	let inner = bindAll (declarations! "" inner decls) outer
 	in inner,
 
 -- declarations unit env decls: what a binding list binds, evaluated in env. The
 -- names come from the parse alone, so the list can be built — and bound —
 -- before env exists, which is what lets env be the environment it goes into.
-declarations : String -> Env -> List Decl -> List [String, Value],
-declarations = unit -> env -> flatMap {
-	Binding name expr -> [[name, expression env expr]],
+declarations! : String -> Env -> List Decl -> List [String, Value],
+declarations! = unit -> env -> flatMap {
+	Binding name expr -> [[name, expression! env expr]],
 	TypeDecl typeName constructors -> constructorValues unit typeName constructors
 },
 
@@ -222,7 +222,7 @@ primitives = [
 	["gte", Gte, 2]; ["gt", Gt, 2]; ["neq", Neq, 2]; ["equal", Equal, 2];
 	["seq", Seq, 2]; ["eval", Eval, 1]; ["peek", Peek, 1]; ["show", Show, 1];
 	["write", Write, 1]; ["bwrite", Bwrite, 1]; ["string", ToString, 1];
-	["hash", Hash, 1]; ["crash", Crash, 1]
+	["hash", Hash, 1]; ["crash", Crash, 1]; ["unreachable", Unreachable, 1]
 ],
 
 -- builtins: each builtin's name and its value, with no arguments gathered yet.
@@ -234,13 +234,13 @@ builtins = primitives > map ([name, primitive, arity] -> [name, VPrimitive primi
 -- `add 1 2` was right, while `sub 1 n` quietly computed 1 - n, so a countdown
 -- ran away from its base case instead of toward it. It surfaced as 92,000
 -- evaluations of a three-step recursion.
-runPrimitive : Primitive -> List Value -> Value,
-runPrimitive = primitive -> arguments ->
+runPrimitive! : Primitive -> List Value -> Value,
+runPrimitive! = primitive -> arguments ->
 	let
-		one = head arguments,
-		two = nth 1 arguments,
-		arithmetic = operation -> number (operation (numberOf one) (numberOf two)),
-		comparison = operation -> truth (operation (numberOf one) (numberOf two))
+		one = head! arguments,
+		two = nth! 1 arguments,
+		arithmetic = operation -> number (operation (numberOf! one) (numberOf! two)),
+		comparison = operation -> truth (operation (numberOf! one) (numberOf! two))
 	in primitive > {
 		Add      -> arithmetic add,
 		Sub      -> arithmetic sub,
@@ -250,7 +250,7 @@ runPrimitive = primitive -> arguments ->
 		Mod      -> arithmetic mod,
 		Fmod     -> arithmetic fmod,
 		Pow      -> arithmetic pow,
-		Sqrt     -> number (sqrt (numberOf one)),
+		Sqrt     -> number (sqrt (numberOf! one)),
 		Eq       -> comparison eq,
 		Lt       -> comparison lt,
 		Lte      -> comparison lte,
@@ -266,16 +266,17 @@ runPrimitive = primitive -> arguments ->
 		Eval     -> seq (eval (renderFull one)) one,
 		Peek     -> seq (write (eval (renderPeek one))) one,
 		Show     -> seq (write (eval (renderFull one))) one,
-		Write    -> seq (write (textOf one)) one,
-		Bwrite   -> seq (bwrite (textOf one)) one,
+		Write    -> seq (write (textOf! one)) one,
+		Bwrite   -> seq (bwrite (textOf! one)) one,
 		ToString -> fromText (renderFull one),
 		Hash     -> number (hash (renderFull one)),
-		Crash    -> crash (textOf one)
+		Crash    -> crash (textOf! one),
+		Unreachable -> crash (prepend "reached the unreachable: " (textOf! one))
 	},
 
-numberOf : Value -> Number,
-numberOf = { VNumber n -> n, _ -> crash "expected a number" },
+numberOf! : Value -> Number,
+numberOf! = { VNumber n -> n, _ -> crash "expected a number" },
 
 -- textOf: a list value of code points, as host text, for `write`.
-textOf : Value -> String,
-textOf = listItems *> map numberOf
+textOf! : Value -> String,
+textOf! = listItems *> map numberOf!

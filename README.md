@@ -128,7 +128,7 @@ let
   primes  = upFrom 2 > filter isPrime,    -- lazy infinite stream of primes
 
   -- Fibonacci as a self-referential lazy stream (laziness makes this safe)
-  fibs = prepend [1; 1] (zipWith add fibs (tail fibs)),
+  fibs = prepend [1; 1] (zipWith add fibs (tail! fibs)),
 
   -- Insertion sort: one case per constructor of List, foldr to build the result
   insert : Number -> List Number -> List Number,

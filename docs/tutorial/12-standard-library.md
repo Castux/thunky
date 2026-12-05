@@ -238,7 +238,7 @@ in
 Many standard library functions return maybes:
 
 - `list.find p xs` — `Some x` for the first match, or `None`
-- `list.headSafe xs`, `list.tailSafe xs`, etc.
+- `list.head xs`, `list.tail xs`, `list.nth n xs`, etc. (their `!` forms crash instead)
 - `list.lookup key assoc` — `Some value` or `None`
 - `table.get key t`, `hashmap.get key m`, `json.parse s` — `Some value` or `None`
 
@@ -674,7 +674,7 @@ let
   h = [5; 2; 8; 1; 9; 3] > heap.fromList gt    -- min-heap (gt comparator)
 in
   show [
-    heap.top h,                    -- 1 (minimum)
+    heap.top! h,                    -- 1 (minimum)
     heap.toList gt h,              -- [1; 2; 3; 5; 8; 9]
     heap.sortAsc [5; 2; 8; 1; 9]  -- [1; 2; 5; 8; 9]
   ]
@@ -734,10 +734,10 @@ can fail, which is why `maybe.value` appears twice here.
 
 ```
 import maybe, json, text in
-let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > maybe.value in
+let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > maybe.value! in
 [
-  json.path [Key "name"] doc > maybe.value > json.stringify;              -- "Ada"
-  json.path [Key "scores"; Index 1] doc > maybe.value > json.stringify    -- 9
+  json.path [Key "name"] doc > maybe.value! > json.stringify;              -- "Ada"
+  json.path [Key "scores"; Index 1] doc > maybe.value! > json.stringify    -- 9
 ] > text.unlines > write
 ```
 

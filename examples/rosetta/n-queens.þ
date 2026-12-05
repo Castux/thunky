@@ -33,5 +33,5 @@ in
 	flatten [
 		[format "%s solutions for %s queens; the first is"
 			[string (length solutions); string size]];
-		render (head solutions)
+		render (head! solutions)
 	] > writeList

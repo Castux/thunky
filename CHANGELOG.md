@@ -37,6 +37,15 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   true wildcard that binds nothing.
 - `--dump-types` prints every binding's type as signature lines; the
   playground's "Show types" does the same.
+- **The `!` mark for partial functions**: a module binding that can reach
+  `crash` must be named with a trailing `!`, and a `!` name must be able to;
+  the compiler checks both. New builtin `unreachable`, a crash that does not
+  propagate the mark, for cases a coverage check cannot rule out.
+- **Breaking:** the library's accessors are total under their plain names and
+  partial under `!` names: `head`, `tail`, `last`, `init`, `nth`, `maximum`,
+  `minimum` return a `Maybe` (`head!`, … crash); `maybe.value` is
+  `maybe.value!`; `heap.top`/`pop` return a `Maybe` (`top!`, `pop!` crash). The
+  `…Safe` names are gone.
 - **Overloading by type across imports**: imports and the builtin module do
   not shadow one another; a name defined by several is resolved by the type of
   each use, at the end of its binding group (signatures decide), and an
@@ -98,6 +107,11 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 - `hashmap.fromList` is a strict left fold, so a long list no longer nests one
   call deep per pair. For a repeated key the last pair now wins; it used to be
   the first. The reference states the rule.
+
+### Deprecated
+
+- `examples/interpreter` (Thunky in Thunky): no longer kept in step with the
+  language; it does not implement overloading by type.
 
 ### Removed
 

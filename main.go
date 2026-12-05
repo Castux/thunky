@@ -63,7 +63,9 @@ func LexModule(name string) []syntax.Token {
 			path := filepath.Join(dir, name+ext)
 			text, err := os.ReadFile(path)
 			if err == nil {
-				return syntax.LexContent(path, string(text))
+				// Forward slashes on every platform, so diagnostics (and the
+				// golden tests recording them) do not depend on the OS.
+				return syntax.LexContent(filepath.ToSlash(path), string(text))
 			}
 			if !errors.Is(err, fs.ErrNotExist) {
 				fmt.Fprintf(os.Stderr, "Could not read %s: %v\n", path, err)

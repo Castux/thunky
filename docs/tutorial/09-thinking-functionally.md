@@ -473,7 +473,7 @@ with its own tail turns "each element and its successor" into an ordinary
 ```
 import list in
 let xs = [3; 7; 8; 12; 12; 20] in
-  list.zipWith sub xs (list.tail xs) > show
+  list.zipWith sub xs (list.tail! xs) > show
 ```
 
 Output: `[4; 1; 4; 0; 8]`

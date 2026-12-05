@@ -22,12 +22,12 @@ import list in
 module
 
 mean   = xs -> fdiv (length xs) (sum xs),
-median = xs ->
+median! = xs ->
   let
     sorted = sort xs,
     n      = length sorted,
     mid    = div 2 n
-  in nth mid sorted,
+  in nth! mid sorted,
 variance = xs ->
   let
     m  = mean xs,
@@ -242,28 +242,30 @@ variance = xs ->
 stddev : List Number -> Number,
 stddev = xs -> sqrt (variance xs),
 
-median : List Number -> Number,
-median = xs ->
+median! : List Number -> Number,
+median! = xs ->
   let
     sorted = sort xs,
     n      = length sorted,
     mid    = div 2 n
   in
-    nth mid sorted,
+    nth! mid sorted,
 
-mode : List a -> a,
-mode = xs ->
+mode! : List a -> a,
+mode! = xs ->
   let
     withCounts = nub xs > map (x -> [count (equal x) xs, x]),
     best       = foldl
       ([bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx])
-      (head withCounts)
-      (tail withCounts)
+      (head! withCounts)
+      (tail! withCounts)
   in
     second best
 ```
 
-`mode` works on any list, since it only compares elements with `equal`; its signature says so with the type variable `a`.
+`mode!` works on any list, since it only compares elements with `equal`; its signature says so with the type variable `a`.
+
+`median!` and `mode!` end in `!` because they can crash: the median or the mode of an empty list does not exist, and `nth!` and `head!` stop the program on one. The compiler insists on the mark — a module binding that can reach `crash` or another `!` function must carry it, so an importer sees the risk in the name. `mean`, `variance` and `stddev` do not crash on an empty list: `fdiv` by zero gives NaN.
 
 And a program that uses it:
 
@@ -275,9 +277,9 @@ let data = [4; 7; 2; 9; 4; 1; 4; 8; 3; 6] in
 
 show [
   stats.mean   data,
-  stats.median data,
+  stats.median! data,
   stats.stddev data,
-  stats.mode   data
+  stats.mode! data
 ]
 ```
 
@@ -315,10 +317,10 @@ alias Matrix = List (List Number),
 make      : List (List Number) -> Matrix,
 make      = rows -> rows,
 rows      = m -> length m,
-cols      = m -> m > head > length,
-get       = r -> c -> m -> nth c (nth r m),
-row       = r -> nth r,
-col       = c -> map (nth c),
+cols      = m -> m > headOr [] > length,
+get!      = r -> c -> m -> nth! c (nth! r m),
+row!      = r -> nth! r,
+col!      = c -> map (nth! c),
 
 transpose = list.transpose,
 

@@ -14,11 +14,11 @@ let
 	spell = n ->
 		if (gte 1000 n)  "onethousand"
 		< if (gte 100 n) (flatten [
-			nth (pred (div 100 n)) units; "hundred";
+			nth! (pred (div 100 n)) units; "hundred";
 			if (eq 0 (mod 100 n)) "" (prepend "and" (spell (mod 100 n)))])
 		< if (gte 20 n)  (flatten [
-			nth (sub 2 (div 10 n)) tens;
+			nth! (sub 2 (div 10 n)) tens;
 			if (eq 0 (mod 10 n)) "" (spell (mod 10 n))])
-		< nth (pred n) units
+		< nth! (pred n) units
 in
 	rangeIncl 1 1000 > map (spell *> length) > sum > show

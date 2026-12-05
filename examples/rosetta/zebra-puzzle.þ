@@ -63,7 +63,7 @@ let
 	waterHouse = [water, zebra, norwegian, japanese, english, spaniard, ukrainian] -> water,
 	zebraHouse = [water, zebra, norwegian, japanese, english, spaniard, ukrainian] -> zebra,
 
-	answer = head solutions
+	answer = head! solutions
 in
 	[
 		format "%s solution" [string (length solutions)];

@@ -1,0 +1,12 @@
+tests/cases/partial/bad.th:4:1: first can crash (through crash): name it first!
+  (or handle every case; for a case that cannot happen, use unreachable)
+first = { List x _ -> x, Empty -> crash "first: empty" },
+^^^^^
+tests/cases/partial/bad.th:5:1: second can crash (through list.head!): name it second!
+  (or handle every case; for a case that cannot happen, use unreachable)
+second = l -> head! (tail! l),
+^^^^^^
+tests/cases/partial/bad.th:6:1: safe! cannot crash: name it safe
+safe! = l -> length l
+^^^^^
+Type checker found 3 errors

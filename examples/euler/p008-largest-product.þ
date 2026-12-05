@@ -17,5 +17,5 @@ let window = 13 in
 	> map (take window)
 	> filter (w -> eq window (length w))
 	> map product
-	> maximum
+	> maximum!
 	> show

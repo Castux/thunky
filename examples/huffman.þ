@@ -35,7 +35,7 @@ let
 	-- three combinators — no mutable counter anywhere.
 
 	counts = sample > sort > groupBy equal
-		> mapFilter (run -> headSafe run > maybe.fmap (c -> [c, length run])),
+		> mapFilter (run -> head run > maybe.fmap (c -> [c, length run])),
 
 	byWeight = on gt first,           -- min-heap on the weight of a [weight, tree] pair
 
@@ -44,12 +44,12 @@ let
 	initial = counts > map ([c, n] -> [n, Letter c]) > heap.fromList byWeight,
 
 	build = h ->
-		let rest = heap.pop byWeight h in rest > {
-			Leaf -> heap.top h > second,           -- one subtree left: it is the tree
+		let rest = heap.pop! byWeight h in rest > {
+			Leaf -> heap.top! h > second,           -- one subtree left: it is the tree
 			_    -> let
-					a     = heap.top h,
-					b     = heap.top rest,
-					rest2 = heap.pop byWeight rest,
+					a     = heap.top! h,
+					b     = heap.top! rest,
+					rest2 = heap.pop! byWeight rest,
 					node  = [add (first a) (first b), Branch (second a) (second b)]
 				in
 					build (heap.insert byWeight node rest2)

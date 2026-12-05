@@ -1,0 +1,3 @@
+-- first and second can crash but are not marked; safe! is marked but cannot.
+import bad in
+show 0

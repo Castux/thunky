@@ -157,7 +157,7 @@ Two declared types matter everywhere:
   `List`, it is declared in the builtin module.
 - `type Maybe a = None | Some a` — an optional value: `Some x` when there is
   one, `None` when there is not. It is declared in the `maybe` module.
-  `list.headSafe [7; 8]` is `Some 7`, and `list.headSafe []` is `None`.
+  `list.head [7; 8]` is `Some 7`, and `list.head []` is `None`.
 
 A type may have parameters, like `Maybe a` and `List a`: `Some 7` is a
 `Maybe Number`, `Some "x"` a `Maybe String`.

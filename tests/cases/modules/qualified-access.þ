@@ -1,4 +1,4 @@
 -- Qualified module access (module.name), here to prelude modules.
 import list in
 
-show [list.reverse [1; 2; 3], list.length [1; 2; 3; 4], list.head [9; 8; 7]]
+show [list.reverse [1; 2; 3], list.length [1; 2; 3; 4], list.head! [9; 8; 7]]

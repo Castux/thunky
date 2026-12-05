@@ -20,6 +20,6 @@ let
 
 	collapse = row -> below ->
 		zipWith3 (value -> left -> right -> add value (max left right))
-			row below (tail below)
+			row below (tail! below)
 in
-	foldr collapse (last rows) (init rows) > head > show
+	foldr collapse (last! rows) (init! rows) > head! > show

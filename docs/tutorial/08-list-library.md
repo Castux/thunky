@@ -27,9 +27,9 @@ show [
 import list in
 show [
   [1; 2; 3] > list.length,    -- 3
-  [10; 20; 30] > list.head,   -- 10
-  [10; 20; 30] > list.tail,   -- [20; 30]
-  [10; 20; 30] > list.last,   -- 30
+  [10; 20; 30] > list.head!,   -- 10
+  [10; 20; 30] > list.tail!,   -- [20; 30]
+  [10; 20; 30] > list.last!,   -- 30
   [] > list.isEmpty            -- True
 ]
 ```
@@ -88,8 +88,8 @@ import list in
 show [
   [1; 2; 3; 4; 5] > list.sum,       -- 15
   [1; 2; 3; 4; 5] > list.product,   -- 120
-  [3; 1; 4; 1; 5] > list.maximum,   -- 5
-  [3; 1; 4; 1; 5] > list.minimum    -- 1
+  [3; 1; 4; 1; 5] > list.maximum!,   -- 5
+  [3; 1; 4; 1; 5] > list.minimum!    -- 1
 ]
 ```
 
@@ -123,7 +123,7 @@ import list in
 import list in
 show [
   [1; 2; 3; 4] > list.contains 3,    -- True
-  [10; 20; 30] > list.nth 2,         -- 30 (zero-based)
+  [10; 20; 30] > list.nth! 2,         -- 30 (zero-based)
   [1; 2; 4; 5] > list.find (gt 3)    -- Some 4
 ]
 ```
@@ -325,7 +325,7 @@ Output: `165`
 import core, list, text in
 let words = s ->
   s > list.groupBy (a -> b -> equal (text.isSpace a) (text.isSpace b))
-    > list.filter (g -> not (text.isSpace (list.head g)))
+    > list.filter (g -> not (text.isSpace (list.head! g)))
 in
   words "  the quick   brown fox " > list.map write > eval
 ```

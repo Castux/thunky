@@ -199,6 +199,8 @@ Source must be UTF-8. Whitespace separates tokens but is otherwise insignificant
 - **Identifiers** match `[a-zA-Z_][a-zA-Z0-9_]*`. One global rule splits them:
   an identifier with an **uppercase initial** names a type or a constructor,
   everywhere; any other identifier names a value, a module or a type variable.
+  A value name may end in **`!`** (`head!`), the mark of a partial function
+  ([§11](#partial-functions-the--mark)).
 - **`_`** alone is the wildcard in a pattern and the hole in a type.
 - **Keywords** are reserved and may not be used as identifiers: `let`, `in`,
   `module`, `import`, `type`, `alias`, `as`.
@@ -361,8 +363,9 @@ as written: `show (eq 1 1)` prints `True`.
 
 ### What can still fail at run time
 
-A well-typed program can still stop on: an explicit `crash`
-([§11](#11-lambdas-and-pattern-matching)), `div`/`mod` by zero, a number that
+A well-typed program can still stop on: an explicit `crash` or `unreachable`
+— which the `!` mark tracks ([§11](#partial-functions-the--mark)) —
+`div`/`mod` by zero, a number that
 is not a code point given to `write` or not a byte given to `bwrite`, or invalid
 UTF-8 on `stdin`. Matches are total, so a failed match is impossible; `equal`
 and `hash` on functions keep their identity semantics.
@@ -700,11 +703,49 @@ case is reached and forced. It stops the program with the message, the source
 position and the reduction trace:
 
 ```thunky-static
-head = {
+head! = {
   List h _ -> h,
-  Empty -> crash "head: empty list"
+  Empty -> crash "head!: empty list"
 }
 ```
+
+### Partial functions: the `!` mark
+
+Since every match is exhaustive, `crash` is the only way a function can fail by
+itself (apart from the builtins' own run-time errors, [§6](#6-types)). The
+compiler tracks it: a **module binding is partial** when its definition
+mentions `crash` or a partial module binding anywhere inside it, local `let`s
+and lambdas included. **A partial module binding must be named with a trailing
+`!`, and a binding so named must be partial**; the compiler reports either
+mismatch:
+
+```text
+first can crash (through crash): name it first!
+second can crash (through list.head!): name it second!
+safe! cannot crash: name it safe
+```
+
+So a `!` in a name always means "this can stop the program", and a program
+that uses no `!` name (and no `unreachable`) cannot crash except through a
+builtin's run-time error. The library follows the rule: `head` returns a
+`Maybe`, `head!` crashes on the empty list.
+
+- Local names (`let` bindings, pattern variables) are free: the mark propagates
+  through them to the enclosing module binding. A program's body has no name and
+  is not checked.
+- A function passed as an argument is blamed where it is named: `map head! l`
+  makes the binding that writes it partial; `map` stays total.
+- The mark means "may crash *when its result is forced*": under laziness,
+  `let x = head! [] in 0` does not crash.
+- The check is conservative: `if (isEmpty l) 0 (head! l)` cannot crash but is
+  marked. Write the match it stands for (`{ [] -> 0, List h _ -> h }`), or use
+  a total form (`headOr 0 l`). For a case that truly cannot happen but that a
+  coverage check cannot see — an index already checked, a stream known to be
+  infinite — use the builtin `unreachable : String -> a`: it stops the program
+  like `crash` (saying the unreachable was reached), but does not make its
+  caller partial.
+- The builtins' own run-time errors (division by zero, an invalid byte for
+  `bwrite`, hashing a function) are not tracked.
 
 ## 12. Bindings: `let`
 
@@ -746,7 +787,7 @@ A self-referential lazy structure is an ordinary definition:
 
 ```
 import list in
-let fibonacci = prepend [1; 1] (zipWith add fibonacci (tail fibonacci)) in
+let fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)) in
   show (take 10 fibonacci)             -- [1; 1; 2; 3; 5; 8; 13; 21; 34; 55]
 ```
 
@@ -892,7 +933,8 @@ comparison builtins follow the same **threshold-first, value-second** convention
 | `bwrite l` | `List Number -> List Number` | `l` | prints `l` as raw bytes (integers 0–255), then returns it |
 | `stdin` | `String` (a value) | standard input as a lazy list of code points | see below |
 | `bstdin` | `List Number` (a value) | standard input as a lazy list of raw byte values | see below |
-| `crash msg` | `String -> a` | never returns | stops the program with `msg`, its location and the reduction trace |
+| `crash msg` | `String -> a` | never returns | stops the program with `msg`, its location and the reduction trace; makes its caller partial ([§11](#partial-functions-the--mark)) |
+| `unreachable msg` | `String -> a` | never returns | the same, for a case that cannot happen; does not make its caller partial |
 
 **Structural builtins.** `equal`, `hash`, `string`, `show`, `peek` and `eval`
 inspect the erased run-time structure of a value where a parametric function
@@ -1121,7 +1163,7 @@ directly — `{ None -> …, Some x -> … }` — or use the functions below.
 | `andThen f m` | `(a -> Maybe b) -> Maybe a -> Maybe b` | apply `f` to the wrapped value and return its result; propagate `None`: chains steps that may each fail |
 | `orElse other m` | `Maybe a -> Maybe a -> Maybe a` | `m` if it is `Some`, otherwise `other` |
 | `when cond x` | `Bool -> a -> Maybe a` | `Some x` if `cond` holds, `None` otherwise |
-| `value m` | `Maybe a -> a` | the wrapped value; crashes on `None` |
+| `value! m` | `Maybe a -> a` | the wrapped value; crashes on `None` |
 | `default def m` | `a -> Maybe a -> a` | the wrapped value, or `def` if `None` |
 | `mapDefault def f m` | `a -> (b -> a) -> Maybe b -> a` | `f` applied to the wrapped value, or `def` if `None` |
 
@@ -1198,29 +1240,26 @@ List Number`, which the builtin module declares
 |------|------|-------------|
 | `isEmpty l` | `List a -> Bool` | `True` if `l` is the empty list |
 | `length l` | `List a -> Number` | number of elements |
-| `head l` | `List a -> a` | first element; crashes on `[]` |
-| `tail l` | `List a -> List a` | everything but the first element; crashes on `[]` |
-| `last l` | `List a -> a` | last element; crashes on `[]` |
-| `init l` | `List a -> List a` | everything but the last element; crashes on `[]` |
-| `nth n l` | `Number -> List a -> a` | element at zero-based index `n`; crashes if out of bounds |
 | `contains e l` | `a -> List a -> Bool` | `True` if `e` occurs in `l` (structural equality) |
-| `maximum l` | `List Number -> Number` | largest element; crashes on `[]` |
-| `minimum l` | `List Number -> Number` | smallest element; crashes on `[]` |
 | `lookup key l` | `a -> List [a, b] -> Maybe b` | search an association list `[[k1, v1]; …]`; `Some v` for the first matching key, or `None` |
 
-The accessors above crash on the empty list, or on an index past the end. Each
-has two total counterparts: a `…Safe` returning a `Maybe`, and a `…Or` taking a
-default. Reach for one of these unless you have a reason of your own to believe
-the list is long enough.
+**Accessors.** Each comes in three forms: the plain name returns a `Maybe`, the
+`!` form crashes on the empty list or an index past the end
+([§11](#partial-functions-the--mark)), and the `…Or` form takes a default.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `uncons l` | `List a -> Maybe [a, List a]` | `Some [h, t]`, or `None` if `l` is empty — the total destructor the others are built on |
-| `headSafe l` | `List a -> Maybe a` | `Some h`, or `None` if `l` is empty |
-| `tailSafe l` | `List a -> Maybe (List a)` | `Some t`, or `None` if `l` is empty |
-| `lastSafe l` | `List a -> Maybe a` | `Some x`, or `None` if `l` is empty |
-| `initSafe l` | `List a -> Maybe (List a)` | `Some l'`, or `None` if `l` is empty |
-| `nthSafe n l` | `Number -> List a -> Maybe a` | `Some x`, or `None` if `l` has `n` elements or fewer |
+| `head l` | `List a -> Maybe a` | `Some` first element, or `None` if `l` is empty |
+| `tail l` | `List a -> Maybe (List a)` | `Some` of everything but the first element, or `None` |
+| `last l` | `List a -> Maybe a` | `Some` last element, or `None` |
+| `init l` | `List a -> Maybe (List a)` | `Some` of everything but the last element, or `None` |
+| `nth n l` | `Number -> List a -> Maybe a` | `Some` element at zero-based index `n`, or `None` if `l` has `n` elements or fewer |
+| `maximum l` | `List Number -> Maybe Number` | `Some` largest element, or `None` |
+| `minimum l` | `List Number -> Maybe Number` | `Some` smallest element, or `None` |
+| `uncons l` | `List a -> Maybe [a, List a]` | `Some [h, t]`, or `None` if `l` is empty |
+| `head! l`, `tail! l`, `last! l`, `init! l` | `List a -> a`, `List a -> List a`, … | the same without the `Maybe`; crash on `[]` |
+| `nth! n l` | `Number -> List a -> a` | element at index `n`; crashes if `l` is too short |
+| `maximum! l`, `minimum! l` | `List Number -> Number` | largest / smallest element; crash on `[]` |
 | `headOr def l` | `a -> List a -> a` | first element, or `def` if `l` is empty |
 | `lastOr def l` | `a -> List a -> a` | last element, or `def` if `l` is empty |
 | `nthOr def n l` | `a -> Number -> List a -> a` | element at index `n`, or `def` if `l` is too short |
@@ -1231,8 +1270,9 @@ the list is long enough.
 answer, it does not take part in the comparison, so `maximumOr 0 [-5; -3]` is
 `-3` rather than `0`.
 
-Prefer `headOr 0 x` to `if (isEmpty x) 0 (head x)`: it states the requirement
-once, in the accessor, rather than twice.
+Prefer `headOr 0 x` to `if (isEmpty x) 0 (head! x)`: it states the
+requirement once, in the accessor, rather than twice — and the latter is marked
+partial ([§11](#partial-functions-the--mark)).
 
 **Modification**
 
@@ -1427,10 +1467,10 @@ Use `sortAsc` / `sortDesc` for sorting without reasoning about the comparator.
 | `singleton x` | `a -> Heap a` | a heap containing only `x` |
 | `merge cmp h1 h2` | `(a -> a -> Bool) -> Heap a -> Heap a -> Heap a` | merge two heaps (O(log n)) |
 | `insert cmp x h` | `(a -> a -> Bool) -> a -> Heap a -> Heap a` | insert `x` into `h` (O(log n)) |
-| `top h` | `Heap a -> a` | return the root element; crashes on empty heap |
-| `topSafe h` | `Heap a -> Maybe a` | return `Some` root or `None` if empty |
-| `pop cmp h` | `(a -> a -> Bool) -> Heap a -> Heap a` | remove the root and return the new heap; crashes on empty (O(log n)) |
-| `popSafe cmp h` | `(a -> a -> Bool) -> Heap a -> Maybe (Heap a)` | return `Some` (new heap) or `None` if empty |
+| `top h` | `Heap a -> Maybe a` | `Some` root element, or `None` if empty |
+| `top! h` | `Heap a -> a` | the root element; crashes on an empty heap |
+| `pop cmp h` | `(a -> a -> Bool) -> Heap a -> Maybe (Heap a)` | `Some` heap without its root (O(log n)), or `None` if empty |
+| `pop! cmp h` | `(a -> a -> Bool) -> Heap a -> Heap a` | the heap without its root; crashes on an empty heap |
 | `fromList cmp l` | `(a -> a -> Bool) -> List a -> Heap a` | build a heap from a list |
 | `toList cmp h` | `(a -> a -> Bool) -> Heap a -> List a` | extract elements in comparator order (largest-first for `lt`, smallest-first for `gt`) |
 | `sortBy cmp l` | `(a -> a -> Bool) -> List a -> List a` | heapsort using the provided comparator |
@@ -1556,7 +1596,7 @@ is O(n²).
 ```
 import core, list, set in
 let seen = set.fromList "mississippi" in
-show [set.size seen, set.member (head "s") seen]   -- [4, True]
+show [set.size seen, set.member (head! "s") seen]   -- [4, True]
 ```
 
 ---
@@ -1701,7 +1741,7 @@ yet.
 
 ```
 import json, maybe in
-json.parse '{"a":[1,2]}' > maybe.value > json.stringifyPretty 2 > write
+json.parse '{"a":[1,2]}' > maybe.value! > json.stringifyPretty 2 > write
 ```
 
 ---
@@ -1720,7 +1760,7 @@ normally be written as `\t`, `\n`, etc. must be expressed as integers.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `char s` | `List a -> a` | the code point of the first character of `s` — an alias for `head`, and the idiomatic character literal: `char 'A'` = `65`, `char '0'` = `48` |
+| `char s` | `List a -> a` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than a crash, and `char` is not partial |
 
 The named constants cover the characters that cannot be written literally:
 

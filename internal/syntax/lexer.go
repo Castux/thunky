@@ -17,7 +17,9 @@ var (
 	// last line has no terminator (a file — or an editor buffer — may end on a
 	// comment with no trailing newline).
 	reComment    = regexp.MustCompile(`^--[^\n\r]*(\r?\n|$)`)
-	reIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*`)
+	// A value name may end in `!`, the mark of a partial function (one that
+	// can reach crash); see types/partial.go.
+	reIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*!?`)
 	reString     = regexp.MustCompile(`^('[^']*'|"[^"]*")`)
 	reNumber     = regexp.MustCompile(`^\d+(\.\d+)?`)
 )
@@ -90,6 +92,12 @@ lexLoop:
 
 		// 3. Keywords and identifiers
 		if match := reIdentifier.FindString(src[head:]); len(match) > 0 {
+			// Only a lowercase value name takes the mark: anywhere else the `!`
+			// is left to be reported as an unexpected character.
+			if bare := strings.TrimSuffix(match, "!"); bare != match &&
+				(keywords[bare] || bare == "_" || (bare[0] >= 'A' && bare[0] <= 'Z')) {
+				match = bare
+			}
 			pos := source.SourcePos{File: file, Start: head, Length: len(match)}
 			token := Token{Value: match, Pos: pos}
 

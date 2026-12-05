@@ -1,5 +1,12 @@
 # Thunky, in Thunky
 
+> **Deprecated.** This interpreter is no longer kept in step with the language.
+> It follows Thunky 2 up to the builtin module, literal patterns and the `!`
+> mark (its sources compile and it reads the current library), but not
+> overloading by type: imports here still shadow one another. Its conformance
+> score below predates the `overloading/` and `partial/` test cases and is not
+> re-measured. It may be brought up to date later.
+
 A Thunky 2 interpreter written in Thunky 2: lexer, parser, evaluator and
 driver, in 1108 lines across five files, against the 4845 lines of Go it models
 (`internal/syntax`, `internal/core`, `internal/backend`). It leaves out the

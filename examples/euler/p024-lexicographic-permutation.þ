@@ -16,7 +16,7 @@ let
 			block     = factorial (pred (length digits)),
 			position  = div block index
 		in
-			List (nth position digits) (choose (mod block index) (removeAt position digits))
+			List (nth! position digits) (choose (mod block index) (removeAt position digits))
 	}
 in
 	choose 999999 (rangeIncl 0 9) > map intToDigit > write

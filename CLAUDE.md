@@ -31,6 +31,10 @@ A list's elements all have one type: values of different types go in a tuple. Li
 
 Every match must be exhaustive and have no unreachable case; a deliberate failure is a case ending in `crash "message"`.
 
+## Partial functions: the `!` mark
+
+A module binding that can reach `crash` (directly, or through another `!` function, anywhere in its definition) must be named with a trailing `!`, and a `!` name must be able to: the compiler checks both. Library accessors come in pairs: `head : List a -> Maybe a` and `head! : List a -> a` (likewise `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `heap.top`, `heap.pop`; `maybe.value!`), plus the `…Or def` forms. Local `let` names are free. For a case that cannot happen but a coverage check cannot see, use `unreachable "message"`, which crashes without marking its caller. Builtin run-time errors (`div` by zero, …) are not tracked.
+
 ## Imports
 
 The only implicit import is the builtin module, `core/builtin.þ`: it declares `Bool`, `List`, `String` and, as bodiless signatures, the builtins' types. Every library module, `core`, `list` and `maybe` included, is imported explicitly: `map` needs `import list`, `if` needs `import core`, `Some` needs `import maybe`. `True`, `Empty`, `List`, literals and builtins need nothing.

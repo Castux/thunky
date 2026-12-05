@@ -25,7 +25,7 @@ minNode : HashMap k v -> [Number, k, v],
 minNode = {
 	Bin h k v Tip _ -> [h, k, v],
 	Bin _ _ _ left _ -> minNode left,
-	Tip -> crash "hashmap.minNode: empty tree"
+	Tip -> unreachable "hashmap.minNode: empty tree" -- only called on a Bin
 },
 
 -- removeMin t: tree t with its leftmost node removed

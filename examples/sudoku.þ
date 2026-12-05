@@ -22,7 +22,7 @@ let
 
 	-- Values of all filled peer cells via O(log 81) index lookups.
 	peerValues = board -> i ->
-		hashmap.get i peersMap > maybe.value
+		hashmap.get i peersMap > maybe.value!
 		> mapFilter (j -> hashmap.get j board),
 
 	-- Solver state: [boardMap, emptiesList]

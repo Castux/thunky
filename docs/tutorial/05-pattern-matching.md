@@ -210,16 +210,18 @@ prog.th:1:26: unreachable case: the cases before it match every value it matches
 
 The check understands nested and tuple patterns too, so it catches a forgotten combination deep inside a pattern.
 
-When a value really should never reach some case — the head of an empty list, a division by zero you have ruled out — say so with `crash`, which takes a message and stops the program with it, its location, and a trace:
+When a function deliberately refuses some values — the head of an empty list — say so with `crash`, which takes a message and stops the program with it, its location, and a trace:
 
 ```thunky-static
-let head = {
+let head! = {
   List h _ -> h,
-  Empty    -> crash "head: empty list"
+  Empty    -> crash "head!: empty list"
 }
 ```
 
 `crash` has type `String -> a`: it fits wherever the missing case's result would go, and like everything else it runs only if that case is reached.
+
+A function that can crash is named with a trailing `!`, like `head!`, and a module function that calls one is too: the compiler checks the mark both ways, so a `!` always means "can stop the program", and a name without one never does. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"` instead: it stops the program the same way, but does not count as a crash for the mark. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default.
 
 ---
 

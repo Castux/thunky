@@ -59,7 +59,7 @@ runTests [
 	assert "core.if-chain-last" (core.if False 0 < core.if False 2 < core.if False 4 < 5) 5;
 	-- Later conditions and branches are not forced once one has matched: a
 	-- diverging one after the winner must not stop this from reducing.
-	assert "core.if-chain-lazy" (core.if True 1 < core.if (list.head []) (list.head []) < list.head []) 1;
+	assert "core.if-chain-lazy" (core.if True 1 < core.if (list.head! []) (list.head! []) < list.head! []) 1;
 	assert "maybe.when-True" (maybe.when True 1) (Some 1);
 	assert "maybe.when-False" (maybe.when False 1) None;
 
@@ -122,18 +122,18 @@ runTests [
 	assert "list.cons-empty" (list.cons 1 []) [1;];
 	assert "list.length-empty" (list.length []) 0;
 	assert "list.length" (list.length [1; 2; 3]) 3;
-	assert "list.head-single" (list.head [1;]) 1;
-	assert "list.tail-single" (list.tail [1;]) [];
-	assert "list.last" (list.last [1; 2; 3]) 3;
-	assert "list.init" (list.init [1; 2; 3]) [1; 2];
-	assert "list.headSafe-some" (list.headSafe [1; 2; 3]) (Some 1);
-	assert "list.headSafe-none" (list.headSafe []) None;
-	assert "list.tailSafe-some" (list.tailSafe [1; 2; 3]) (Some [2; 3]);
-	assert "list.tailSafe-none" (list.tailSafe []) None;
-	assert "list.lastSafe-some" (list.lastSafe [1; 2; 3]) (Some 3);
-	assert "list.lastSafe-none" (list.lastSafe []) None;
-	assert "list.initSafe-some" (list.initSafe [1; 2; 3]) (Some [1; 2]);
-	assert "list.initSafe-none" (list.initSafe []) None;
+	assert "list.head-single" (list.head! [1;]) 1;
+	assert "list.tail-single" (list.tail! [1;]) [];
+	assert "list.last" (list.last! [1; 2; 3]) 3;
+	assert "list.init" (list.init! [1; 2; 3]) [1; 2];
+	assert "list.headSafe-some" (list.head [1; 2; 3]) (Some 1);
+	assert "list.headSafe-none" (list.head []) None;
+	assert "list.tailSafe-some" (list.tail [1; 2; 3]) (Some [2; 3]);
+	assert "list.tailSafe-none" (list.tail []) None;
+	assert "list.lastSafe-some" (list.last [1; 2; 3]) (Some 3);
+	assert "list.lastSafe-none" (list.last []) None;
+	assert "list.initSafe-some" (list.init [1; 2; 3]) (Some [1; 2]);
+	assert "list.initSafe-none" (list.init []) None;
 	assert "list.isEmpty-True" (list.isEmpty []) True;
 	assert "list.isEmpty-False" (list.isEmpty [1;]) False;
 	assert "list.prepend-empty-l" (list.prepend [] [1; 2]) [1; 2];
@@ -203,17 +203,22 @@ runTests [
 	assert "list.rangeIncl-single" (list.rangeIncl 3 3) [3;];
 	assert "list.contains-True" (list.contains 3 [1; 2; 3]) True;
 	assert "list.contains-False" (list.contains 5 [1; 2; 3]) False;
-	assert "list.maximum-single" (list.maximum [42;]) 42;
-	assert "list.maximum" (list.maximum [3; 1; 4; 1; 5; 9]) 9;
-	assert "list.minimum-single" (list.minimum [42;]) 42;
-	assert "list.minimum" (list.minimum [3; 1; 4; 1; 5; 9]) 1;
+	assert "list.maximum-single" (list.maximum! [42;]) 42;
+	assert "list.maximum" (list.maximum! [3; 1; 4; 1; 5; 9]) 9;
+	assert "list.minimum-single" (list.minimum! [42;]) 42;
+	assert "list.minimum" (list.minimum! [3; 1; 4; 1; 5; 9]) 1;
+	assert "list.maximum-maybe" [list.maximum [3; 9; 1], list.maximum []] [Some 9, None];
+	assert "list.minimum-maybe" [list.minimum [3; 9; 1], list.minimum []] [Some 1, None];
+	assert "list.last-maybe" [list.last [1; 2; 3], list.last []] [Some 3, None];
+	assert "list.init-maybe" [list.init [1; 2; 3], list.init []] [Some [1; 2], None];
+	assert "list.nth-maybe" [list.nth 1 [7; 8], list.nth 2 [7; 8]] [Some 8, None];
 	assert "list.replicate-zero" (list.replicate 0 7) [];
 	assert "list.replicate" (list.replicate 3 7) [7; 7; 7];
 	assert "list.unzip" (list.unzip [[1, 10]; [2, 20]; [3, 30]]) [[1; 2; 3], [10; 20; 30]];
 	assert "list.nub-empty" (list.nub []) [];
 	assert "list.nub-no-dupes" (list.nub [1; 2; 3]) [1; 2; 3];
 	assert "list.nub" (list.nub [1; 2; 1; 3; 2]) [1; 2; 3];
-	assert "list.nth" (list.nth 2 [10; 20; 30; 40]) 30;
+	assert "list.nth" (list.nth! 2 [10; 20; 30; 40]) 30;
 	assert "list.partition" (list.partition (gt 3) [1; 2; 3; 4; 5]) [[4; 5], [1; 2; 3]];
 	assert "list.sort-empty" (list.sort []) [];
 	assert "list.sort" (list.sort [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
@@ -269,8 +274,8 @@ runTests [
 	assert "list.headOr-empty" (list.headOr 7 []) 7;
 	assert "list.lastOr" (list.lastOr 7 [1; 2]) 2;
 	assert "list.lastOr-empty" (list.lastOr 7 []) 7;
-	assert "list.nthSafe" (list.nthSafe 1 [10; 20; 30]) (Some 20);
-	assert "list.nthSafe-past-end" (list.nthSafe 5 [10; 20]) None;
+	assert "list.nthSafe" (list.nth 1 [10; 20; 30]) (Some 20);
+	assert "list.nthSafe-past-end" (list.nth 5 [10; 20]) None;
 	assert "list.nthOr" (list.nthOr 9 1 [10; 20]) 20;
 	assert "list.nthOr-past-end" (list.nthOr 9 5 [10; 20]) 9;
 	assert "list.maximumOr" (list.maximumOr 0 [3; 1; 2]) 3;
@@ -394,16 +399,16 @@ runTests [
 	-- heap.mf
 	assert "heap.emptyHeap" (heap.isEmpty heap.emptyHeap) True;
 	assert "heap.singleton" (heap.isEmpty (heap.singleton 5)) False;
-	assert "heap.top" (heap.singleton 10 > heap.insert gt 5 > heap.top) 5;
-	assert "heap.pop" (heap.singleton 10 > heap.insert gt 5 > heap.pop gt > heap.top) 10;
-	assert "heap.merge" (heap.singleton 5 > heap.merge gt (heap.singleton 3) > heap.top) 3;
+	assert "heap.top" (heap.singleton 10 > heap.insert gt 5 > heap.top!) 5;
+	assert "heap.pop" (heap.singleton 10 > heap.insert gt 5 > heap.pop! gt > heap.top!) 10;
+	assert "heap.merge" (heap.singleton 5 > heap.merge gt (heap.singleton 3) > heap.top!) 3;
 	assert "heap.toList-min" (heap.toList gt (heap.fromList gt [3; 1; 4; 1; 5])) [1; 1; 3; 4; 5];
 	assert "heap.toList-max" (heap.toList lt (heap.fromList lt [3; 1; 4; 1; 5])) [5; 4; 3; 1; 1];
 	assert "heap.sortBy" (heap.sortBy gt [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
 	assert "heap.sortAsc" (heap.sortAsc [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
 	assert "heap.sortDesc" (heap.sortDesc [3; 1; 4; 1; 5]) [5; 4; 3; 1; 1];
-	assert "heap.topSafe-some" (heap.topSafe (heap.singleton 5)) (Some 5);
-	assert "heap.topSafe-none" (heap.topSafe heap.emptyHeap) None;
+	assert "heap.topSafe-some" (heap.top (heap.singleton 5)) (Some 5);
+	assert "heap.topSafe-none" (heap.top heap.emptyHeap) None;
 
 	-- table.mf
 	assert "table.empty" (equal table.empty []) True;
@@ -449,7 +454,7 @@ runTests [
 	assert "maybe.orElse-none" (maybe.orElse (Some 0) None) (Some 0);
 	assert "maybe.mapDefault-some" (maybe.mapDefault 0 (add 1) (Some 5)) 6;
 	assert "maybe.mapDefault-none" (maybe.mapDefault 0 (add 1) None) 0;
-	assert "maybe.value" (maybe.value (Some 42)) 42;
+	assert "maybe.value" (maybe.value! (Some 42)) 42;
 	assert "maybe.default-some" (maybe.default 0 (Some 42)) 42;
 	assert "maybe.default-none" (maybe.default 0 None) 0;
 
@@ -530,36 +535,36 @@ runTests [
 		"1.41421356237309504880";
 
 	-- json.þ
-	assert "json.parse-number" (json.parse "42" > maybe.value > json.asNumber) (Some 42);
-	assert "json.parse-negative" (json.parse "-1.5" > maybe.value > json.asNumber) (Some (0 > sub 1.5));
-	assert "json.parse-exponent" (json.parse "1.2e3" > maybe.value > json.asNumber) (Some 1200);
-	assert "json.parse-string" (json.parse '"hi"' > maybe.value > json.asString) (Some "hi");
-	assert "json.parse-true" (json.parse "true" > maybe.value > json.asBool) (Some True);
-	assert "json.parse-null" (json.parse "null" > maybe.value > json.isNull) True;
-	assert "json.parse-array" (json.parse "[1,2,3]" > maybe.value > json.stringify) "[1,2,3]";
-	assert "json.parse-empty-array" (json.parse "[]" > maybe.value > json.stringify) "[]";
-	assert "json.parse-object" (json.parse '{"a":1,"b":[2,3]}' > maybe.value > json.stringify) '{"a":1,"b":[2,3]}';
-	assert "json.parse-whitespace" (json.parse ' { "a" : 1 } ' > maybe.value > json.stringify) '{"a":1}';
-	assert "json.parse-escape" (json.parse '"q\"b"' > maybe.value > json.asString > maybe.value)
+	assert "json.parse-number" (json.parse "42" > maybe.value! > json.asNumber) (Some 42);
+	assert "json.parse-negative" (json.parse "-1.5" > maybe.value! > json.asNumber) (Some (0 > sub 1.5));
+	assert "json.parse-exponent" (json.parse "1.2e3" > maybe.value! > json.asNumber) (Some 1200);
+	assert "json.parse-string" (json.parse '"hi"' > maybe.value! > json.asString) (Some "hi");
+	assert "json.parse-true" (json.parse "true" > maybe.value! > json.asBool) (Some True);
+	assert "json.parse-null" (json.parse "null" > maybe.value! > json.isNull) True;
+	assert "json.parse-array" (json.parse "[1,2,3]" > maybe.value! > json.stringify) "[1,2,3]";
+	assert "json.parse-empty-array" (json.parse "[]" > maybe.value! > json.stringify) "[]";
+	assert "json.parse-object" (json.parse '{"a":1,"b":[2,3]}' > maybe.value! > json.stringify) '{"a":1,"b":[2,3]}';
+	assert "json.parse-whitespace" (json.parse ' { "a" : 1 } ' > maybe.value! > json.stringify) '{"a":1}';
+	assert "json.parse-escape" (json.parse '"q\"b"' > maybe.value! > json.asString > maybe.value!)
 		(flatten ["q"; [dquote]; "b"]);
 	-- The \uXXXX path: parseHex4, four hex digits and a code point.
 	-- Single-quoted strings are raw, so the escape is written straight into the
 	-- source; the literal case below is the one that needs no escape at all.
-	assert "json.parse-unicode-literal" (json.parse '"A"' > maybe.value > json.asString) (Some "A");
-	assert "json.parse-unicode-escape" (json.parse '"\u0041"' > maybe.value > json.asString) (Some "A");
-	assert "json.parse-unicode-mixed" (json.parse '"a\u0041b"' > maybe.value > json.asString) (Some "aAb");
-	assert "json.parse-unicode-latin1" (json.parse '"\u00e9"' > maybe.value > json.asString) (Some "é");
+	assert "json.parse-unicode-literal" (json.parse '"A"' > maybe.value! > json.asString) (Some "A");
+	assert "json.parse-unicode-escape" (json.parse '"\u0041"' > maybe.value! > json.asString) (Some "A");
+	assert "json.parse-unicode-mixed" (json.parse '"a\u0041b"' > maybe.value! > json.asString) (Some "aAb");
+	assert "json.parse-unicode-latin1" (json.parse '"\u00e9"' > maybe.value! > json.asString) (Some "é");
 	assert "json.parse-unicode-bad-digit" (json.parse '"\uZZZZ"') None;
 	assert "json.parse-unicode-truncated" (json.parse '"\u00"') None;
 	assert "json.parse-invalid" (json.parse "{oops}") None;
 	assert "json.parse-trailing" (json.parse "1 2") None;
-	assert "json.get" (json.parse '{"a":7}' > maybe.value > json.get "a" > maybe.andThen json.asNumber) (Some 7);
-	assert "json.get-missing" (json.parse '{"a":7}' > maybe.value > json.get "z") None;
-	assert "json.at" (json.parse "[4,5,6]" > maybe.value > json.at 2 > maybe.andThen json.asNumber) (Some 6);
-	assert "json.path" (json.parse '{"a":{"b":[9,8]}}' > maybe.value
+	assert "json.get" (json.parse '{"a":7}' > maybe.value! > json.get "a" > maybe.andThen json.asNumber) (Some 7);
+	assert "json.get-missing" (json.parse '{"a":7}' > maybe.value! > json.get "z") None;
+	assert "json.at" (json.parse "[4,5,6]" > maybe.value! > json.at 2 > maybe.andThen json.asNumber) (Some 6);
+	assert "json.path" (json.parse '{"a":{"b":[9,8]}}' > maybe.value!
 		> json.path [Key "a"; Key "b"; Index 1] > maybe.andThen json.asNumber) (Some 8);
-	assert "json.roundtrip" (let d = json.parse '{"a":[1,{"b":null}],"c":"x"}' > maybe.value in
-		equal (json.parse (json.stringify d) > maybe.value) d) True;
+	assert "json.roundtrip" (let d = json.parse '{"a":[1,{"b":null}],"c":"x"}' > maybe.value! in
+		equal (json.parse (json.stringify d) > maybe.value!) d) True;
 	assert "json.stringify-escape" (json.stringify (json.JString (flatten ["a"; [lf]; "b"])))
 		(flatten [[dquote]; "a"; [backslash]; "n"; "b"; [dquote]]);
 
@@ -673,8 +678,8 @@ runTests [
 	assert "comb.subsetsWithRest-shape" (headOr [[], []] (comb.subsetsWithRest 1 [1; 2])) [[1], [2]];
 
 	-- heap ------------------------------------------------------------------
-	assert "heap.popSafe-empty" (heap.popSafe lt heap.emptyHeap) None;
-	assert "heap.popSafe-some" (heap.popSafe lt (heap.singleton 5) > maybe.value > heap.toList lt) [];
+	assert "heap.popSafe-empty" (heap.pop lt heap.emptyHeap) None;
+	assert "heap.popSafe-some" (heap.pop lt (heap.singleton 5) > maybe.value! > heap.toList lt) [];
 
 	-- table -----------------------------------------------------------------
 	assert "table.fromList" (table.fromList [[1, 10]; [2, 20]] > table.get 2) (Some 20);
@@ -740,25 +745,25 @@ runTests [
 	assert "text.backslash" text.backslash 92;
 
 	-- json ------------------------------------------------------------------
-	assert "json.typeOf-number" (json.parse "5" > maybe.value > json.typeOf) "number";
-	assert "json.typeOf-object" (json.parse "{}" > maybe.value > json.typeOf) "object";
+	assert "json.typeOf-number" (json.parse "5" > maybe.value! > json.typeOf) "number";
+	assert "json.typeOf-object" (json.parse "{}" > maybe.value! > json.typeOf) "object";
 	assert "json.JNull" (json.stringify JNull) "null";
 	assert "json.JBool-true" (json.stringify (JBool True)) "true";
 	assert "json.JBool-false" (json.stringify (JBool False)) "false";
 	assert "json.JNumber" (json.stringify (JNumber 42)) "42";
 	assert "json.JArray" (json.stringify (JArray [JNumber 1; JNumber 2])) "[1,2]";
 	assert "json.JObject" (json.stringify (JObject [["a", JNumber 1]])) '{"a":1}';
-	assert "json.asNumber" (json.parse "7" > maybe.value > json.asNumber) (Some 7);
+	assert "json.asNumber" (json.parse "7" > maybe.value! > json.asNumber) (Some 7);
 	assert "json.asArray-count"
-		(json.parse "[1,2,3]" > maybe.value > json.asArray > maybe.value > length) 3;
-	assert "json.asArray-wrong-type" (json.parse "7" > maybe.value > json.asArray) None;
+		(json.parse "[1,2,3]" > maybe.value! > json.asArray > maybe.value! > length) 3;
+	assert "json.asArray-wrong-type" (json.parse "7" > maybe.value! > json.asArray) None;
 	assert "json.asObject-count"
-		(json.parse '{"a":1}' > maybe.value > json.asObject > maybe.value > length) 1;
+		(json.parse '{"a":1}' > maybe.value! > json.asObject > maybe.value! > length) 1;
 	assert "json.toTable"
-		(json.parse '{"a":1}' > maybe.value > json.toTable > table.get "a" > maybe.value > json.asNumber)
+		(json.parse '{"a":1}' > maybe.value! > json.toTable > table.get "a" > maybe.value! > json.asNumber)
 		(Some 1);
 	assert "json.stringifyPretty"
-		(json.parse "[1,2]" > maybe.value > json.stringifyPretty 2)
+		(json.parse "[1,2]" > maybe.value! > json.stringifyPretty 2)
 		(text.unlines ["["; "  1,"; "  2"; "]"] > text.trim);
 
 	-- big: integers ---------------------------------------------------------

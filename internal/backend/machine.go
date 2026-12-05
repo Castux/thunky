@@ -512,7 +512,7 @@ func shallowWHNF(v value.Value) (value.Value, bool) {
 func isStructural(op value.PrimOp) bool {
 	switch op {
 	case value.PrimEqual, value.PrimEval, value.PrimPeek, value.PrimShow,
-		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash, value.PrimCrash:
+		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash, value.PrimCrash, value.PrimUnreachable:
 		return true
 	}
 	return false

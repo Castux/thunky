@@ -51,11 +51,14 @@ func EvalStructuralBuiltin(op PrimOp, args []Value) Value {
 	case PrimHash:
 		return NumberValue(float64(computeHash(args[0]) & ((1 << 53) - 1)))
 
-	case PrimCrash:
+	case PrimCrash, PrimUnreachable:
 		var msg []rune
-		walkList(args[0], "crash", "string", func(num float64) {
+		walkList(args[0], PrimNames[op], "string", func(num float64) {
 			msg = append(msg, rune(num))
 		})
+		if op == PrimUnreachable {
+			msg = append([]rune("reached the unreachable: "), msg...)
+		}
 		RaiseBuiltinError(string(msg))
 		return args[0] // unreachable
 

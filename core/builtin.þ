@@ -58,4 +58,6 @@ write : String -> String,             -- prints a string as text, returns it
 bwrite : List Number -> List Number,  -- prints a list of bytes (0-255), returns it
 stdin : String,                       -- standard input, decoded as UTF-8
 bstdin : List Number,                 -- standard input, as bytes
-crash : String -> a                   -- stops the program with a message
+crash : String -> a,                  -- stops the program with a message
+unreachable : String -> a             -- the same, for a case the author knows cannot
+                                      -- happen: it does not make its caller partial

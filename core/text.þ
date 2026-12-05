@@ -5,9 +5,15 @@ import core, list, maybe, math in
 
 module
 
--- char s: code point of the first (or only) character of string s
+-- char s: the code point of the first (or only) character of string s; the
+-- character-literal idiom, char "a". Its argument is a non-empty literal, so
+-- the empty case is unreachable rather than a crash that would mark every
+-- user of char partial; char "" stops the program all the same.
 char : List a -> a,
-char = head, -- extract the first code point of a string
+char = {
+	List c _ -> c,
+	Empty -> unreachable "char of the empty string"
+},
 
 -- Named code points for characters that cannot appear in string literals
 nul : Number,
