@@ -1048,6 +1048,7 @@ show [
 | `choose n l` | all `n`-element subsets of `l` (= `map first (subsetsWithRest n l)`) |
 | `pairs l` | all 2-tuples `[a, b]` where `a` appears before `b` in `l` |
 | `crossPairs a b` | Cartesian product — all 2-tuples `[x, y]` with `x` from `a`, `y` from `b` |
+| `sequences k l` | all lists of length `k` drawn from `l`, with repetition: `n^k` of them for `n` elements, in lexicographic order |
 | `permutations l` | all permutations of `l` |
 
 `pairs` and `crossPairs` yield 2-tuples, so a `[a, b]` pattern destructures
@@ -1061,6 +1062,7 @@ show [
   comb.pairs [1; 2; 3],                 -- [[1, 2]; [1, 3]; [2, 3]]
   comb.permutations [1; 2; 3],          -- [[1; 2; 3]; [1; 3; 2]; [2; 1; 3]; …]
   comb.crossPairs [1;2] [3;4],          -- [[1, 3]; [1, 4]; [2, 3]; [2, 4]]
+  comb.sequences 2 [0; 1],              -- [[0; 0]; [0; 1]; [1; 0]; [1; 1]]
   comb.subsets [1; 2]                   -- [[]; [2;]; [1;]; [1; 2]]
 ]
 ```

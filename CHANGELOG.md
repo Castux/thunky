@@ -5,6 +5,13 @@ Notable changes to Thunky. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html), where the public
 interface is the language, the standard library, and the command line.
 
+## [Unreleased]
+
+### Added
+
+- `comb.sequences k l`: all lists of length `k` drawn from `l`, with
+  repetition, in lexicographic order.
+
 ## [1.4.1] — 2026-12-04
 
 ### Fixed

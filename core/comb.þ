@@ -33,6 +33,11 @@ choose = n -> l -> map first (subsetsWithRest n l),
 -- crossPairs a b: Cartesian product — all tuples [x, y] with x from a, y from b
 crossPairs = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
 
+-- sequences k l: all lists of length k drawn from l, repetition allowed
+-- (|l|^k of them, in lexicographic order of l). Each step puts every element
+-- in front of every sequence built so far, so the first position changes slowest.
+sequences = k -> l -> times k (acc -> flatMap (x -> map (cons x) acc) l) [[];],
+
 -- permutations l: all permutations of l
 permutations = {
 	[] -> [[];],
