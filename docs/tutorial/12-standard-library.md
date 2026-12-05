@@ -579,7 +579,6 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 | `empty` | the empty hashmap |
 | `singleton k v` | single-entry hashmap |
 | `fromList pairs` | build from `[[k, v]; ...]` list |
-| `isEmpty m`, `size m` | inspection (`size` walks the tree) |
 | `get k m` | `Some v` if `k` is present, `None` otherwise |
 | `getOr def k m` | value for `k`, or `def` if absent |
 | `set k v m` | insert or replace the entry for `k` (O(log n)) |

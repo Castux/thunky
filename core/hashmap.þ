@@ -16,17 +16,6 @@ empty = Tip,
 singleton : k -> v -> HashMap k v,
 singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
--- isEmpty m: True if m has no entries
-isEmpty : HashMap k v -> Bool,
-isEmpty = { Tip -> True, Bin _ _ _ _ _ -> False },
-
--- size m: the number of entries of m
-size : HashMap k v -> Number,
-size = {
-	Tip -> 0,
-	Bin _ _ _ left right -> add 1 (add (size left) (size right))
-},
-
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
 fromList : List [k, v] -> HashMap k v,
 fromList = foldlStrict (m -> [k, v] -> set k v m) empty,

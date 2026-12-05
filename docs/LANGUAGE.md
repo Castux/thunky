@@ -1457,8 +1457,6 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 |------|------|-------------|
 | `empty` | `HashMap k v` | the empty hashmap |
 | `singleton k v` | `k -> v -> HashMap k v` | single-entry hashmap |
-| `isEmpty m` | `HashMap k v -> Bool` | `True` if `m` has no entries |
-| `size m` | `HashMap k v -> Number` | the number of entries; O(n) |
 | `fromList pairs` | `List [k, v] -> HashMap k v` | build a hashmap from a finite list of `[k, v]` pairs; for a repeated key the last pair wins (unlike `table`, where the first does) |
 | `get k m` | `k -> HashMap k v -> Maybe v` | `Some v` if `k` is present, `None` otherwise; O(log n) |
 | `getOr def k m` | `v -> k -> HashMap k v -> v` | value for `k`, or `def` if absent; O(log n) |

@@ -47,7 +47,6 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   `intersection`, `difference`, `isSubset`). `set.fromList *> set.toList` is
   the O(n log n) way to the distinct elements of a finite list; `list.nub`,
   which is lazy and order-preserving, is O(n²), and the reference now says so.
-- `hashmap.isEmpty`, `hashmap.size`.
 
 ### Changed
 

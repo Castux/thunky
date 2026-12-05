@@ -32,11 +32,11 @@ toList = { Set m -> hashmap.keys m },
 
 -- isEmpty s: True if s has no elements
 isEmpty : Set a -> Bool,
-isEmpty = { Set m -> hashmap.isEmpty m },
+isEmpty = { Set Tip -> True, Set (Bin _ _ _ _ _) -> False },
 
 -- size s: the number of elements of s
 size : Set a -> Number,
-size = { Set m -> hashmap.size m },
+size = { Set m -> m > hashmap.keys > length },
 
 -- member x s: True if x is an element of s
 member : a -> Set a -> Bool,
