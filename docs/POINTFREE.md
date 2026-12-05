@@ -45,7 +45,7 @@ dup compose
 $ pointfree "[a, b] -> add a b"
 uncurry add
 $ pointfree "x -> [x; 2; 3]"
-flip cons [2; 3]
+flip List [2; 3]
 $ pointfree "xs -> map (add 1) (map (mul 2) xs)"
 map (mul 2 *> add 1)
 $ pointfree "x -> {0 -> x, n -> n}"
@@ -54,14 +54,14 @@ flip { 0 -> id, n -> const n }
 
 ### Names in the output
 
-Free names in the input are assumed to mean what `import core, list, maybe`
-binds them to. `core.flip` and the other qualified core combinators are read as
+Free names in the input are assumed to mean what the prelude (`core`, `list`,
+`maybe`) binds them to. `core.flip` and the other qualified core combinators are read as
 the unqualified ones. The output uses, unqualified:
 
 - `id`, `const`, `flip`, `compose`, `ap`, `fork`, `on`, `dup`, `applyTo`,
   `fix`, `uncurry`, `pair`, `first`, `second` (from `core`);
-- `cons` (from `list`) and `some` (from `maybe`), only when a list or a
-  1-tuple literal has to be abstracted over (a 2-tuple uses `pair`);
+- the list constructors `List` and `Empty`, and `singleton` (from `list`), only
+  when a list literal has to be abstracted over (a 2-tuple uses `pair`);
 - `gt`, `lt`, `gte`, `lte` and the commutative builtins, when `flip` of a
   builtin collapses (`flip lt` is `gt`);
 - `map`, whose fusion rule takes it to be `list.map`.
@@ -94,7 +94,7 @@ in the whole expression. Then:
   | `f a`, `x` only in `a` | `compose f (x -> a)` |
   | `f a`, `x` only in `f` | `flip (x -> f) a` |
   | `f a`, `x` in both | `ap (x -> f) (x -> a)` |
-  | `[a, b]` / `[a]` / `[a; b; …]` | as `pair a b` / `some a` / nested `cons` |
+  | `[a, b]` / `[a; b; …]` | as `pair a b` / nested `List` ending in `Empty` |
   | `{ p1 -> e1, … }` | `flip { p1 -> x -> e1, … }` |
 
   The last row applies to a lambda that could not be eliminated itself, such as
@@ -107,7 +107,7 @@ in the whole expression. Then:
 These are kept as written, with their variables named. Everything around them
 is still made point-free:
 
-- lambdas with several cases, or with number, string, list or empty-tuple
+- lambdas with several cases, or with number, constructor, wildcard or `as`
   patterns (apart from the moving-in described above);
 - tuples of three or more elements that contain the variable being abstracted
   (no constructor for them exists in the library);
@@ -148,8 +148,10 @@ uncurry const        = first
 uncurry (const id)   = second
 uncurry f [a, b]     = f a b
 fix (const a)        = a
-pair a b = cons a b  = [a, b]
-some a               = [a]
+pair a b             = [a, b]
+List a Empty         = [a]
+List a [b; …]        = [a; b; …]
+flip List Empty      = singleton
 ap f g x, fork h f g x, dup f x, on f g x y: β-reduced only when x (and y) are atomic
 ```
 

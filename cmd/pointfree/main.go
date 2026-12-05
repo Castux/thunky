@@ -24,12 +24,12 @@ Usage:
 The expression is the arguments joined by spaces, or standard input if there
 are none. An optional "import … in" clause is accepted and echoed.
 
-Free names are read as an "import core, list, maybe" would bind them. The
-output uses core's combinators (id, const, flip, compose, ap, fork, on, dup,
-applyTo, fix, uncurry, pair, first, second) unqualified, and cons (list) and
-some (maybe) when a list or 1-tuple literal has to be abstracted over.
+Free names are read as the prelude (core, list, maybe) binds them. The output
+uses core's combinators (id, const, flip, compose, ap, fork, on, dup, applyTo,
+fix, uncurry, pair, first, second) unqualified, and the list constructors List
+and Empty, or singleton, when a list literal has to be abstracted over.
 
-A lambda that cannot be eliminated (literal or list patterns, several cases,
+A lambda that cannot be eliminated (literal or constructor patterns, several cases,
 tuples of three or more elements, a mutually recursive let) is kept, with its
 variables named and everything around it still made point-free.
 
