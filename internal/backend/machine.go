@@ -609,7 +609,10 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 				pc = PC(in.B) // jump to fail target
 			}
 
-		case MatchTuple, MatchCons, MatchEmpty, MatchCon:
+		// The four constructor tests share their prologue (force the subject,
+		// suspending if it needs reduction) but are separate cases: the match
+		// opcodes are the machine's hottest path after application.
+		case MatchCons:
 			n := len(subjects)
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
@@ -621,34 +624,65 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 				return subject, stack, true
 			}
 			subjects = subjects[:n-1]
-			matched := false
-			switch in.Op {
-			case MatchCons:
-				if fv.Tag == value.ConsTag {
-					c := fv.Cons()
-					subjects = append(subjects, c.Tail, c.Head) // Head on top: matched first
-					matched = true
-				}
-			case MatchEmpty:
-				matched = fv.Tag == value.TupleTag && len(fv.Tuple().Fields) == 0
-			case MatchTuple:
-				if fv.Tag == value.TupleTag && len(fv.Tuple().Fields) == int(in.A) {
-					fields := fv.Tuple().Fields
-					for j := len(fields) - 1; j >= 0; j-- {
-						subjects = append(subjects, fields[j])
-					}
-					matched = true
-				}
-			case MatchCon:
-				if fv.Tag == value.ConTag && fv.Con().Info == m.Prog.Cons[in.A] {
-					fields := fv.Con().Fields
-					for j := len(fields) - 1; j >= 0; j-- {
-						subjects = append(subjects, fields[j])
-					}
-					matched = true
-				}
+			if c, ok := fv.Ref.(*value.Cons); ok && fv.Tag == value.ConsTag {
+				subjects = append(subjects, c.Tail, c.Head) // Head on top: matched first
+			} else {
+				pc = PC(in.B)
 			}
-			if !matched {
+
+		case MatchEmpty:
+			n := len(subjects)
+			subject := subjects[n-1]
+			fv, ok := shallowWHNF(subject)
+			if !ok {
+				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
+					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
+					injectSubjects: true, injectIdx: n - 1}
+				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
+				return subject, stack, true
+			}
+			subjects = subjects[:n-1]
+			if t, ok := fv.Ref.(*value.Tuple); !ok || fv.Tag != value.TupleTag || len(t.Fields) != 0 {
+				pc = PC(in.B)
+			}
+
+		case MatchTuple:
+			n := len(subjects)
+			subject := subjects[n-1]
+			fv, ok := shallowWHNF(subject)
+			if !ok {
+				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
+					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
+					injectSubjects: true, injectIdx: n - 1}
+				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
+				return subject, stack, true
+			}
+			subjects = subjects[:n-1]
+			if t, ok := fv.Ref.(*value.Tuple); ok && fv.Tag == value.TupleTag && len(t.Fields) == int(in.A) {
+				for j := len(t.Fields) - 1; j >= 0; j-- {
+					subjects = append(subjects, t.Fields[j])
+				}
+			} else {
+				pc = PC(in.B)
+			}
+
+		case MatchCon:
+			n := len(subjects)
+			subject := subjects[n-1]
+			fv, ok := shallowWHNF(subject)
+			if !ok {
+				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
+					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
+					injectSubjects: true, injectIdx: n - 1}
+				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
+				return subject, stack, true
+			}
+			subjects = subjects[:n-1]
+			if c, ok := fv.Ref.(*value.Con); ok && fv.Tag == value.ConTag && c.Info == m.Prog.Cons[in.A] {
+				for j := len(c.Fields) - 1; j >= 0; j-- {
+					subjects = append(subjects, c.Fields[j])
+				}
+			} else {
 				pc = PC(in.B)
 			}
 
