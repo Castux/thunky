@@ -74,10 +74,10 @@ let
 	-- Reporting -------------------------------------------------------------
 
 	row = [node, dist, path] -> flatten [
-		text.padRight 6 text.space node;
-		text.padLeft 5 text.space (string dist);
+		list.padRight 6 text.space node;
+		list.padLeft 5 text.space (string dist);
 		"   ";
-		text.join " -> " path
+		list.join " -> " path
 	],
 
 	pathTo = target -> settled
@@ -86,7 +86,7 @@ let
 			(flatten ["no route from "; source; " to "; target])
 			([node, dist, path] -> flatten [
 				"best "; source; " -> "; node; " costs "; string dist;
-				" via "; text.join " -> " path
+				" via "; list.join " -> " path
 			]),
 
 	report = flatten [

@@ -54,10 +54,17 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
 
 ## Library changes
 
-- `core`: declares `Bool`; `true`/`false` are gone; `if : Bool -> a -> a -> a`.
-- `list`: declares `List` and `alias String = List Number`; `isList` is gone;
-  predicates return `Bool`; `head`, `tail`, `last`, `init`, `maximum`, `minimum`
-  and `nth` crash with a message on the empty list.
+- `builtin` (new, imported implicitly): declares `Bool`, `List` and
+  `alias String = List Number`.
+- `core`: `true`/`false` are gone; `if : Bool -> a -> a -> a`.
+- `list`: `isList` is gone; predicates return `Bool`; `head`, `tail`, `last`,
+  `init`, `maximum`, `minimum` and `nth` crash with a message on the empty
+  list. `intercalate` is now `join`. The sublist functions moved here from
+  `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub`,
+  `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
+  `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight` (`text.split` →
+  `list.split`). `splitOne` returns `Maybe [before, after]` instead of a
+  one- or two-element list. New: `stripPrefix`.
 - `maybe`: declares `type Maybe a = None | Some a`; `some`, `none` and
   `isMaybe` are gone; `andThen` requires its function to return a `Maybe`.
 - `heap`: `type Heap a = Leaf | Node Number a (Heap a) (Heap a)`.

@@ -10,16 +10,16 @@ This shape of program suits Thunky unusually well. An RPN evaluator is a state m
 
 ## Step 1: tokens
 
-Input arrives as a string. A string is a list of code points (Chapter 4), and `text.split` cuts one on a separator:
+Input arrives as a string. A string is a list of code points (Chapter 4), and `list.split` cuts one on a separator:
 
 ```
-import text in
-  "3 4 + 2 *" > text.split " " > text.join "|" > write
+import list, text in
+  "3 4 + 2 *" > list.split " " > list.join "|" > write
 ```
 
 Output: `3|4|+|2|*`
 
-We print with `text.join` and `write` rather than `show`, because `show` renders a string as the list of numbers it actually is — `show` on that token list would give `[[51]; [52]; [43]; [50]; [42]]`, which is correct but unreadable. When strings are the interesting thing, `write` is the tool.
+We print with `list.join` and `write` rather than `show`, because `show` renders a string as the list of numbers it actually is — `show` on that token list would give `[[51]; [52]; [43]; [50]; [42]]`, which is correct but unreadable. When strings are the interesting thing, `write` is the tool.
 
 ---
 
@@ -30,7 +30,7 @@ Each token is either a number to push or an operator to apply. `text.isDigit` cl
 ```
 import list, text in
 let isNumber = tok -> allMatch text.isDigit tok in
-  show (text.split " " "3 4 + 2 *" > map isNumber)
+  show (list.split " " "3 4 + 2 *" > map isNumber)
 ```
 
 Output: `[True; True; False; True; False]`.
@@ -97,7 +97,7 @@ let
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack)
 in
-  show (foldl step [] (text.split " " "3 4 + 2 *"))
+  show (foldl step [] (list.split " " "3 4 + 2 *"))
 ```
 
 Output: `[14]`
@@ -120,7 +120,7 @@ let
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > text.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head
 in show [rpn "3 4 +", rpn "3 4 + 2 *", rpn "10 2 -", rpn "20 4 /"]
 ```
 
@@ -145,7 +145,7 @@ let
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack)
 in
-  show (scanl step [] (text.split " " "3 4 + 2 *"))
+  show (scanl step [] (list.split " " "3 4 + 2 *"))
 ```
 
 Output: `[[]; [3]; [4; 3]; [7]; [2; 7]; [14]]`
@@ -156,7 +156,7 @@ Empty stack, push 3, push 4, add, push 2, multiply. Because `scanl` is lazy it c
 
 ## A tokeniser that survives real input
 
-Here is the bite promised in step 2. `text.split " "` splits on *every* separator occurrence, so a double space produces an empty token, an empty token classifies as a number, and `text.stringToInt ""` is `0`. The calculator silently pushes a phantom zero:
+Here is the bite promised in step 2. `list.split " "` splits on *every* separator occurrence, so a double space produces an empty token, an empty token classifies as a number, and `text.stringToInt ""` is `0`. The calculator silently pushes a phantom zero:
 
 ```
 import core, list, maybe, text in
@@ -168,7 +168,7 @@ let
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > text.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head
 in show [allMatch text.isDigit "", text.stringToInt "", rpn "3  4 +"]
 ```
 
@@ -176,7 +176,7 @@ Output: `[True, 0, 4]`
 
 `3  4 +` should be `7`; it is `4`, because the stack was `[4; 0; 3]` and `+` added the top two. No error, no warning — the wrong answer, which is the worst kind of bug.
 
-The fix is a tokeniser that splits on *runs* of whitespace and drops empties. `text.splitWith` takes a predicate rather than a literal separator, so it handles tabs too:
+The fix is a tokeniser that splits on *runs* of whitespace and drops empties. `list.splitWith` takes a predicate rather than a literal separator, so it handles tabs too:
 
 ```
 import core, list, maybe, text in
@@ -188,7 +188,7 @@ let
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  tokens = s -> s > text.splitWith text.isSpace > filter (t -> gt 0 (length t)),
+  tokens = s -> s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)),
   rpn    = s -> s > tokens > foldl step [] > head
 in show [rpn "3  4 +", rpn "  10 2 -  ", rpn "3 4 + 2 *"]
 ```
@@ -209,8 +209,8 @@ That means a word counter is just list functions:
 import list, text in
 let
   chars = stdin,
-  lines = chars > text.split [text.lf] > filter (l -> gt 0 (length l)),
-  words = chars > text.splitWith text.isSpace > filter (w -> gt 0 (length w))
+  lines = chars > list.split [text.lf] > filter (l -> gt 0 (length l)),
+  words = chars > list.splitWith text.isSpace > filter (w -> gt 0 (length w))
 in
   show [length chars, length lines, length words]
 ```
@@ -264,8 +264,8 @@ let
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn   = s -> s > text.split " " > foldl step [] > head,
-  lines = stdin > text.split [text.lf] > filter (l -> gt 0 (length l))
+  rpn   = s -> s > list.split " " > foldl step [] > head,
+  lines = stdin > list.split [text.lf] > filter (l -> gt 0 (length l))
 in
   lines > map (l -> flatten [l; " = "; string (rpn l)]) > map write > eval
 ```
@@ -314,7 +314,7 @@ step = stack -> tok ->
   if (isNumber tok) (List (text.stringToInt tok) stack) (apply tok stack),
 
 evalLine : String -> Number,
-evalLine = line -> line > text.split " " > foldl step [] > head
+evalLine = line -> line > list.split " " > foldl step [] > head
 ```
 
 ```thunky-static
@@ -322,7 +322,7 @@ evalLine = line -> line > text.split " " > foldl step [] > head
 import list, text, rpn in
 
 let
-  lines  = stdin > text.split [text.lf] > filter (l -> gt 0 (length l)),
+  lines  = stdin > list.split [text.lf] > filter (l -> gt 0 (length l)),
   render = line -> flatten [line; " = "; string (rpn.evalLine line)]
 in
   lines > map render > map write > eval
@@ -345,7 +345,7 @@ Four things about this split are worth noting.
 
 **The entry point is named `evalLine`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, and the unqualified name would then be `rpn`'s. Here that is a type error (a `String -> Number` applied to a list of strings); where the types happen to fit, it would silently change the meaning. Pick a name that does not collide.
 
-**`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `text.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
+**`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `list.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
 
 **The module has no idea input exists.** `rpn.evalLine` takes a string and returns a number. It can be tested from a `show` at the top level, called from a web front end, or driven from a file — and `main.þ` is the only thing that has to change. That separation is worth more than the line count suggests.
 
@@ -389,7 +389,7 @@ The **`examples/`** directory in the repository holds programs written to be rea
 - A stack is a list. `List x stack` pushes; the pattern `List b (List a rest)` pops two, and exhaustiveness makes you handle the stack that is too short.
 - An association list of `[String, function]` pairs and `lookup` make a dispatch table on strings.
 - Threshold-first arithmetic reverses twice with a stack: `a b -` is `flip sub a b`, which is `sub b a`. Verify the non-commutative operators.
-- `text.split sep` produces empty tokens on repeated separators; `text.splitWith p` plus a non-empty filter is the robust tokeniser.
+- `list.split sep` produces empty tokens on repeated separators; `list.splitWith p` plus a non-empty filter is the robust tokeniser.
 - `stdin` is a lazy list of code points, not a function. Every list function applies. It is one shared stream, so referring to it repeatedly reads the input once.
 - Laziness covers input: you read exactly as far as you force, and no further.
 - Split domain logic into a module that knows nothing about I/O, and keep the reading and writing in the program file.
@@ -418,7 +418,7 @@ let
   },
   step = stack -> tok ->
     if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
-  rpn = s -> s > text.split " " > foldl step [] > head
+  rpn = s -> s > list.split " " > foldl step [] > head
 in
   show [rpn "2 10 ^", rpn "17 5 %", rpn "3 4 + 2 ^", rpn "2 3 ^ 5 %"]
 ```
@@ -460,7 +460,7 @@ let
         (and (tail depths > allMatch (gte 1)) (eq 1 (last depths))),
 
   rpnSafe = s ->
-    let toks = s > text.splitWith text.isSpace > filter (t -> gt 0 (length t)) in
+    let toks = s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)) in
       maybe.when (and (gt 0 (length toks)) (valid toks)) (foldl step [] toks > head)
 in
   show [rpnSafe "10 2 - 3 *", rpnSafe "3 4 + +", rpnSafe "3 4", rpnSafe "3 4 x", rpnSafe ""]
@@ -494,7 +494,7 @@ import core, list, text, hashmap in
 let
   rows = ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"],
 
-  parse = row -> text.split "," row > {
+  parse = row -> list.split "," row > {
     List r (List a Empty) -> [r, text.stringToInt a],
     _ -> crash (prepend "bad record: " row)
   },
@@ -504,8 +504,8 @@ let
     > foldlStrict (m -> [r, a] -> eval (hashmap.updateOr r (add a) a m)) hashmap.empty,
 
   line = [r, t] -> flatten [
-    text.padRight 8 text.space r;
-    text.padLeft 5 text.space (string t)
+    list.padRight 8 text.space r;
+    list.padLeft 5 text.space (string t)
   ],
 
   report = totals > hashmap.keyValues > sortWith (on gt second) > map line
@@ -521,7 +521,7 @@ north     165
 south      95
 ```
 
-Watch the two shapes. `parse` matches the *list* `text.split` returns with `List r (List a Empty)` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.keyValues` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does.
+Watch the two shapes. `parse` matches the *list* `list.split` returns with `List r (List a Empty)` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.keyValues` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does.
 
 `hashmap.updateOr r (add a) a m` adds `a` to the running total for `r`, or inserts `a` if this is the first record for that region. The `eval` inside the step function forces the accumulated total, not just the map spine — without it you build a chain of unforced `add` thunks, which is the leak `examples/random-chisquare.þ` documents at length.
 
@@ -539,7 +539,7 @@ Write a filter that reads text on standard input and prints the three most frequ
 ```thunky-static
 import core, list, text, hashmap in
 let
-  words  = stdin > text.splitWith text.isSpace > filter (w -> gt 0 (length w)),
+  words  = stdin > list.splitWith text.isSpace > filter (w -> gt 0 (length w)),
   counts = words > foldlStrict (m -> w -> eval (hashmap.updateOr w (add 1) 1 m)) hashmap.empty,
   report = counts > hashmap.keyValues > sortWith (on gt second) > take 3
              > map ([w, n] -> flatten [w; ": "; string n])

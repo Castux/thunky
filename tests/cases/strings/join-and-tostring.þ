@@ -1,3 +1,3 @@
--- text.join and text.toString.
+-- list.join and text.toString.
 import core, list, text in
 join '-' [string 1; string 2; string 3] > write

@@ -268,7 +268,7 @@ just happens to be a map instead of a number:
 ```
 import list, hashmap, text in
 let counts = "the cat sat on the mat the cat sat"
-  > text.split " "
+  > list.split " "
   > list.foldl (m -> w -> hashmap.updateOr w (add 1) 1 m) hashmap.empty
 in
   show [hashmap.getOr 0 "the" counts, hashmap.getOr 0 "cat" counts, hashmap.getOr 0 "dog" counts]

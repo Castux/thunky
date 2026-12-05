@@ -172,7 +172,7 @@ show [
 ```
 import list, text in
 "the quick brown fox jumps over the lazy dog"
-  > text.split " "
+  > list.split " "
   > list.length
   > show
 ```
@@ -184,7 +184,7 @@ Output: `9`
 ```
 import list, text in
 "the cat sat on the mat the cat sat"
-  > text.split " "
+  > list.split " "
   > list.nub
   > text.sortStrings    -- list.sort only compares numbers
   > text.unwords
@@ -314,9 +314,9 @@ Output: `165`
 
 ---
 
-### Exercise 8.4 — Split into words without `text.split`
+### Exercise 8.4 — Split into words without `list.split`
 
-`text.split " "` breaks on every single space, so runs of spaces produce empty words. Write `words` that splits a string on *runs* of whitespace and drops the empty pieces, using `list.groupBy` and `text.isSpace`. `groupBy p xs` cuts `xs` into runs of adjacent elements for which `p a b` holds. Test it on `"  the quick   brown fox "`, where naive splitting would yield several empty words.
+`list.split " "` breaks on every single space, so runs of spaces produce empty words. Write `words` that splits a string on *runs* of whitespace and drops the empty pieces, using `list.groupBy` and `text.isSpace`. `groupBy p xs` cuts `xs` into runs of adjacent elements for which `p a b` holds. Test it on `"  the quick   brown fox "`, where naive splitting would yield several empty words.
 
 <details>
 <summary>Solution</summary>

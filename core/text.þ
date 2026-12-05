@@ -29,16 +29,6 @@ quote     = 39,  -- \'  single quote (string delimiter in Thunky)
 backslash : Number,
 backslash = 92,  -- \\  backslash
 
--- join separator strings: intercalate separator between each string in the list
-join : List a -> List (List a) -> List a,
-join = separator -> {
-	Empty -> [],
-	List h t -> t > {
-		Empty -> h,
-		t2 -> prepend h (prepend separator (join separator t2))
-	}
-},
-
 -- lines s: split on line feeds, treating a preceding carriage return as part
 -- of the same break — so "\n" and "\r\n" both end a line, and a lone "\r" is
 -- left alone rather than guessed at. A single trailing newline does not
@@ -92,20 +82,6 @@ words = splitWith isSpace *> filter (isEmpty *> not),
 -- unwords ws: join a list of words with single spaces.
 unwords : List String -> String,
 unwords = join " ",
-
--- padLeft n fill s: left-pad string s with code point fill to minimum width n
-padLeft : Number -> a -> List a -> List a,
-padLeft = n -> fill -> s -> let
-	padLen = n > sub (length s) > max 0
-in
-	prepend (replicate padLen fill) s,
-
--- padRight n fill s: right-pad string s with code point fill to minimum width n
-padRight : Number -> a -> List a -> List a,
-padRight = n -> fill -> s -> let
-	padLen = n > sub (length s) > max 0
-in
-	append (replicate padLen fill) s,
 
 -- trim s: remove leading and trailing whitespace from string s
 trim : String -> String,
@@ -172,14 +148,6 @@ stringToInt = {
 	List c rest as s -> if (eq c < char '-') (negate (parsePositive rest)) (parsePositive s)
 },
 
--- startsWith prefix s: True if string s begins with prefix
-startsWith : List a -> List a -> Bool,
-startsWith = prefix -> s -> equal prefix (take (length prefix) s),
-
--- endsWith suffix s: True if string s ends with suffix
-endsWith : List a -> List a -> Bool,
-endsWith = suffix -> s -> let lenS = length s, lenP = length suffix in equal suffix (drop (sub lenP lenS) s),
-
 -- stringToFloat s: parse a decimal float string (optional leading '-', optional '.').
 -- No validation; non-digit/non-dot characters produce wrong results.
 stringToFloat : String -> Number,
@@ -200,66 +168,6 @@ stringToFloat = s ->
 				(negate < parseUnsigned rest)
 				(parseUnsigned s)
 		},
-
--- splitOne sep s: split string s on separator sep, but stop at the first occurrence
-splitOne : List a -> List a -> List (List a),
-splitOne = sep -> s ->
-	spans s >
-	find ([left,right] -> startsWith sep right) >
-	fmap ([left,right] -> [left; right > drop (length sep)]) >
-	default [s],
-
--- split sep s: split string s on all occurrences of sep. The empty separator
--- matches at every position without consuming anything, so it gets its own case:
--- it cuts s into single-character strings rather than looping forever on a
--- `splitOne` that hands back everything it was given.
-split : List a -> List a -> List (List a),
-split = {
-	Empty -> map singleton,
-	sep -> splitOne sep *> {
-		List left (List right _) -> List left (split sep right),
-		l -> l
-	}
-},
-
-containsSub : List a -> List a -> Bool,
-containsSub = sub -> l -> tails l > anyMatch (startsWith sub),
-replaceSub : List a -> List a -> List a -> List a,
-replaceSub = sub -> new -> splitOne sub *> join new,
-replaceAllSub : List a -> List a -> List a -> List a,
-replaceAllSub = sub -> new -> split sub *> join new,
-
--- splitOneWith f s: split on the first run of characters satisfying f.
--- Returns Some [before, matched, after] or None.
-splitOneWith : (a -> Bool) -> List a -> Maybe [List a, List a, List a],
-splitOneWith = f -> s ->
-	spans s >
-	mapFilter ([left,right] -> span f right > {
-		[Empty, _] -> None,
-		[matched, rest] -> Some [left,matched,rest]
-	}) >
-	headSafe,
-
--- splitWith f s: split on all runs satisfying f; returns a list of non-matching sections.
-splitWith : (a -> Bool) -> List a -> List (List a),
-splitWith = f -> s ->
-	splitOneWith f s >
-	fmap ([left, _, rest] -> List left (splitWith f rest)) >
-	default [s],
-
--- replaceOneWith f repl s: replace the first run satisfying f with repl match.
-replaceOneWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
-replaceOneWith = f -> repl -> s ->
-	splitOneWith f s >
-	fmap ([left, match, right] -> flatten [left; repl match; right]) >
-	default s,
-
--- replaceAllWith f repl s: replace every run satisfying f with repl match.
-replaceAllWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
-replaceAllWith = f -> repl -> s ->
-	splitOneWith f s >
-	fmap ([left, match, right] -> flatten [left; repl match; replaceAllWith f repl right]) >
-	default s,
 
 -- Lexicographic comparison
 --

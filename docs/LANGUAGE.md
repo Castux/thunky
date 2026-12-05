@@ -1208,7 +1208,7 @@ once, in the accessor, rather than twice.
 | `append suffix xs` | `List a -> List a -> List a` | `xs` followed by `suffix`; natural in a pipe: `xs > append suffix` |
 | `reverse l` | `List a -> List a` | reverse the order of elements |
 | `intersperse sep l` | `a -> List a -> List a` | insert `sep` between every pair of elements |
-| `intercalate sep ls` | `List a -> List (List a) -> List a` | flatten a list of lists with `sep` between each |
+| `join sep ls` | `List a -> List (List a) -> List a` | flatten a list of lists with `sep` between each |
 | `remove e l` | `a -> List a -> List a` | remove the first occurrence of `e` |
 | `removeAll val l` | `a -> List a -> List a` | remove every occurrence of `val` |
 | `replace old new l` | `a -> a -> List a -> List a` | replace the first occurrence of `old` with `new` |
@@ -1266,16 +1266,39 @@ once, in the accessor, rather than twice.
 | `tails l` | `List a -> List (List a)` | all successive suffixes: `[l; tail l; …; []]` |
 | `inits l` | `List a -> List (List a)` | all successive prefixes: `[[]; …; init l; l]` |
 | `spans l` | `List a -> List [List a, List a]` | `inits` zipped with `tails` — `[prefix, suffix]` at every split point; used to search for substrings |
-| `groupBy f l` | `(a -> a -> Bool) -> List a -> List (List a)` | split into runs of consecutive elements where `f head elem = 1`; `groupBy equal` groups equal neighbours |
+| `groupBy f l` | `(a -> a -> Bool) -> List a -> List (List a)` | split into runs of consecutive elements where `f head elem` is `True`; `groupBy equal` groups equal neighbours |
 | `partition p l` | `(a -> Bool) -> List a -> [List a, List a]` | `[matching, rest]` |
 | `flatten l` | `List (List a) -> List a` | concatenate a list of lists into one list |
 
 `tails`, `inits` and `spans` are built so that walking the outer list is *O(n)*
 and a prefix costs its own length only if something forces it. The search idiom
 `spans s > find (…)`, which inspects the suffix at each split point and keeps the
-prefix of the one that matches, is therefore linear; every splitting function in
-`text` is built on it. Forcing *every* prefix is *O(n²)* — that is the size of
+prefix of the one that matches, is therefore linear; the sublist functions
+below are built on it. Forcing *every* prefix is *O(n²)* — that is the size of
 the answer.
+
+**Sublists: prefixes, separators, padding**
+
+These work on any list; on strings they are the usual text operations.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `startsWith pref l` | `List a -> List a -> Bool` | `True` if `l` begins with `pref` |
+| `endsWith suff l` | `List a -> List a -> Bool` | `True` if `l` ends with `suff` |
+| `containsSub sub l` | `List a -> List a -> Bool` | `True` if `sub` occurs in `l` as a contiguous run |
+| `stripPrefix pref l` | `List a -> List a -> Maybe (List a)` | `Some` of what follows `pref` in `l`, or `None` if `l` does not begin with it |
+| `splitOne sep l` | `List a -> List a -> Maybe [List a, List a]` | `Some [before, after]` around the first occurrence of `sep`, or `None` |
+| `split sep l` | `List a -> List a -> List (List a)` | the parts of `l` between occurrences of `sep`; `[l]` if there are none; `split [] l` cuts `l` into one-element lists |
+| `replaceSub old new l` | `List a -> List a -> List a -> List a` | replace the first occurrence of `old` with `new` |
+| `replaceAllSub old new l` | `List a -> List a -> List a -> List a` | replace every occurrence of `old` with `new` |
+| `splitOneWith f l` | `(a -> Bool) -> List a -> Maybe [List a, List a, List a]` | split at the first run of elements satisfying `f`: `Some [before, matched, after]`, or `None` |
+| `splitWith f l` | `(a -> Bool) -> List a -> List (List a)` | split on all runs satisfying `f`; the sections between them (empty ones included at the boundaries) |
+| `replaceOneWith f repl l` | `(a -> Bool) -> (List a -> List a) -> List a -> List a` | replace the first run satisfying `f` with `repl run`; `l` unchanged if there is none |
+| `replaceAllWith f repl l` | `(a -> Bool) -> (List a -> List a) -> List a -> List a` | replace every run satisfying `f` with `repl run` |
+| `padLeft n fill l` | `Number -> a -> List a -> List a` | `l` preceded by enough `fill` to make it at least `n` long |
+| `padRight n fill l` | `Number -> a -> List a -> List a` | `l` followed by enough `fill` to make it at least `n` long |
+
+`join sep ls` (under **Modification**) is the inverse of `split sep`.
 
 **Zipping and reshaping**
 
@@ -1613,8 +1636,10 @@ json.parse '{"a":[1,2]}' > maybe.value > json.stringifyPretty 2 > write
 
 #### `text` — string formatting and parsing
 
-Strings are lists of Unicode code points, so all `list` functions work on them;
-this module adds higher-level formatting and parsing.
+Strings are lists of Unicode code points, so all `list` functions work on them,
+including the sublist ones that are the usual string operations (`split`,
+`join`, `startsWith`, `replaceAllSub`, `padLeft`, …); this module adds what is
+specific to text: characters, lines and words, formatting, and parsing.
 
 **Characters**
 
@@ -1643,14 +1668,11 @@ The named constants cover the characters that cannot be written literally:
 
 | Name | Type | Description |
 |------|------|-------------|
-| `join sep strings` | `List a -> List (List a) -> List a` | intercalate `sep` between each string in the list |
 | `lines s` | `String -> List String` | split on line feeds, treating a preceding carriage return as part of the same break (so `"\n"` and `"\r\n"` both end a line, a lone `"\r"` is left alone); a single trailing newline does not add an empty last line, so `lines ""` is `[]` |
 | `unlines ls` | `List String -> String` | join with line feeds, without a trailing one — `unlines (lines s)` returns `s` when `s` does not end in a newline |
 | `words s` | `String -> List String` | split on runs of whitespace, discarding the empty pieces around them |
 | `unwords ws` | `List String -> String` | join with single spaces |
 | `trim s` | `String -> String` | remove leading/trailing whitespace |
-| `padLeft n fill s` | `Number -> a -> List a -> List a` | left-pad `s` with code point `fill` to minimum width `n` |
-| `padRight n fill s` | `Number -> a -> List a -> List a` | right-pad `s` with code point `fill` to minimum width `n` |
 | `format template values` | `String -> List String -> String` | fill `template` from `values`, left to right: each `%s` takes the next string |
 
 Render other values with `string` first. In a `format` template, `%%s` is
@@ -1688,20 +1710,9 @@ All functions below take a Unicode code point (an integer, as found in a Thunky 
 |------|------|-------------|
 | `stringToInt s` | `String -> Number` | parse a decimal integer string (optional leading `'-'`) |
 | `stringToFloat s` | `String -> Number` | parse a decimal float string (optional `'-'` and `'.'`) |
-| `startsWith pref s` | `List a -> List a -> Bool` | `True` if `s` begins with `pref` |
-| `endsWith suff s` | `List a -> List a -> Bool` | `True` if `s` ends with `suff` |
-| `containsSub sub s` | `List a -> List a -> Bool` | `True` if `sub` appears anywhere in `s` |
-| `splitOne sep s` | `List a -> List a -> List (List a)` | split `s` on the first occurrence of `sep`; returns `[before; after]`, or `[s]` if not found |
-| `split sep s` | `List a -> List a -> List (List a)` | split `s` on all occurrences of `sep`; returns a list of strings |
-| `replaceSub old new s` | `List a -> List a -> List a -> List a` | replace the first occurrence of `old` with `new` in `s` |
-| `replaceAllSub old new s` | `List a -> List a -> List a -> List a` | replace every occurrence of `old` with `new` in `s` |
-| `splitOneWith f s` | `(a -> Bool) -> List a -> Maybe [List a, List a, List a]` | split `s` at the first run of characters satisfying `f`; returns `Some [before, matched, after]` or `None` |
-| `splitWith f s` | `(a -> Bool) -> List a -> List (List a)` | split `s` on all runs satisfying `f`; returns a list of the non-matching sections (may include empty strings at the boundaries) |
-| `replaceOneWith f repl s` | `(a -> Bool) -> (List a -> List a) -> List a -> List a` | replace the first run satisfying `f` with `repl match` (a function of the matched run); returns `s` unchanged if no run is found |
-| `replaceAllWith f repl s` | `(a -> Bool) -> (List a -> List a) -> List a -> List a` | replace every run satisfying `f` with `repl match`; returns `s` unchanged if no run is found |
 
 `stringToInt` and `stringToFloat` do no validation — non-digit characters produce
-wrong results silently. `split "" s` splits `s` into individual single-character strings.
+wrong results silently.
 
 **Ordering**
 
@@ -1721,14 +1732,14 @@ deliberate: an unqualified `import text` would otherwise shadow the numeric
 ```
 import text, list in
 eval < map write [
-  text.join ", " ["a"; "b"; "c"];     -- a, b, c
+  list.join ", " ["a"; "b"; "c"];     -- a, b, c
   map text.toUpper "hello"            -- HELLO
 ]
 ```
 
 ```
-import text in
-show [text.stringToInt "123", text.split "," "one,two,three"]
+import list, text in
+show [text.stringToInt "123", list.split "," "one,two,three"]
 ```
 
 **Output**

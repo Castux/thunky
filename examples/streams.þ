@@ -111,7 +111,7 @@ let
 
 	-- Reporting -------------------------------------------------------------
 
-	row = name -> value -> flatten [text.padRight 18 text.space name; value],
+	row = name -> value -> flatten [list.padRight 18 text.space name; value],
 	line = name -> value -> row name (string value),
 
 	report = [
@@ -128,9 +128,9 @@ let
 
 		"";
 		"-- iterate";
-		row  "pascal 8"        (pascal > take 8 > map string > text.join " ");
-		row  "look-and-say 8"  (lookAndSay > take 8 > map digitsToString > text.join " ");
-		row  "collatz 27"      (take 12 (collatz 27) > map string > text.join " " > append " … (1)");
+		row  "pascal 8"        (pascal > take 8 > map string > list.join " ");
+		row  "look-and-say 8"  (lookAndSay > take 8 > map digitsToString > list.join " ");
+		row  "collatz 27"      (take 12 (collatz 27) > map string > list.join " " > append " … (1)");
 
 		"";
 		"-- limits and records";
@@ -138,7 +138,7 @@ let
 		line "sqrt 1000"       (newtonSqrt 1000 > within 0.0000001);
 		row  "collatz records" (collatzRecords > take 10
 			> map ([n, len] -> text.format "%s/%s" [string n; string len])
-			> text.join " ");
+			> list.join " ");
 
 		"";
 		"-- other unbounded lists";

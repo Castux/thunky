@@ -44,11 +44,11 @@ let
 	rowStr = r -> board ->
 		let cells = map cellStr (rowCells r board) in
 			flatten [
-				text.join " " (take 3 cells);
+				list.join " " (take 3 cells);
 				" | ";
-				text.join " " (take 3 (drop 3 cells));
+				list.join " " (take 3 (drop 3 cells));
 				" | ";
-				text.join " " (drop 6 cells);
+				list.join " " (drop 6 cells);
 				[text.lf]
 			],
 

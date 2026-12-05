@@ -362,17 +362,17 @@ show [
 ### Formatting
 
 ```
-import text in
-write (text.join ", " ["one"; "two"; "three"])    -- one, two, three
+import list, text in
+write (list.join ", " ["one"; "two"; "three"])    -- one, two, three
 ```
 
-`join sep strings` concatenates a list of strings with `sep` between them.
+`join sep strings` concatenates a list of strings with `sep` between them. Like `split`, `startsWith` and `padLeft` below, it works on any list, so it lives in `list`; `text` keeps what is specific to characters, lines and words.
 
 ```
-import text in
+import list, text in
 show [
-  text.padLeft 5 (text.char "0") "42",    -- "00042"
-  text.padRight 5 (text.char " ") "hi",   -- "hi   "
+  list.padLeft 5 (text.char "0") "42",    -- "00042"
+  list.padRight 5 (text.char " ") "hi",   -- "hi   "
   text.trim "  hello  "                    -- "hello"
 ]
 ```
@@ -483,18 +483,18 @@ import list, text in
 show [
   text.stringToInt "123",                 -- 123
   text.stringToFloat "3.14",              -- 3.14
-  text.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
-  text.startsWith "he" "hello"            -- True
+  list.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
+  list.startsWith "he" "hello"            -- True
 ]
 ```
 
-`split sep s` splits `s` on all occurrences of `sep`. `splitOne sep s` splits on the first occurrence only, returning a 2-element list.
+`split sep s` splits `s` on all occurrences of `sep`. `splitOne sep s` splits on the first occurrence only: `Some [before, after]`, or `None` when `sep` does not occur.
 
 ### A practical example: CSV row parser
 
 ```
 import list, text in
-let parseCSV = row -> text.split "," row > list.map text.trim in
+let parseCSV = row -> list.split "," row > list.map text.trim in
   parseCSV "  Alice , 30 , engineer " > list.map write > eval
 ```
 
@@ -598,7 +598,7 @@ import list, hashmap, text in
 
 let
   tally  = list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
-  words  = text.split " " "the cat sat on the mat the cat sat"
+  words  = list.split " " "the cat sat on the mat the cat sat"
 in
   words > tally > hashmap.keyValues > show
 ```
@@ -768,7 +768,7 @@ Output: `[Some 20; None; Some 30; None]`
 
 ### Exercise 12.2 — Word frequency
 
-Using `text.split`, `list.sortWith`, and `table`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
+Using `list.split`, `list.sortWith`, and `table`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
 
 <details>
 <summary>Solution</summary>
@@ -777,7 +777,7 @@ Using `text.split`, `list.sortWith`, and `table`, write a program that counts th
 import core, list, text, table in
 
 let
-  words = text.split " " "the cat sat on the mat the cat sat",
+  words = list.split " " "the cat sat on the mat the cat sat",
   count = list.foldr (w -> t -> table.updateOr w (add 1) 1 t) table.empty words,
   pairs = table.keys count > list.map (w -> [w, table.getOr 0 w count])
 in
@@ -806,7 +806,7 @@ import core, list, maybe, text in
 let
   toNumber = s ->
     maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) (text.stringToInt s),
-  fields = text.split "," "12,,7,abc,30,4x,0"
+  fields = list.split "," "12,,7,abc,30,4x,0"
 in
   show [fields > mapFilter toNumber, fields > mapFilter toNumber > sum]
 ```
@@ -882,7 +882,7 @@ Output: `1,234,567`
 
 ### Exercise 12.6 — Aligned columns with `string`
 
-`string n` renders a number as a string (a list of code points), which is what lets you feed numbers to the `text` formatting functions. Use it with `text.padRight` and `text.padLeft` to print `[["alice", 42]; ["bob", 7]; ["carolyn", 1234]]` as a two-column table: names left-aligned in a field of 8, scores right-aligned in a field of 5.
+`string n` renders a number as a string (a list of code points), which is what lets you feed numbers to the `text` formatting functions. Use it with `list.padRight` and `list.padLeft` to print `[["alice", 42]; ["bob", 7]; ["carolyn", 1234]]` as a two-column table: names left-aligned in a field of 8, scores right-aligned in a field of 5.
 
 <details>
 <summary>Solution</summary>
@@ -891,8 +891,8 @@ Output: `1,234,567`
 import list, text in
 let
   row = [name, score] -> flatten [
-    text.padRight 8 text.space name;
-    text.padLeft 5 text.space (string score)
+    list.padRight 8 text.space name;
+    list.padLeft 5 text.space (string score)
   ],
   rows = [["alice", 42]; ["bob", 7]; ["carolyn", 1234]]
 in
@@ -925,7 +925,7 @@ import core, list, hashmap, text in
 
 let
   sentence = "the cat sat on the mat the cat sat on the mat and the cat",
-  words    = sentence > text.split " ",
+  words    = sentence > list.split " ",
   counts   = words > list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
   pairs    = counts > hashmap.keyValues,
   top5     = pairs > list.sortWith (core.on gt core.second) > list.take 5

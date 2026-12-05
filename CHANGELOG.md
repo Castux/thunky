@@ -68,6 +68,12 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   values with `string`); `text.render` is gone; `text.writeList` and
   `text.writeTable` take strings. `list.isList` is gone. `bit.testBit` returns a
   `Bool`.
+- **Breaking:** the sublist functions that work on any list moved from `text`
+  to `list`: `join` (replacing `list.intercalate`), `split`, `splitOne`,
+  `startsWith`, `endsWith`, `containsSub`, `replaceSub`, `replaceAllSub`,
+  `splitWith`, `splitOneWith`, `replaceOneWith`, `replaceAllWith`, `padLeft`,
+  `padRight`. `splitOne` returns `Maybe [before, after]`. New:
+  `list.stripPrefix`.
 - **Breaking:** `type`, `alias` and `as` are keywords; an identifier with an
   uppercase initial names a type or a constructor.
 - The partial library functions (`head`, `tail`, `last`, `init`, `maximum`,

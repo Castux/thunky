@@ -173,7 +173,7 @@ For line-by-line processing, split on `text.lf` (the newline code point — ther
 import list, text in
   stdin
     > list.take 200
-    > text.split [text.lf]
+    > list.split [text.lf]
     > list.take 3
     > list.map text.stringToUpper
     > list.map write

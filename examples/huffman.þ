@@ -118,8 +118,8 @@ let
 			if (neq n1 n2) (lt n1 n2) (lt c1 c2),
 
 	codeRow = [c, code] -> flatten [
-		text.padRight 5 text.space (charLabel c);
-		text.padLeft 4 text.space (string (table.getOr 0 c counts));
+		list.padRight 5 text.space (charLabel c);
+		list.padLeft 4 text.space (string (table.getOr 0 c counts));
 		"  ";
 		code
 	],

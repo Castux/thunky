@@ -150,10 +150,6 @@ intersperse = sep -> {
 	List h t -> List h (List sep (intersperse sep t))
 },
 
--- intercalate sep lists: flatten lists with sep inserted between each one
-intercalate : List a -> List (List a) -> List a,
-intercalate = sep -> intersperse sep *> flatten,
-
 -- remove e l: remove the first occurrence of e from list l
 remove : a -> List a -> List a,
 remove = e -> {
@@ -479,6 +475,110 @@ range = a -> b -> upFrom a > take (sub a b),
 -- rangeIncl a b: [a; a+1; ...; b], both endpoints inclusive
 rangeIncl : Number -> Number -> List Number,
 rangeIncl = a -> b -> range a (succ b),
+
+-- Sublists: prefixes, separators, padding
+--
+-- These work on any list; on strings they are the usual text operations
+-- (`split ", " line`, `startsWith "#" line`).
+
+-- startsWith prefix l: True if l begins with prefix
+startsWith : List a -> List a -> Bool,
+startsWith = prefix -> l -> equal prefix (take (length prefix) l),
+
+-- endsWith suffix l: True if l ends with suffix
+endsWith : List a -> List a -> Bool,
+endsWith = suffix -> l -> let lenL = length l, lenS = length suffix in equal suffix (drop (sub lenS lenL) l),
+
+-- containsSub sub l: True if sub occurs in l as a contiguous run
+containsSub : List a -> List a -> Bool,
+containsSub = sub -> l -> tails l > anyMatch (startsWith sub),
+
+-- stripPrefix prefix l: Some of what follows prefix in l, or None if l does
+-- not begin with prefix
+stripPrefix : List a -> List a -> Maybe (List a),
+stripPrefix = {
+	Empty -> l -> Some l,
+	List p ps -> {
+		Empty -> None,
+		List h t -> if (equal p h) (stripPrefix ps t) None
+	}
+},
+
+-- join sep ls: the lists of ls, with sep between each two
+join : List a -> List (List a) -> List a,
+join = sep -> intersperse sep *> flatten,
+
+-- splitOne sep l: Some [before, after] around the first occurrence of sep in
+-- l, or None if sep does not occur
+splitOne : List a -> List a -> Maybe [List a, List a],
+splitOne = sep -> l ->
+	spans l >
+	find ([_, right] -> startsWith sep right) >
+	fmap ([left, right] -> [left, right > drop (length sep)]),
+
+-- split sep l: the parts of l between occurrences of sep; [l] if there are
+-- none. The empty separator matches at every position without consuming
+-- anything, so it gets its own case: it cuts l into one-element lists rather
+-- than looping forever.
+split : List a -> List a -> List (List a),
+split = {
+	Empty -> map singleton,
+	sep -> l -> splitOne sep l > {
+		None -> [l],
+		Some [left, right] -> List left (split sep right)
+	}
+},
+
+-- replaceSub sub new l: l with the first occurrence of sub replaced by new
+replaceSub : List a -> List a -> List a -> List a,
+replaceSub = sub -> new -> l -> splitOne sub l > {
+	None -> l,
+	Some [left, right] -> flatten [left; new; right]
+},
+
+-- replaceAllSub sub new l: l with every occurrence of sub replaced by new
+replaceAllSub : List a -> List a -> List a -> List a,
+replaceAllSub = sub -> new -> split sub *> join new,
+
+-- splitOneWith f l: split on the first run of elements satisfying f.
+-- Returns Some [before, matched, after] or None.
+splitOneWith : (a -> Bool) -> List a -> Maybe [List a, List a, List a],
+splitOneWith = f -> l ->
+	spans l >
+	mapFilter ([left, right] -> span f right > {
+		[Empty, _] -> None,
+		[matched, rest] -> Some [left, matched, rest]
+	}) >
+	headSafe,
+
+-- splitWith f l: split on all runs satisfying f; the parts between them
+splitWith : (a -> Bool) -> List a -> List (List a),
+splitWith = f -> l ->
+	splitOneWith f l >
+	fmap ([left, _, rest] -> List left (splitWith f rest)) >
+	default [l],
+
+-- replaceOneWith f repl l: replace the first run satisfying f with repl run
+replaceOneWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
+replaceOneWith = f -> repl -> l ->
+	splitOneWith f l >
+	fmap ([left, run, right] -> flatten [left; repl run; right]) >
+	default l,
+
+-- replaceAllWith f repl l: replace every run satisfying f with repl run
+replaceAllWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
+replaceAllWith = f -> repl -> l ->
+	splitOneWith f l >
+	fmap ([left, run, right] -> flatten [left; repl run; replaceAllWith f repl right]) >
+	default l,
+
+-- padLeft n fill l: l preceded by enough fill to make it at least n long
+padLeft : Number -> a -> List a -> List a,
+padLeft = n -> fill -> l -> prepend (replicate (n > sub (length l) > max 0) fill) l,
+
+-- padRight n fill l: l followed by enough fill to make it at least n long
+padRight : Number -> a -> List a -> List a,
+padRight = n -> fill -> l -> append (replicate (n > sub (length l) > max 0) fill) l,
 
 -- Search and set-like
 
