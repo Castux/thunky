@@ -242,9 +242,9 @@ function main(cdp, origin, requests) {
                 fail(`LANGUAGE.md has ${chapters - 1} numbered chapters but the sidebar lists ${pages.length - 1}`);
             }
             const contentsLink = await evalIn(
-                "document.querySelector('#content a[href*=\"13-built-in-functions\"]').getAttribute('href')");
-            if (contentsLink !== "index.html?page=lang13#13-built-in-functions") {
-                fail(`the contents link to chapter 13 is ${JSON.stringify(contentsLink)}`);
+                "document.querySelector('#content a[href*=\"15-built-in-functions\"]').getAttribute('href')");
+            if (contentsLink !== "index.html?page=lang15#15-built-in-functions") {
+                fail(`the contents link to chapter 15 is ${JSON.stringify(contentsLink)}`);
             }
             for (const [id, title, section] of pages) {
                 if (section === 0) continue;
@@ -255,14 +255,14 @@ function main(cdp, origin, requests) {
                 if (h2 !== title) fail(`${id}: the sidebar says ${JSON.stringify(title)}, LANGUAGE.md says ${JSON.stringify(h2)}`);
             }
             // A deep link from before the split lands on the chapter holding it.
-            await goto("/index.html?page=language#13-built-in-functions");
-            await waitFor("location.search === '?page=lang13'", "the redirect to chapter 13");
+            await goto("/index.html?page=language#15-built-in-functions");
+            await waitFor("location.search === '?page=lang15'", "the redirect to chapter 15");
             // And so does a link from another page.
             await goto("/index.html?page=tut12");
             const fromTutorial = await waitFor(
-                "(document.querySelector('#content a[href*=\"14-standard-library\"]') || {}).href || false",
+                "(document.querySelector('#content a[href*=\"16-standard-library\"]') || {}).href || false",
                 "the tutorial's link into the reference");
-            if (!fromTutorial.includes("page=lang14#14-standard-library")) fail(`tutorial link goes to ${fromTutorial}`);
+            if (!fromTutorial.includes("page=lang16#16-standard-library")) fail(`tutorial link goes to ${fromTutorial}`);
             await noPageErrors();
         }],
 

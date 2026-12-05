@@ -6,20 +6,31 @@ import math in
 module
 
 -- char s: code point of the first (or only) character of string s
+char : List a -> a,
 char = head, -- extract the first code point of a string
 
 -- Named code points for characters that cannot appear in string literals
+nul : Number,
 nul       = 0,   -- \0  null
+tab : Number,
 tab       = 9,   -- \t  horizontal tab
+lf : Number,
 lf        = 10,  -- \n  line feed (newline on Unix)
+cr : Number,
 cr        = 13,  -- \r  carriage return
+esc : Number,
 esc       = 27,  -- \e  escape
+space : Number,
 space     = 32,  --     space
+dquote : Number,
 dquote    = 34,  -- \"  double quote
+quote : Number,
 quote     = 39,  -- \'  single quote (string delimiter in Thunky)
+backslash : Number,
 backslash = 92,  -- \\  backslash
 
 -- join separator strings: intercalate separator between each string in the list
+join : List a -> List (List a) -> List a,
 join = separator -> {
 	Empty -> [],
 	List h t -> t > {
@@ -49,6 +60,7 @@ join = separator -> {
 -- with no line feed after it is not a break at all, and that is the one case
 -- that costs anything: the line runs through it, so it has to be joined to
 -- whatever the scan after it produces.
+lines : String -> List String,
 lines = {
 	Empty -> [],
 	s -> s > span (c -> and (neq lf c) (neq cr c)) > {
@@ -69,28 +81,34 @@ lines = {
 
 -- unlines ls: join a list of lines with line feeds, without a trailing one, so
 -- that `unlines (lines s)` returns s for any s not ending in a newline.
+unlines : List String -> String,
 unlines = join [lf],
 
 -- words s: split on runs of whitespace, discarding the empty pieces that
 -- leading, trailing or repeated whitespace would otherwise leave.
+words : String -> List String,
 words = splitWith isSpace *> filter (isEmpty *> not),
 
 -- unwords ws: join a list of words with single spaces.
+unwords : List String -> String,
 unwords = join " ",
 
 -- padLeft n fill s: left-pad string s with code point fill to minimum width n
+padLeft : Number -> a -> List a -> List a,
 padLeft = n -> fill -> s -> let
 	padLen = n > sub (length s) > max 0
 in
 	prepend (replicate padLen fill) s,
 
 -- padRight n fill s: right-pad string s with code point fill to minimum width n
+padRight : Number -> a -> List a -> List a,
 padRight = n -> fill -> s -> let
 	padLen = n > sub (length s) > max 0
 in
 	append (replicate padLen fill) s,
 
 -- trim s: remove leading and trailing whitespace from string s
+trim : String -> String,
 trim = s -> dropWhile isSpace (reverse (dropWhile isSpace (reverse s))),
 
 -- format template values: fill a template from a list of strings, left to
@@ -100,6 +118,7 @@ trim = s -> dropWhile isSpace (reverse (dropWhile isSpace (reverse s))),
 -- placeholder with no value left is copied through unchanged, and values past
 -- the last placeholder are ignored. String literals may span lines, so a
 -- template can be a whole block.
+format : String -> List String -> String,
 format = template -> values -> template > {
 	Empty -> [],
 	List c rest ->
@@ -113,40 +132,57 @@ format = template -> values -> template > {
 
 -- Character classification — all functions take a Unicode code point (integer)
 
+isDigit : Number -> Bool,
 isDigit    = c -> and (lte c (char '0')) (lte (char '9') c), -- True if c is a digit
+isLower : Number -> Bool,
 isLower    = c -> and (lte c (char 'a')) (lte (char 'z') c), -- True if c is lowercase
+isUpper : Number -> Bool,
 isUpper    = c -> and (lte c (char 'A')) (lte (char 'Z') c), -- True if c is uppercase
+isAlpha : Number -> Bool,
 isAlpha    = c -> or (isLower c) (isUpper c), -- True if c is a letter
+isAlphaNum : Number -> Bool,
 isAlphaNum = c -> or (isAlpha c) (isDigit c), -- True if c is a letter or digit
+isSpace : Number -> Bool,
 isSpace    = c -> eq c space > or (eq c tab) > or (eq c lf) > or (eq c cr), -- True if c is whitespace
 
 -- Character conversion
+digitToInt : Number -> Number,
 digitToInt = c -> sub (char '0') c, -- convert digit character to its numeric value
+intToDigit : Number -> Number,
 intToDigit = n -> add (char '0') n, -- convert numeric value to its digit character
+toLower : Number -> Number,
 toLower    = c -> if (isUpper c) (add (sub (char 'A') (char 'a')) c) c, -- convert to lowercase
+toUpper : Number -> Number,
 toUpper    = c -> if (isLower c) (sub (sub (char 'A') (char 'a')) c) c, -- convert to uppercase
 
+stringToLower : String -> String,
 stringToLower = map toLower, -- convert a whole string to lowercase
+stringToUpper : String -> String,
 stringToUpper = map toUpper, -- convert a whole string to uppercase
 
 -- stringToInt s: parse a decimal integer string (optional leading '-') as a number.
 -- No validation; non-digit characters produce wrong results.
 
+parsePositive : String -> Number,
 parsePositive = foldl (acc -> c -> add (mul 10 acc) (digitToInt c)) 0,
 
+stringToInt : String -> Number,
 stringToInt = {
 	Empty -> 0,
 	List c rest as s -> if (eq c < char '-') (negate (parsePositive rest)) (parsePositive s)
 },
 
 -- startsWith prefix s: True if string s begins with prefix
+startsWith : List a -> List a -> Bool,
 startsWith = prefix -> s -> equal prefix (take (length prefix) s),
 
 -- endsWith suffix s: True if string s ends with suffix
+endsWith : List a -> List a -> Bool,
 endsWith = suffix -> s -> let lenS = length s, lenP = length suffix in equal suffix (drop (sub lenP lenS) s),
 
 -- stringToFloat s: parse a decimal float string (optional leading '-', optional '.').
 -- No validation; non-digit/non-dot characters produce wrong results.
+stringToFloat : String -> Number,
 stringToFloat = s ->
 	let
 		zero         = char '0',
@@ -166,6 +202,7 @@ stringToFloat = s ->
 		},
 
 -- splitOne sep s: split string s on separator sep, but stop at the first occurrence
+splitOne : List a -> List a -> List (List a),
 splitOne = sep -> s ->
 	spans s >
 	find ([left,right] -> startsWith sep right) >
@@ -176,6 +213,7 @@ splitOne = sep -> s ->
 -- matches at every position without consuming anything, so it gets its own case:
 -- it cuts s into single-character strings rather than looping forever on a
 -- `splitOne` that hands back everything it was given.
+split : List a -> List a -> List (List a),
 split = {
 	Empty -> map singleton,
 	sep -> splitOne sep *> {
@@ -184,12 +222,16 @@ split = {
 	}
 },
 
+containsSub : List a -> List a -> Bool,
 containsSub = sub -> l -> tails l > anyMatch (startsWith sub),
+replaceSub : List a -> List a -> List a -> List a,
 replaceSub = sub -> new -> splitOne sub *> join new,
+replaceAllSub : List a -> List a -> List a -> List a,
 replaceAllSub = sub -> new -> split sub *> join new,
 
 -- splitOneWith f s: split on the first run of characters satisfying f.
 -- Returns Some [before, matched, after] or None.
+splitOneWith : (a -> Bool) -> List a -> Maybe [List a, List a, List a],
 splitOneWith = f -> s ->
 	spans s >
 	mapFilter ([left,right] -> span f right > {
@@ -199,18 +241,21 @@ splitOneWith = f -> s ->
 	headSafe,
 
 -- splitWith f s: split on all runs satisfying f; returns a list of non-matching sections.
+splitWith : (a -> Bool) -> List a -> List (List a),
 splitWith = f -> s ->
 	splitOneWith f s >
 	fmap ([left, _, rest] -> List left (splitWith f rest)) >
 	default [s],
 
 -- replaceOneWith f repl s: replace the first run satisfying f with repl match.
+replaceOneWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
 replaceOneWith = f -> repl -> s ->
 	splitOneWith f s >
 	fmap ([left, match, right] -> flatten [left; repl match; right]) >
 	default s,
 
 -- replaceAllWith f repl s: replace every run satisfying f with repl match.
+replaceAllWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
 replaceAllWith = f -> repl -> s ->
 	splitOneWith f s >
 	fmap ([left, match, right] -> flatten [left; repl match; replaceAllWith f repl right]) >
@@ -228,6 +273,7 @@ replaceAllWith = f -> repl -> s ->
 
 -- ltString a b: True when b sorts strictly before a, comparing code point by
 -- code point. A string sorts before any string that extends it, so "ab" < "abc".
+ltString : String -> String -> Bool,
 ltString = a -> b -> [a, b] > {
 	[Empty, _]               -> False, -- a exhausted: b equals a or extends it, so b is not before a
 	[_, Empty]               -> True,  -- b exhausted first: b is a proper prefix of a, so b is before a
@@ -237,9 +283,11 @@ ltString = a -> b -> [a, b] > {
 },
 
 -- gtString a b: True when b sorts strictly after a.
+gtString : String -> String -> Bool,
 gtString = a -> b -> ltString b a,
 
 -- sortStrings l: the strings of l in ascending lexicographic order.
+sortStrings : List String -> List String,
 sortStrings = sortWith ltString,
 
 -- Output ---------------------------------------------------------------------
@@ -250,6 +298,7 @@ sortStrings = sortWith ltString,
 -- writeList l: print one string of l per line. Returns l, so it drops into a
 -- pipeline. This is `map write > eval` without the `eval`: one write instead of
 -- one per element, and no forcing hack to make the effects run.
+writeList : List String -> List String,
 writeList = {
 	Empty -> [],
 	l     -> seq (l > unlines > write) l
@@ -258,12 +307,14 @@ writeList = {
 -- numericColumn cells: True when every cell is a number's rendering, so the
 -- column should be right-aligned. Digits, at most one leading '-', and dots for
 -- floats.
+numericColumn : List String -> Bool,
 numericColumn = allMatch (c -> let digits = c > dropWhile (eq (char '-')) in
 	and (isEmpty digits > not) (digits > allMatch (d -> or (isDigit d) (eq (char '.') d)))),
 
 -- tableLines rows: rows of cells as a list of aligned lines, columns separated by
 -- two spaces. Short rows are padded with empty cells; columns whose every cell
 -- is a number's rendering are right-aligned; no line carries trailing spaces.
+tableLines : List (List String) -> List String,
 tableLines = {
 	Empty -> [],
 	rows  -> let
@@ -279,6 +330,7 @@ tableLines = {
 },
 
 -- writeTable rows: print rows of strings as an aligned table. Returns rows.
+writeTable : List (List String) -> List (List String),
 writeTable = {
 	Empty -> [],
 	rows  -> seq (rows > tableLines > unlines > write) rows

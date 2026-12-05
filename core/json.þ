@@ -44,6 +44,7 @@ type Step = Key String | Index Number,
 -- --- inspection -----------------------------------------------------------
 
 -- typeOf value: one of "null", "bool", "number", "string", "array", "object".
+typeOf : Json -> String,
 typeOf = {
 	JNull     -> "null",
 	JBool _   -> "bool",
@@ -53,45 +54,58 @@ typeOf = {
 	JObject _ -> "object"
 },
 
+isNull : Json -> Bool,
 isNull = { JNull -> True, _ -> False },
 
 -- get key value: the value for a key of an object, or None.
+get : String -> Json -> Maybe Json,
 get = key -> {
 	JObject pairs -> pairs > find ([k, _] -> equal k key) > fmap second,
 	_ -> None
 },
 
 -- at index value: the element at a zero-based index of an array, or None.
+at : Number -> Json -> Maybe Json,
 at = index -> {
 	JArray items -> if (gte 0 index) (items > drop index > headSafe) None,
 	_ -> None
 },
 
 -- path steps value: follow a chain of object keys and array indices.
+path : List Step -> Json -> Maybe Json,
 path = steps -> value -> foldl (current -> step ->
 	current > andThen (v -> step > { Key k -> get k v, Index i -> at i v }))
 	(Some value) steps,
 
 -- Extractors, each None if the value is not of that type.
+asNumber : Json -> Maybe Number,
 asNumber = { JNumber n -> Some n, _ -> None },
+asString : Json -> Maybe String,
 asString = { JString s -> Some s, _ -> None },
+asBool : Json -> Maybe Bool,
 asBool   = { JBool b -> Some b, _ -> None },
+asArray : Json -> Maybe (List Json),
 asArray  = { JArray items -> Some items, _ -> None },
+asObject : Json -> Maybe (List [String, Json]),
 asObject = { JObject pairs -> Some pairs, _ -> None },
 
 -- toTable value: an object's pairs as a `table`, for the get/set/update family.
+toTable : Json -> List [String, Json],
 toTable = { JObject pairs -> table.fromList pairs, _ -> table.empty },
 
 -- --- parsing --------------------------------------------------------------
 
 -- parse text: Some value if the whole of text is one JSON document, else None.
+parse : String -> Maybe Json,
 parse = parseValue *> andThen ([value, rest] ->
 	if (isEmpty (skipSpace rest)) (Some value) None),
 
 -- skipSpace text: drop leading JSON whitespace.
+skipSpace : String -> String,
 skipSpace = dropWhile isSpace,
 
 -- parseValue text: the value at the head of text, and what follows it.
+parseValue : String -> Maybe [Json, String],
 parseValue = skipSpace *> {
 	Empty -> None,
 	List c rest as all ->
@@ -104,6 +118,7 @@ parseValue = skipSpace *> {
 		< parseNumber all
 },
 
+parseLiteral : List a -> b -> List a -> Maybe [b, List a],
 parseLiteral = word -> value -> text -> if (startsWith word text)
 	(Some [value, drop (length word) text])
 	None,
@@ -111,12 +126,15 @@ parseLiteral = word -> value -> text -> if (startsWith word text)
 -- Numbers: the JSON grammar's int/frac/exp, scanned as one span and then
 -- converted. `stringToFloat` handles the sign and the fraction; the exponent is
 -- applied here.
+isNumberChar : Number -> Bool,
 isNumberChar = c -> or (isDigit c) (contains c "+-.eE"),
 
 -- parseNumber text, toNumber digits: a JSON number and its conversion.
+parseNumber : String -> Maybe [Json, String],
 parseNumber = span isNumberChar *> ([digits, rest] ->
 	if (isEmpty digits) None (Some [JNumber (toNumber digits), rest])),
 
+toNumber : String -> Number,
 toNumber = map (c -> if (eq c (char 'E')) (char 'e') c)
 	*> split "e"
 	*> {
@@ -128,6 +146,7 @@ toNumber = map (c -> if (eq c (char 'E')) (char 'e') c)
 
 -- parseStringBody text: the rest of a string, called with the opening quote
 -- already consumed. parseEscape text: one escape sequence and the rest.
+parseStringBody : String -> Maybe [String, String],
 parseStringBody = {
 	Empty -> None,                                      -- unterminated
 	List c rest ->
@@ -136,6 +155,7 @@ parseStringBody = {
 		< (parseStringBody rest > fmap ([chars, r] -> [List c chars, r]))
 },
 
+parseEscape : String -> Maybe [String, String],
 parseEscape = {
 	Empty -> None,
 	List e rest -> if (eq e (char 'u'))
@@ -144,6 +164,7 @@ parseEscape = {
 			parseStringBody rest > fmap ([chars, r] -> [List ch chars, r])))
 },
 
+escapeChar : Number -> Maybe Number,
 escapeChar = e ->
 	if (eq e dquote)       (Some dquote)
 	< if (eq e backslash)  (Some backslash)
@@ -155,12 +176,14 @@ escapeChar = e ->
 	< if (eq e (char 'f')) (Some 12)
 	< None,
 
+hexValue : Number -> Maybe Number,
 hexValue = c ->
 	if (isDigit c)                                   (Some (digitToInt c))
 	< if (and (lte c (char 'a')) (lte (char 'f') c)) (Some (add 10 (sub (char 'a') c)))
 	< if (and (lte c (char 'A')) (lte (char 'F') c)) (Some (add 10 (sub (char 'A') c)))
 	< None,
 
+parseHex4 : String -> Maybe [String, String],
 parseHex4 = text -> if (lt 4 (length text)) None
 	-- allOrNone states the all-or-nothing requirement once, where testing with
 	-- anyMatch isNone and then unwrapping with maybe.value would state it twice
@@ -176,6 +199,7 @@ parseHex4 = text -> if (lt 4 (length text)) None
 -- consumed and whitespace skipped, so an immediate closing bracket is the empty
 -- case. parseElements text and parseMembers text carry the comma-separated
 -- runs, and parseMember text is one "key": value pair.
+parseArrayBody : String -> Maybe [Json, String],
 parseArrayBody = {
 	List c rest as all -> if (eq c (char ']'))
 		(Some [JArray [], rest])
@@ -183,6 +207,7 @@ parseArrayBody = {
 	Empty -> None
 },
 
+parseElements : String -> Maybe [List Json, String],
 parseElements = text -> parseValue text > andThen ([value, rest] ->
 	skipSpace rest > {
 		List c more ->
@@ -192,6 +217,7 @@ parseElements = text -> parseValue text > andThen ([value, rest] ->
 		Empty -> None
 	}),
 
+parseObjectBody : String -> Maybe [Json, String],
 parseObjectBody = {
 	List c rest as all -> if (eq c (char '}'))
 		(Some [JObject [], rest])
@@ -199,6 +225,7 @@ parseObjectBody = {
 	Empty -> None
 },
 
+parseMembers : String -> Maybe [List [String, Json], String],
 parseMembers = text -> parseMember (skipSpace text) > andThen ([pair, rest] ->
 	skipSpace rest > {
 		List c more ->
@@ -208,6 +235,7 @@ parseMembers = text -> parseMember (skipSpace text) > andThen ([pair, rest] ->
 		Empty -> None
 	}),
 
+parseMember : String -> Maybe [[String, Json], String],
 parseMember = {
 	List c rest -> if (eq c dquote)
 		(parseStringBody rest > andThen ([key, afterKey] ->
@@ -224,6 +252,7 @@ parseMember = {
 -- --- printing -------------------------------------------------------------
 
 -- stringify value: compact, no spaces.
+stringify : Json -> String,
 stringify = {
 	JNull         -> "null",
 	JBool b       -> if b "true" "false",
@@ -236,8 +265,10 @@ stringify = {
 },
 
 -- quote s: s as a quoted JSON string. escapeOne c: one character, escaped.
+quote : String -> String,
 quote = s -> flatten [[dquote]; flatMap escapeOne s; [dquote]],
 
+escapeOne : Number -> String,
 escapeOne = c ->
 	if (eq c dquote)      [backslash; dquote]
 	< if (eq c backslash) [backslash; backslash]
@@ -247,15 +278,20 @@ escapeOne = c ->
 	< if (lt 32 c)        (flatten [[backslash]; "u"; padLeft 4 (char '0') (toHex4 c)])
 	< [c],
 
+hexDigits : String,
 hexDigits = "0123456789abcdef",
+toHex4 : Number -> String,
 toHex4 = n -> if (eq n 0) "0" (toHexGo n),
 -- `mod 16` is always in [0, 15], so nthOr's default is unreachable.
+toHexGo : Number -> String,
 toHexGo = n -> if (eq n 0) [] (append [nthOr 0 (mod 16 n) hexDigits] (toHexGo (div 16 n))),
 
 -- stringifyPretty indent value: one member or element per line, indented by
 -- `indent` spaces per level. prettyAt indent depth value does the work.
+stringifyPretty : Number -> Json -> String,
 stringifyPretty = indent -> prettyAt indent 0,
 
+prettyAt : Number -> Number -> Json -> String,
 prettyAt = indent -> depth ->
 	let
 		pad   = n -> replicate (mul indent n) space,

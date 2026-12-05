@@ -712,7 +712,7 @@ Note the single quotes around the document: Thunky strings have no escape
 sequences, so a string holding double quotes is written with single ones.
 
 The full interface of all three is in
-[the language reference](../LANGUAGE.md#14-standard-library).
+[the language reference](../LANGUAGE.md#16-standard-library).
 
 ---
 

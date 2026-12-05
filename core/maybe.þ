@@ -6,16 +6,19 @@ module
 -- A Maybe a is either None, or Some x holding one value x.
 type Maybe a = None | Some a,
 
+isSome : Maybe a -> Bool,
 isSome = {
 	Some _ -> True,
 	None -> False
 },
 
+isNone : Maybe a -> Bool,
 isNone = {
 	None -> True,
 	Some _ -> False
 },
 
+fmap : (a -> b) -> Maybe a -> Maybe b,
 fmap = f -> {
 	None -> None,
 	Some x -> Some (f x)
@@ -23,17 +26,20 @@ fmap = f -> {
 
 -- andThen f m: if m is Some x, apply f to x and return the result; propagate
 -- None. f returns a Maybe, so andThen chains operations that may each fail.
+andThen : (a -> Maybe b) -> Maybe a -> Maybe b,
 andThen = f -> {
 	None -> None,
 	Some x -> f x
 },
 
 -- value m: the value in Some x; crashes on None.
+value : Maybe a -> a,
 value = {
 	Some x -> x,
 	None -> crash "maybe.value: None"
 },
 
+default : a -> Maybe a -> a,
 default = def -> {
 	None -> def,
 	Some x -> x
@@ -42,17 +48,20 @@ default = def -> {
 -- when cond x: Some x if cond holds, None otherwise.
 -- For several branches, chain `if` with the left pipe instead:
 -- `if c1 (Some x1) < if c2 (Some x2) < None`.
+when : Bool -> a -> Maybe a,
 when = cond -> x -> cond > { True -> Some x, False -> None },
 
 -- orElse other m: return m if it is Some, otherwise other. Both are Maybes and
 -- so is the result, which is what distinguishes it from `default`: orElse picks
 -- the first of two Maybes and stays inside Maybe, where default leaves it.
+orElse : Maybe a -> Maybe a -> Maybe a,
 orElse = other -> {
 	None -> other,
 	Some x as m -> m
 },
 
 -- mapDefault def f m: apply f to the wrapped value, or return def if None.
+mapDefault : a -> (b -> a) -> Maybe b -> a,
 mapDefault = def -> f -> {
 	None -> def,
 	Some x -> f x

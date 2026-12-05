@@ -16,7 +16,7 @@ var reserved = map[string]bool{
 	"fork": true, "on": true, "fix": true, "curry": true, "uncurry": true,
 	"first": true, "second": true, "pair": true, "dup": true, "applyTo": true,
 	"singleton": true,
-	"add": true, "mul": true, "eq": true, "neq": true, "equal": true,
+	"add":       true, "mul": true, "eq": true, "neq": true, "equal": true,
 	"lt": true, "gt": true, "lte": true, "gte": true, "map": true,
 }
 

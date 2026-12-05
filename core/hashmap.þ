@@ -9,14 +9,18 @@ module
 
 type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
 
+empty : HashMap k v,
 empty = Tip,
 
+singleton : k -> v -> HashMap k v,
 singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
+fromList : List [k, v] -> HashMap k v,
 fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
 
 -- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
+minNode : HashMap k v -> [Number, k, v],
 minNode = {
 	Bin h k v Tip _ -> [h, k, v],
 	Bin _ _ _ left _ -> minNode left,
@@ -24,6 +28,7 @@ minNode = {
 },
 
 -- removeMin t: tree t with its leftmost node removed
+removeMin : HashMap k v -> HashMap k v,
 removeMin = {
 	Bin _ _ _ Tip right -> right,
 	Bin h k v left right -> Bin h k v (removeMin left) right,
@@ -31,6 +36,7 @@ removeMin = {
 },
 
 -- get k m: Some value if key k is in m, None otherwise
+get : k -> HashMap k v -> Maybe v,
 get = k ->
 	let
 		h = hash k,
@@ -45,9 +51,11 @@ get = k ->
 	in rec,
 
 -- getOr def k m: value for key k, or def if absent
+getOr : v -> k -> HashMap k v -> v,
 getOr = def -> k -> m -> default def (get k m),
 
 -- set k v m: insert or replace the entry for key k
+set : k -> v -> HashMap k v -> HashMap k v,
 set = k -> v ->
 	let
 		h = hash k,
@@ -62,6 +70,7 @@ set = k -> v ->
 	in rec,
 
 -- remove k m: remove the entry for key k (no-op if absent)
+remove : k -> HashMap k v -> HashMap k v,
 remove = k ->
 	let
 		h = hash k,
@@ -81,6 +90,7 @@ remove = k ->
 	in rec,
 
 -- update k f m: apply f to the value at key k
+update : k -> (v -> v) -> HashMap k v -> HashMap k v,
 update = k -> f ->
 	let
 		h = hash k,
@@ -96,6 +106,7 @@ update = k -> f ->
 		rec,
 
 -- updateOr k f def m: apply f to the value at key k, or insert def if not found
+updateOr : k -> (v -> v) -> v -> HashMap k v -> HashMap k v,
 updateOr = k -> f -> def ->
 	let
 		h = hash k,
@@ -111,6 +122,7 @@ updateOr = k -> f -> def ->
 		rec,
 
 -- keys m: list of all keys in hash order
+keys : HashMap k v -> List k,
 keys = {
 	Tip -> [],
 	Bin _ k _ left right -> prepend (keys left) (List k (keys right))
@@ -119,15 +131,18 @@ keys = {
 -- nub l: the distinct elements of l, in hash order. O(n log n), against
 -- list.nub's O(n^2), but forces the whole of l (which must be finite) and
 -- does not keep the original order.
+nub : List a -> List a,
 nub = foldlStrict (m -> k -> set k True m) empty *> keys,
 
 -- values m: list of all values in hash order
+values : HashMap k v -> List v,
 values = {
 	Tip -> [],
 	Bin _ _ v left right -> prepend (values left) (List v (values right))
 },
 
 -- keyValues m: list of all key-value pairs in hash order
+keyValues : HashMap k v -> List [k, v],
 keyValues = {
 	Tip -> [],
 	Bin _ k v left right -> prepend (keyValues left) (List [k, v] (keyValues right))

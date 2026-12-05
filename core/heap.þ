@@ -15,15 +15,20 @@ module
 
 type Heap a = Leaf | Node Number a (Heap a) (Heap a),
 
+emptyHeap : Heap a,
 emptyHeap = Leaf, -- the empty heap
 
+isEmpty : Heap a -> Bool,
 isEmpty = { Leaf -> True, Node _ _ _ _ -> False }, -- True if the heap is empty
 
+singleton : a -> Heap a,
 singleton = value -> Node 1 value Leaf Leaf, -- a heap containing only one value
 
+rankOf : Heap a -> Number,
 rankOf = { Leaf -> 0, Node rank _ _ _ -> rank }, -- shortest path to an empty heap
 
 -- makeNode value left right: internal helper to maintain leftist property (right rank <= left rank)
+makeNode : a -> Heap a -> Heap a -> Heap a,
 makeNode = value -> left -> right ->
 	let
 		rankLeft  = rankOf left,
@@ -35,6 +40,7 @@ makeNode = value -> left -> right ->
 
 -- merge cmp h1 h2: merge two heaps ($O(\log n)$). h2 is forced only once h1 is
 -- known not to be Leaf.
+merge : (a -> a -> Bool) -> Heap a -> Heap a -> Heap a,
 merge = cmp -> h1 -> h2 -> [h1, h2] > {
 	[Leaf, h] -> h,
 	[h, Leaf] -> h,
@@ -44,37 +50,44 @@ merge = cmp -> h1 -> h2 -> [h1, h2] > {
 			(makeNode x2 l2 (merge cmp a r2))
 },
 
+insert : (a -> a -> Bool) -> a -> Heap a -> Heap a,
 insert = cmp -> x -> h -> merge cmp (singleton x) h, -- insert x into heap h ($O(\log n)$)
 
 -- top h: return the root value; crashes on empty heap.
+top : Heap a -> a,
 top = {
 	Node _ value _ _ -> value,
 	Leaf -> crash "heap.top: empty heap"
 },
 
 -- topSafe h: return Some value for the root, or None if empty.
+topSafe : Heap a -> Maybe a,
 topSafe = {
 	Leaf -> None,
 	Node _ value _ _ -> Some value
 },
 
 -- pop cmp h: remove the root and return the new heap; crashes on empty heap ($O(\log n)$).
+pop : (a -> a -> Bool) -> Heap a -> Heap a,
 pop = cmp -> {
 	Node _ _ left right -> merge cmp left right,
 	Leaf -> crash "heap.pop: empty heap"
 },
 
 -- popSafe cmp h: return Some (new heap) after removing the root, or None if empty.
+popSafe : (a -> a -> Bool) -> Heap a -> Maybe (Heap a),
 popSafe = cmp -> {
 	Leaf -> None,
 	Node _ _ left right -> Some (merge cmp left right)
 },
 
+fromList : (a -> a -> Bool) -> List a -> Heap a,
 fromList = cmp -> foldl (h -> x -> insert cmp x h) Leaf, -- build a heap from a list
 
 -- The node is matched here rather than reached through top and pop, which are
 -- the partial pair: the empty case is already handled, so one destructuring
 -- serves both fields and assumes nothing.
+toList : (a -> a -> Bool) -> Heap a -> List a,
 toList = cmp -> {
 	Leaf -> [],
 	Node _ value left right -> List value (toList cmp (merge cmp left right))
@@ -82,10 +95,13 @@ toList = cmp -> {
 
 -- sortBy cmp l: heapsort using the provided comparator.
 -- Use sortAsc / sortDesc for the common cases.
+sortBy : (a -> a -> Bool) -> List a -> List a,
 sortBy = cmp -> l -> toList cmp (fromList cmp l),
 
 -- sortAsc l: sort ascending (smallest first), equivalent to list.sort.
+sortAsc : List Number -> List Number,
 sortAsc = sortBy gt,
 
 -- sortDesc l: sort descending (largest first).
+sortDesc : List Number -> List Number,
 sortDesc = sortBy lt

@@ -4,27 +4,38 @@ module
 
 -- builtin: add, mul, sub, div, fdiv, mod, fmod, sqrt, eq, lt, lte, gte, gt, neq
 
+succ : Number -> Number,
 succ = add 1, -- successor: add 1
+pred : Number -> Number,
 pred = sub 1, -- predecessor: subtract 1
+negate : Number -> Number,
 negate = n -> sub n 0, -- arithmetic negation: negate n = 0 - n
 
 -- signum n: sign of n (-1, 0, or 1)
+signum : Number -> Number,
 signum = n -> if (eq n 0) 0 (if (lt 0 n) (negate 1) 1),
 
 -- abs n: absolute value of n
+abs : Number -> Number,
 abs = n -> if (lt 0 n) (negate n) n,
 
+max : Number -> Number -> Number,
 max = a -> b -> if (lt a b) a b, -- larger of two numbers
+min : Number -> Number -> Number,
 min = a -> b -> if (lt a b) b a, -- smaller of two numbers
+clamp : Number -> Number -> Number -> Number,
 clamp = lo -> hi -> n -> max lo (min hi n), -- clamp n to the range [lo, hi]
 
 -- trunc n: round n towards zero (integer division by 1)
+trunc : Number -> Number,
 trunc = div 1,
 
 -- isInteger n: checks if number is integer
+isInteger : Number -> Bool,
 isInteger = x -> eq x (trunc x),
 
 -- floor n: round n towards negative infinity
+floor : Number -> Number,
 floor = n ->
 	let t = trunc n in
 	if (lt 0 n)           -- n < 0
@@ -32,6 +43,7 @@ floor = n ->
 		t,
 
 -- ceil n: round n towards positive infinity
+ceil : Number -> Number,
 ceil = n ->
 	let t = trunc n in
 	if (lt 0 n)           -- n < 0
@@ -39,16 +51,21 @@ ceil = n ->
 		(if (eq t n) t (add 1 t)),
 
 -- round n: round n to the nearest integer, half toward positive infinity (round half up)
+round : Number -> Number,
 round = n -> floor (add 0.5 n),
 
 -- floorMod a n: n mod a, always in [0, a) for positive a (mod truncates
 -- toward zero, so mod 100 (-50) = -50; this corrects it back into range)
+floorMod : Number -> Number -> Number,
 floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
 
+even : Number -> Bool,
 even = n -> eq 0 (mod 2 n), -- True if n is even
+odd : Number -> Bool,
 odd  = n -> eq 1 (mod 2 n), -- True if n is odd
 
 -- gcd a b: greatest common divisor of a and b
+gcd : Number -> Number -> Number,
 gcd = a -> b ->
 	let
 		absA = abs a,
@@ -61,6 +78,7 @@ gcd = a -> b ->
 		rec [absA, absB],
 
 -- lcm a b: least common multiple of a and b
+lcm : Number -> Number -> Number,
 lcm = a -> b ->
 	if (or (eq a 0) (eq b 0))
 		0
@@ -68,15 +86,18 @@ lcm = a -> b ->
 
 -- digitsBase b n: the digits of a non-negative integer n in base b, most
 -- significant first
+digitsBase : Number -> Number -> List Number,
 digitsBase = b -> {
 	0 -> [0;],
 	n -> (n > iterate (div b) > takeWhile (gt 0) > map (mod b) > reverse)
 },
 
 -- digits n: list of the decimal digits of a non-negative integer n
+digits : Number -> List Number,
 digits = digitsBase 10,
 
 -- factorial n: n! for non-negative integer n
+factorial : Number -> Number,
 factorial = {
 	0 -> 1,
 	n -> mul n (factorial (pred n))
