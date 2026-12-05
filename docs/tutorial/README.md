@@ -1,8 +1,8 @@
 # Thunky Tutorial
 
-A hands-on introduction to Thunky for programmers who are new to functional and lazy programming styles.
+A hands-on introduction to Thunky for programmers who are new to functional, lazy and statically typed programming styles.
 
-The tutorial assumes you know how to write code in some language, but no prior exposure to functional programming, Haskell, Elm, or laziness is required. Those concepts are introduced as they come up.
+The tutorial assumes you know how to write code in some language, but no prior exposure to functional programming, Haskell, Elm, laziness or type inference is required. Those concepts are introduced as they come up.
 
 After completing it, you will know how to write Thunky programs and will have a solid foundation applicable to other lazy functional languages.
 
@@ -15,9 +15,9 @@ After completing it, you will know how to write Thunky programs and will have a 
 | 1 | [Getting Started](01-getting-started.md) | Running programs, numbers, arithmetic, `show`, tuples |
 | 2 | [Functions and Application](02-functions-and-application.md) | Lambdas, currying, partial application, higher-order functions |
 | 3 | [Pipes and Composition](03-pipes-and-composition.md) | `>`, `<`, `*>`, `<*`; the `import` clause |
-| 4 | [Data: Tuples, Lists and Strings](04-data.md) | Cons cells, list literals, `[x]` vs `[x;]`, strings, `eq` vs `equal` |
-| 5 | [Pattern Matching](05-pattern-matching.md) | Number, string, tuple and list patterns; multi-case lambdas |
-| 6 | [Errors and Debugging](06-errors-and-debugging.md) | Reading diagnostics, the common failures, `peek` |
+| 4 | [Data: Tuples, Lists, Strings and Your Own Types](04-data.md) | Tuples vs lists, the `List` type and its literals, strings, declaring types, `eq` vs `equal` |
+| 5 | [Pattern Matching](05-pattern-matching.md) | Number, constructor and tuple patterns; multi-case lambdas; exhaustiveness |
+| 6 | [Errors and Debugging](06-errors-and-debugging.md) | Reading diagnostics, type errors, the common failures, `peek`, asking for a type |
 | 7 | [Let and Recursion](07-let-and-recursion.md) | Bindings, mutual visibility, recursion, accumulators |
 | 8 | [The List Library](08-list-library.md) | `map`, `filter`, folds, and deriving the rest from `foldr` |
 | 9 | [Thinking Functionally](09-thinking-functionally.md) | Replacing loops: `range`, `map`, `filter`, `fold` |
@@ -25,7 +25,7 @@ After completing it, you will know how to write Thunky programs and will have a 
 | 11 | [Performance and Space](11-performance-and-space.md) | WHNF vs normal form, `seq`, `foldlStrict`, sharing |
 | 12 | [The Standard Library](12-standard-library.md) | `core`, `math`, `maybe`, `list`, `text`, `table`, `hashmap`, `comb`, `heap`, `bit`, `big`, `json` |
 | 13 | [Point-Free Style](13-point-free-style.md) | `ap`, `fork`, `on`; when to drop the lambda and when to keep it |
-| 14 | [Modules](14-modules.md) | Writing and importing modules, qualified access, design |
+| 14 | [Modules](14-modules.md) | Writing and importing modules, the prelude, types in modules, qualified access, design |
 | 15 | [A Program End to End](15-program-end-to-end.md) | Building a complete program, reading `stdin` |
 
 ---

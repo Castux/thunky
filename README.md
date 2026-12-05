@@ -5,28 +5,37 @@
 # Thunky (Þunky)
 
 Thunky (also written Þunky) is a toy programming language built to explore compiler construction,
-pure functional programming, and lazy evaluation. It is minimalistic
-and functional: a program is a single expression, there is one primitive
-type (number) and one compound type (tuple), functions are pure, and evaluation
-is lazy throughout.
+pure functional programming, lazy evaluation and type inference. It is minimalistic
+and functional: a program is a single expression, functions are pure, evaluation
+is lazy throughout, and every program is statically typed — with the types
+inferred, so a program needs no annotation at all.
 
 ## Quick overview
 
 - **Lazy evaluation** — expressions are reduced only as far as needed, enabling
   infinite lists and self-referential definitions as ordinary programming tools.
-- **One primitive, one constructor** — the only types at runtime are numbers,
-  tuples (including empty), and functions. Lists and strings are layered on
-  tuples.
+- **Static types, inferred** — Hindley–Milner inference with let-polymorphism
+  checks every program before it runs, and a type error stops compilation with
+  a located message. Signatures (`name : Type`) are optional and only pin what
+  was inferred; `thunky --dump-types` prints them, ready to paste. Types are
+  erased: nothing at run time depends on them.
+- **Few built-in types** — the only primitive is `Number`; tuples and functions
+  are built in. Everything else — `Bool`, `List`, `Maybe`, `String` (a list of
+  code points) and your own types — is declared in Thunky as an algebraic type:
+  `type Shape = Circle Number | Rect Number Number`.
 - **Pattern matching everywhere** — function application is pattern matching;
   a lambda with multiple cases `{ pat -> body, … }` is the primary control-flow
-  construct.
+  construct. Every match must be exhaustive: a missing case is a compile error
+  that names it.
 - **Purity** — no mutable state, no implicit effects; output is produced only
   via the `show`, `write`, `bwrite`, and `peek` builtins.
 - **Four operators** — `>` (pipe), `<` (reverse-pipe), `*>` and `<*` (forward
   and backward composition) — cover the common function-chaining idioms.
 - **Standard library in Thunky** — `core`, `list`, `math`, `text`, `maybe`,
   `comb`, `heap`, `table`, `hashmap`, `bit`, `big` and `json` are written in the
-  language itself and embedded in the binary. `bit` and `big` are worth a look
+  language itself, with a signature on every public binding, and embedded in
+  the binary; `core`, `list` and `maybe` form the implicitly imported prelude.
+  `bit` and `big` are worth a look
   as a demonstration: 32-bit bitwise operations and arbitrary-precision
   arithmetic, both built from the ordinary float64 arithmetic with no builtins
   added for them.
@@ -73,12 +82,13 @@ one or more dump flags:
 
 ```sh
 thunky --dump-ast       <path>   # the parsed AST
+thunky --dump-types     <path>   # the inferred type of every binding, as signatures
 thunky --dump-core      <path>   # the lowered Core IR (slots, captures, thunks)
 thunky --dump-bytecode  <path>   # the compiled flat bytecode
 ```
 
 Any dump flag emits the requested stage(s) to stdout and skips execution. Add
-`--to-file` to write each one to a sibling file instead (`.ast`, `.ir`, `.bc`).
+`--to-file` to write each one to a sibling file instead (`.ast`, `.types`, `.ir`, `.bc`).
 See [docs/implementation/0.Overview.md](docs/implementation/0.Overview.md#inspecting-the-stages) for the format.
 
 `thunky --help` lists every flag; `thunky --version` reports the build. The
@@ -102,12 +112,12 @@ See [docs/POINTFREE.md](docs/POINTFREE.md) for what it can and cannot eliminate.
 
 ## Example
 
-The program below demonstrates imports, recursive and mutually-visible `let`
-bindings, a lazy infinite stream, pattern-matching lambdas, and the pipe and
-compose operators.
+The program below demonstrates an import, recursive and mutually-visible `let`
+bindings, a lazy infinite stream, pattern-matching lambdas, a signature, a
+declared type, and the pipe and compose operators.
 
 ```
-import list, math, core in
+import math in
 
 let
 
@@ -117,21 +127,27 @@ let
   primes  = upFrom 2 > filter isPrime,    -- lazy infinite stream of primes
 
   -- Fibonacci as a self-referential lazy stream (laziness makes this safe)
-  fibs = prepend [1;1] (zipWith add fibs (tail fibs)),
+  fibs = prepend [1; 1] (zipWith add fibs (tail fibs)),
 
-  -- Insertion sort: lambda with cases for structural dispatch, foldr to build result
+  -- Insertion sort: one case per constructor of List, foldr to build the result
+  insert : Number -> List Number -> List Number,
   insert = x -> {
-    []     -> [x;],
-    [h, t] -> if (lte h x) [x, [h, t]] [h, insert x t]
+    Empty         -> [x],
+    List h t as l -> if (lte h x) (List x l) (List h (insert x t))
   },
-  isort = foldr insert []
+  isort = foldr insert [],
+
+  -- A declared algebraic type, and a total function over it
+  type Shape = Circle Number | Rect Number Number,
+  area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h }
 
 in
 
 show [
-  take 10 primes,            -- [2; 3; 5; 7; 11; 13; 17; 19; 23; 29]
-  take 10 fibs,              -- [1; 1; 2; 3; 5; 8; 13; 21; 34; 55]
-  isort [5; 2; 8; 1; 9; 3]  -- [1; 2; 3; 5; 8; 9]
+  take 10 primes,                 -- [2; 3; 5; 7; 11; 13; 17; 19; 23; 29]
+  take 10 fibs,                   -- [1; 1; 2; 3; 5; 8; 13; 21; 34; 55]
+  isort [5; 2; 8; 1; 9; 3],       -- [1; 2; 3; 5; 8; 9]
+  map area [Circle 1; Rect 2 3]   -- [3.14159; 6]
 ]
 ```
 
@@ -141,12 +157,25 @@ Key things illustrated:
   primes; only as many elements are produced as `take 10` demands.
 - `fibs` refers to itself in its own definition; laziness prevents infinite
   regress.
-- `insert` dispatches on the empty list `[]` vs a cons cell `[h, t]` via a
-  lambda with two cases; `if` from `core` handles the comparison branch.
+- `insert` has one case per constructor of `type List a = Empty | List a (List a)`;
+  `[x]` is sugar for `List x Empty`, and `as l` names the whole cell. `if`
+  takes the `Bool` that `lte` returns.
 - `lte h x` reads as "`x ≤ h`" (threshold-first argument order); `gte 2 n`
   reads as "`n ≥ 2`".
 - `foldr insert []` builds the sorted list right-to-left using insertion.
-- The program body is a single `show` call that prints a 3-tuple of lists.
+- Only `insert` has a signature, and it could go: every type is inferred
+  (`isPrime : Number -> Bool`, `area : Shape -> Number`, …).
+- `map`, `filter`, `if` and the rest need no import: `core`, `list` and `maybe`
+  are the prelude. `floor` comes from `math`.
+- The program body is a single `show` call that prints a 4-tuple of lists.
+
+Delete the `Rect` case from `area` and the program does not compile:
+
+```text
+prog.þ:23:12: this match does not cover every value
+  missing: Rect _ _
+  (add a case for it; for a deliberate failure, end it with crash)
+```
 
 ## Documentation
 
