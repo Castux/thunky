@@ -1,9 +1,14 @@
 -- core.þ: foundational combinators, tuple accessors, and boolean logic.
+-- Part of the prelude: every program and module imports it implicitly.
 -- Depends on nothing: every name here is a builtin or defined below. That is a
 -- property of this file, not a condition on importing it — circular imports are
 -- permitted, so any module may import any other regardless.
 
 module
+
+-- Bool is the result type of every comparison. Its constructors are False and
+-- True, in that order: at run time they are the numbers 0 and 1.
+type Bool = False | True,
 -- Combinators
 
 id = x -> x, -- identity function: returns its argument unchanged
@@ -41,11 +46,8 @@ second = [a,b] -> b, -- extract the second element of a 2-tuple
 
 -- Booleans and control flow
 
-true = 1,
-false = 0,
-
--- if cond t f: standard conditional (cond must be 1 or 0)
-if = cond -> t -> f -> cond > { 1 -> t, 0 -> f },
+-- if cond t f: t when cond is True, f when it is False
+if = cond -> t -> f -> cond > { True -> t, False -> f },
 
 -- For more than two branches, chain `if` with the left pipe, each `if` taking
 -- the rest of the chain as its else branch:
@@ -58,6 +60,6 @@ if = cond -> t -> f -> cond > { 1 -> t, 0 -> f },
 -- `cond val cond val … default` form would not do: the shape of one argument
 -- would depend on the value of the last.
 
-and = a -> b -> if a b false, -- logical AND (short-circuiting)
-or  = a -> b -> if a true b, -- logical OR (short-circuiting)
-not = { 0 -> true, 1 -> false } -- logical NOT
+and = a -> b -> if a b False, -- logical AND (short-circuiting)
+or  = a -> b -> if a True b, -- logical OR (short-circuiting)
+not = { False -> True, True -> False } -- logical NOT

@@ -32,6 +32,7 @@ type Lowerer struct {
 	locals   map[syntax.Node]localDef // defining Node → its frame and slot
 	modSlots map[*syntax.Binding]int  // module public binding → its environment slot
 	current  *FrameBuilder
+	conInfos map[*syntax.Ctor]*value.ConInfo
 }
 
 type localDef struct {
@@ -108,6 +109,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 		res:      res,
 		locals:   make(map[syntax.Node]localDef),
 		modSlots: make(map[*syntax.Binding]int),
+		conInfos: make(map[*syntax.Ctor]*value.ConInfo),
 	}
 
 	// Only module bindings reachable from the program body are compiled. The rest
@@ -121,7 +123,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	reachable := reachableModuleBindings(program, res)
 	for _, mod := range modules {
 		slot := 0
-		for _, pb := range mod.PublicBindings {
+		for _, pb := range mod.Bindings {
 			if reachable[pb] {
 				l.modSlots[pb] = slot
 				slot++
@@ -132,7 +134,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	modBinds := make(map[string][]Bind)
 	for modName, mod := range modules {
 		var binds []Bind
-		for _, pb := range mod.PublicBindings {
+		for _, pb := range mod.Bindings {
 			if !reachable[pb] {
 				continue
 			}
@@ -197,6 +199,7 @@ func reachableModuleBindings(program *syntax.Program, res *syntax.Resolution) ma
 
 // lowerTail lowers an expression in demanded position.
 func (l *Lowerer) lowerTail(expr syntax.Expression) Expr {
+	expr = unannotate(expr)
 	switch e := expr.(type) {
 	case *syntax.Operation:
 		switch e.Operator {
@@ -216,8 +219,13 @@ func (l *Lowerer) lowerTail(expr syntax.Expression) Expr {
 
 // lowerArg lowers an expression in a lazy position (argument or data field).
 func (l *Lowerer) lowerArg(expr syntax.Expression) Expr {
+	expr = unannotate(expr)
 	switch e := expr.(type) {
 	case *syntax.Operation:
+		if _, ok := l.saturatedCtor(e); ok {
+			// Building a constructor never forces: build it directly.
+			return l.lowerApp(e)
+		}
 		switch e.Operator {
 		case "", ">", "<": // an application/pipe may force when entered → defer it
 			return Thunk{Body: l.lowerTail(e), Pos: syntax.NodePos(e)}
@@ -234,34 +242,50 @@ func (l *Lowerer) lowerArg(expr syntax.Expression) Expr {
 // lowerValue builds a value: a literal, a constructor, a name, a closure, or a
 // composition. Compound parts are lowered with lowerArg so they stay lazy.
 func (l *Lowerer) lowerValue(expr syntax.Expression) Expr {
+	expr = unannotate(expr)
 	switch e := expr.(type) {
 	case *syntax.NumberLiteral:
 		return Num{Val: e.Value}
 
 	case *syntax.StringLiteral:
-		// Decode the literal once into a shared immutable cons list of code points.
-		return Const{Val: value.FoldStringValue(e.Value)}
+		ctors := l.res.Lists[e]
+		if ctors.Cons.Type == l.res.List {
+			// Decode the literal once into a shared immutable cons list of code points.
+			return Const{Val: value.FoldStringValue(e.Value)}
+		}
+		// A string literal over another List/Empty pair: the same constant, built
+		// from that type's constructors.
+		cons, empty := l.conInfo(ctors.Cons), l.conInfo(ctors.Empty)
+		current := value.MakeCon(empty, nil)
+		runes := []rune(e.Value)
+		for i := len(runes) - 1; i >= 0; i-- {
+			current = value.MakeCon(cons, []value.Value{value.NumberValue(float64(runes[i])), current})
+		}
+		return Const{Val: current}
 
 	case *syntax.TupleExpr:
-		switch len(e.SubExpressions) {
-		case 0:
-			return Const{Val: value.EmptyTuple}
-		case 2:
-			return Cons{Head: l.lowerArg(e.SubExpressions[0]), Tail: l.lowerArg(e.SubExpressions[1])}
-		default:
-			var fields []Expr
-			for _, sub := range e.SubExpressions {
-				fields = append(fields, l.lowerArg(sub))
-			}
-			return Tuple{Fields: fields}
+		var fields []Expr
+		for _, sub := range e.SubExpressions {
+			fields = append(fields, l.lowerArg(sub))
 		}
+		return Tuple{Fields: fields}
 
 	case *syntax.List:
-		var current Expr = Const{Val: value.EmptyTuple}
+		// Sugar for the List and Empty in scope where the literal is written.
+		ctors := l.res.Lists[e]
+		current := l.nullary(ctors.Empty)
 		for i := len(e.SubExpressions) - 1; i >= 0; i-- {
-			current = Cons{Head: l.lowerArg(e.SubExpressions[i]), Tail: current}
+			current = l.construct(ctors.Cons, []Expr{l.lowerArg(e.SubExpressions[i]), current})
 		}
 		return current
+
+	case *syntax.ConRef:
+		ctor := l.res.Cons[e]
+		if len(ctor.Fields) == 0 {
+			return l.nullary(ctor)
+		}
+		info := l.conInfo(ctor)
+		return Const{Val: value.BuiltinValue(&value.Builtin{Con: info, Arity: info.Arity, Name: info.Name})}
 
 	case *syntax.Name:
 		return l.lowerName(e)
@@ -288,6 +312,14 @@ func (l *Lowerer) lowerValue(expr syntax.Expression) Expr {
 // the machine forces those when executing the Prim opcode.
 func (l *Lowerer) lowerApp(op *syntax.Operation) Expr {
 	pos := syntax.NodePos(op)
+
+	if ctor, ok := l.saturatedCtor(op); ok {
+		var fields []Expr
+		for _, arg := range op.Operands[1:] {
+			fields = append(fields, l.lowerArg(arg))
+		}
+		return l.construct(ctor, fields)
+	}
 
 	if name, ok := op.Operands[0].(*syntax.Name); ok {
 		if fact := l.res.Uses[name]; fact.Kind == syntax.ResolveBuiltin {
@@ -427,30 +459,21 @@ func (l *Lowerer) lowerName(e *syntax.Name) Expr {
 	panic("lowerName: unknown resolution kind")
 }
 
-// lowerPattern normalises a pattern: list patterns and string literals become
-// nested arity-2 tuple (cons) patterns, so codegen only ever sees tuple/var/const
-// patterns. Pattern variables allocate a frame slot here and keep their name for
-// traces and show.
+// lowerPattern translates a pattern. Constructors of core.Bool match as the
+// numbers 0 and 1, and those of list.List as the empty value and the cons cell;
+// every other constructor matches by its ConInfo. Pattern variables allocate a
+// frame slot here and keep their name for traces and show.
 func (l *Lowerer) lowerPattern(p syntax.Pattern) Pattern {
 	switch pat := p.(type) {
 	case *syntax.Name:
-		slot := l.current.allocate()
-		l.locals[pat] = localDef{frame: l.current, slot: slot}
-		l.current.setSlotName(slot, pat.Value)
+		slot := l.bindSlot(pat)
 		return PatternVar{Slot: slot, Name: pat.Value}
+
+	case *syntax.Wildcard:
+		return PatternWild{}
 
 	case *syntax.NumberLiteral:
 		return PatternConst{Val: value.NumberValue(pat.Value)}
-
-	case *syntax.StringLiteral:
-		var current Pattern = PatternTuple{Fields: nil}
-		runes := []rune(pat.Value)
-		for i := len(runes) - 1; i >= 0; i-- {
-			current = PatternTuple{Fields: []Pattern{
-				PatternConst{Val: value.NumberValue(float64(runes[i]))}, current,
-			}}
-		}
-		return current
 
 	case *syntax.TuplePattern:
 		var fields []Pattern
@@ -459,12 +482,92 @@ func (l *Lowerer) lowerPattern(p syntax.Pattern) Pattern {
 		}
 		return PatternTuple{Fields: fields}
 
-	case *syntax.ListPattern:
-		var current Pattern = PatternTuple{Fields: nil}
-		for i := len(pat.SubPatterns) - 1; i >= 0; i-- {
-			current = PatternTuple{Fields: []Pattern{l.lowerPattern(pat.SubPatterns[i]), current}}
+	case *syntax.AsPattern:
+		slot := l.bindSlot(pat.Name)
+		return PatternAs{Slot: slot, Name: pat.Name.Value, Inner: l.lowerPattern(pat.Pattern)}
+
+	case *syntax.ConPattern:
+		ctor := l.res.Cons[pat.Con]
+		var fields []Pattern
+		for _, sub := range pat.Args {
+			fields = append(fields, l.lowerPattern(sub))
 		}
-		return current
+		switch ctor.Type {
+		case l.res.Bool:
+			return PatternConst{Val: value.NumberValue(float64(ctor.Index))}
+		case l.res.List:
+			if len(fields) == 0 {
+				return PatternEmpty{}
+			}
+			return PatternCons{Head: fields[0], Tail: fields[1]}
+		}
+		return PatternCon{Info: l.conInfo(ctor), Fields: fields}
 	}
 	panic(fmt.Sprintf("lowerPattern: unexpected pattern %T", p))
+}
+
+func (l *Lowerer) bindSlot(name *syntax.Name) int {
+	slot := l.current.allocate()
+	l.locals[name] = localDef{frame: l.current, slot: slot}
+	l.current.setSlotName(slot, name.Value)
+	return slot
+}
+
+// unannotate strips type annotations, which are erased.
+func unannotate(expr syntax.Expression) syntax.Expression {
+	for {
+		a, ok := expr.(*syntax.Annot)
+		if !ok {
+			return expr
+		}
+		expr = a.Expr
+	}
+}
+
+// saturatedCtor reports whether op applies a constructor to exactly its arity.
+func (l *Lowerer) saturatedCtor(op *syntax.Operation) (*syntax.Ctor, bool) {
+	if op.Operator != "" {
+		return nil, false
+	}
+	ref, ok := unannotate(op.Operands[0]).(*syntax.ConRef)
+	if !ok {
+		return nil, false
+	}
+	ctor := l.res.Cons[ref]
+	return ctor, len(ctor.Fields) > 0 && len(op.Operands)-1 == len(ctor.Fields)
+}
+
+// conInfo returns the run-time description of a constructor, one per Ctor.
+func (l *Lowerer) conInfo(ctor *syntax.Ctor) *value.ConInfo {
+	if info, ok := l.conInfos[ctor]; ok {
+		return info
+	}
+	info := &value.ConInfo{
+		Name:  ctor.Name.Value,
+		Type:  ctor.Type.Name.Value,
+		Tag:   ctor.Index,
+		Arity: len(ctor.Fields),
+		List:  ctor.Type == l.res.List && len(ctor.Fields) == 2,
+	}
+	l.conInfos[ctor] = info
+	return info
+}
+
+// nullary is the value of a constructor without fields.
+func (l *Lowerer) nullary(ctor *syntax.Ctor) Expr {
+	switch ctor.Type {
+	case l.res.Bool:
+		return Num{Val: float64(ctor.Index)}
+	case l.res.List:
+		return Const{Val: value.EmptyList}
+	}
+	return Const{Val: value.MakeCon(l.conInfo(ctor), nil)}
+}
+
+// construct builds a saturated constructor from its (lazy) fields.
+func (l *Lowerer) construct(ctor *syntax.Ctor, fields []Expr) Expr {
+	if ctor.Type == l.res.List {
+		return Cons{Head: fields[0], Tail: fields[1]}
+	}
+	return Con{Info: l.conInfo(ctor), Fields: fields}
 }

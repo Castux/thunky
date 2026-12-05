@@ -1,22 +1,22 @@
 -- list.þ: list operations and infinite lists.
-import math, core, maybe in
+-- Part of the prelude: every program and module imports it implicitly.
+import math in
 
 module
 
+-- A List a is Empty, or List h t: an element h followed by a list t. List
+-- literals are sugar for these constructors: [] is Empty, [a; b] is
+-- List a (List b Empty). A String is a list of code points.
+type List a = Empty | List a (List a),
+alias String = List Number,
+
 -- Construction and inspection
 
-cons      = h -> t -> [h,t], -- construct a new list cell: h:t
-emptyList = [],               -- the empty list
-singleton = x -> [x;],       -- a one-element list
+cons      = h -> t -> List h t, -- construct a new list cell: List h t
+emptyList = [],                 -- the empty list
+singleton = x -> [x],           -- a one-element list
 
--- isList x: 1 if x is a proper list, else 0
-isList = {
-	[] -> true,
-	[x,xs] -> isList xs,
-	n -> false
-},
-
-isEmpty = { [] -> true, l -> false }, -- 1 if list is empty, else 0
+isEmpty = { Empty -> True, List _ _ -> False }, -- True if the list is empty
 
 -- length l: number of elements in list l.
 -- Left as a direct recursion rather than `foldlStrict (n -> _ -> succ n) 0`:
@@ -25,85 +25,97 @@ isEmpty = { [] -> true, l -> false }, -- 1 if list is empty, else 0
 -- slower over 200k elements. Nearly everything else here measures a list before
 -- working on it, so the constant wins.
 length = {
-	[] -> 0,
-	[h,t] -> succ (length t)
+	Empty -> 0,
+	List _ t -> succ (length t)
 },
 
-head = [h,t] -> h, -- first element of a non-empty list
-tail = [h,t] -> t, -- everything but the first element of a non-empty list
-headSafe = {
-	[] -> maybe.none,
-	[h,t] -> maybe.some h
+-- head l: first element of a non-empty list
+head = {
+	List h _ -> h,
+	Empty -> crash "head: empty list"
 },
+
+-- tail l: everything but the first element of a non-empty list
+tail = {
+	List _ t -> t,
+	Empty -> crash "tail: empty list"
+},
+
+headSafe = {
+	Empty -> None,
+	List h _ -> Some h
+},
+
 tailSafe = {
-	[] -> maybe.none,
-	[h,t] -> maybe.some t
+	Empty -> None,
+	List _ t -> Some t
 },
 
 -- last l: last element of a non-empty list
 last = {
-	[x, []] -> x,
-	[h, t] -> last t
+	List x Empty -> x,
+	List _ t -> last t,
+	Empty -> crash "last: empty list"
 },
 
--- The safe wrappers rebuild the cell they just matched — `last [h, t]` rather
--- than `last l` — so the value handed to the partial accessor is visibly a pair
--- and cannot be empty. That is the same reason the reader has for believing the
--- call is safe.
+-- The safe wrappers hand the partial accessor the cell they just matched, named
+-- with `as`: the value is visibly non-empty, which is the same reason the reader
+-- has for believing the call is safe.
 lastSafe = {
-	[] -> maybe.none,
-	[h, t] -> maybe.some (last [h, t])
+	Empty -> None,
+	List _ _ as l -> Some (last l)
 },
 
 -- init l: everything but the last element of a non-empty list
 init = {
-	[x, []] -> [],
-	[h, t] -> [h, init t]
+	List _ Empty -> [],
+	List h t -> List h (init t),
+	Empty -> crash "init: empty list"
 },
 
 initSafe = {
-	[] -> maybe.none,
-	[h, t] -> maybe.some (init [h, t])
+	Empty -> None,
+	List _ _ as l -> Some (init l)
 },
 
--- uncons l: the head and tail together, or none if empty. The total destructor
+-- uncons l: the head and tail together, or None if empty. The total destructor
 -- every partial accessor here can be written in terms of.
 uncons = {
-	[] -> maybe.none,
-	[h, t] -> maybe.some [h, t]
+	Empty -> None,
+	List h t -> Some [h, t]
 },
 
 -- The `…Or` family: the accessor with a default, for when there is a sensible
 -- answer for the empty list. Prefer these to guarding a partial accessor by
 -- hand — `headOr 0 x` says what `if (isEmpty x) 0 (head x)` says, but states the
 -- requirement once instead of twice.
-headOr = def -> headSafe *> maybe.default def,
-lastOr = def -> lastSafe *> maybe.default def,
+headOr = def -> headSafe *> default def,
+lastOr = def -> lastSafe *> default def,
 
 -- tails l: all successive suffixes of a list
 tails = {
-	[] -> [[];],
-	[h,t] -> [[h,t], tails t]
+	Empty -> [[]],
+	List _ t as l -> List l (tails t)
 },
 
 -- inits l: all successive prefixes of a list
 --
 -- One-liner equivalent:
---   inits = { [] -> [[];], [h,t] -> prepend [[];] (inits t > map (cons h)) }
+--   inits = { Empty -> [[]], List h t -> List [] (inits t > map (List h)) }
 -- It builds prefix j out of prefix j-1 of the tail, so that prefix sits under j
 -- layers of `map` and merely walking the spine costs O(n^2) — even when not one
 -- prefix is ever forced, which is precisely what searching through `spans` does.
 -- Indexing into l instead keeps the spine O(n) and charges each prefix its own
 -- length, and only if it is forced. Forcing them all is O(n^2) either way: that
 -- is the size of the answer.
-inits = l -> prepend [[];] (mapIndex (i -> _ -> take (succ i) l) l),
+inits = l -> List [] (mapIndex (i -> _ -> take (succ i) l) l),
 
 -- Modification
 
 -- prepend prefix xs: prefix followed by xs (first arg is fixed for partial application)
 prepend = {
-	[] -> xs -> xs,
-	[h,t] -> xs -> [h, prepend t xs]
+	Empty -> xs -> xs,
+	List h t -> xs -> List h (prepend t xs)
 },
 
 -- append suffix xs: xs followed by suffix; natural in a pipe: xs > append suffix
@@ -116,9 +128,9 @@ reverse = foldl (flip cons) [],
 
 -- intersperse sep l: place sep between every element in list l
 intersperse = sep -> {
-	[] -> [],
-	[x, []] -> [x;],
-	[h, t] -> [h, [sep, intersperse sep t]]
+	Empty -> [],
+	List x Empty -> [x],
+	List h t -> List h (List sep (intersperse sep t))
 },
 
 -- intercalate sep lists: flatten lists with sep inserted between each one
@@ -126,8 +138,8 @@ intercalate = sep -> intersperse sep *> flatten,
 
 -- remove e l: remove the first occurrence of e from list l
 remove = e -> {
-	[] -> [],
-	[h,t] -> if (equal e h) t [h, remove e t]
+	Empty -> [],
+	List h t -> if (equal e h) t (List h (remove e t))
 },
 
 -- removeAll val l: remove every occurrence of val from list l
@@ -135,10 +147,10 @@ removeAll = val -> filter (equal val *> not),
 
 -- replace old new l: replace the first occurrence of old with new in list l
 replace = old -> new -> {
-	[] -> [],
-	[h,t] -> if (equal h old)
-		[new, t]
-		[h, replace old new t]
+	Empty -> [],
+	List h t -> if (equal h old)
+		(List new t)
+		(List h (replace old new t))
 },
 
 -- replaceAll old new l: replace every occurrence of old with new in list l
@@ -147,11 +159,11 @@ replaceAll = old -> new ->
 
 -- replaceAt idx val list: overwrite the element at index idx (zero-based)
 replaceAt = idx -> val -> list ->
-	prepend (take idx list) [val, drop (succ idx) list],
+	prepend (take idx list) (List val (drop (succ idx) list)),
 
 -- insertAt idx val list: insert val before index idx, shifting the rest right
 insertAt = idx -> val -> list ->
-	prepend (take idx list) [val, drop idx list],
+	prepend (take idx list) (List val (drop idx list)),
 
 -- removeAt idx list: remove the element at index idx (zero-based)
 removeAt = idx -> list ->
@@ -161,71 +173,71 @@ removeAt = idx -> list ->
 
 -- map f l: apply f to every element in list l
 map = f -> {
-	[] -> [],
-	[h,t] -> [f h, map f t]
+	Empty -> [],
+	List h t -> List (f h) (map f t)
 },
 
 -- mapIndex f l: replace every element with `f index element` with zero-based indices
 mapIndex = f -> l ->
 	zipWith f (upFrom 0) l,
 
--- filter f l: keep elements in l for which f returns 1
+-- filter f l: keep elements in l for which f returns True
 filter = f -> {
-	[] -> [],
-	[h,t] -> if (f h) [h, filter f t] (filter f t)
+	Empty -> [],
+	List h t -> if (f h) (List h (filter f t)) (filter f t)
 },
 
--- filterIndex f l: keep elements for which `f index element` returns 1 with zero-based indices
+-- filterIndex f l: keep elements for which `f index element` returns True, with zero-based indices
 filterIndex = f ->
 	zip (upFrom 0) *> filter (uncurry f) *> map second,
 
--- allOrNone l: some list of every value, or none if any element is none. The
--- all-or-nothing counterpart to mapFilter, which drops the nones instead. Use it
+-- allOrNone l: Some list of every value, or None if any element is None. The
+-- all-or-nothing counterpart to mapFilter, which drops the Nones instead. Use it
 -- to check a whole list before committing to it, rather than testing with
 -- anyMatch isNone and then unwrapping with value.
 allOrNone = {
-	[] -> maybe.some [],
-	[h, t] -> h > {
-		[] -> maybe.none,
-		[x] -> allOrNone t > maybe.fmap (cons x)
+	Empty -> Some [],
+	List h t -> h > {
+		None -> None,
+		Some x -> allOrNone t > fmap (List x)
 	}
 },
 
--- mapFilter f l: apply f (returning maybe) to each element; keep the some values unwrapped.
+-- mapFilter f l: apply f (returning a Maybe) to each element; keep the Some values unwrapped.
 -- Single-pass; more efficient than map *> filter *> map.
 mapFilter = f -> {
-	[] -> [],
-	[h, t] -> f h > {
-		[] -> mapFilter f t,
-		[x] -> [x, mapFilter f t]
+	Empty -> [],
+	List h t -> f h > {
+		None -> mapFilter f t,
+		Some x -> List x (mapFilter f t)
 	}
 },
 
 -- flatMap f l: map f over l then flatten the results
 flatMap = f -> map f *> flatten,
 
--- find p l: first element of l matching predicate p (returns maybe)
+-- find p l: first element of l matching predicate p (returns a Maybe)
 find = p -> filter p *> headSafe,
 
--- findIndex p l: index of first element of l matching predicate p (returns maybe)
+-- findIndex p l: index of first element of l matching predicate p (returns a Maybe)
 findIndex = p -> l -> let
 	rec = i -> {
-		[] -> maybe.none,
-		[h,t] -> if (p h) (maybe.some i) (rec (add 1 i) t)
+		Empty -> None,
+		List h t -> if (p h) (Some i) (rec (add 1 i) t)
 	}
 in
 	 rec 0 l,
 
 -- foldr f acc l: right-associative reduction: f l1 (f l2 (... (f ln acc)))
 foldr = f -> acc -> {
-	[] -> acc,
-	[h,t] -> f h (foldr f acc t)
+	Empty -> acc,
+	List h t -> f h (foldr f acc t)
 },
 
 -- foldl f acc l: left-associative reduction: f (... (f (f acc l1) l2) ...) ln
 foldl = f -> acc -> {
-	[] -> acc,
-	[h,t] -> foldl f (f acc h) t
+	Empty -> acc,
+	List h t -> foldl f (f acc h) t
 },
 
 -- foldlStrict f acc l: like foldl, but forces the accumulator to WHNF at each step
@@ -240,32 +252,32 @@ foldl = f -> acc -> {
 -- foldl). Use it whenever the combiner is strict in the accumulator and the list is
 -- long.
 foldlStrict = f -> acc -> seq acc {
-	[] -> acc,
-	[h,t] -> foldlStrict f (f acc h) t
+	Empty -> acc,
+	List h t -> foldlStrict f (f acc h) t
 },
 
--- foldlMaybe f acc l: left fold with early exit. f acc x returns a maybe: some acc'
--- continues with acc', none aborts and makes the whole fold none. The rest of l is
--- never forced after an abort, so l may be infinite. Result is some of the final
--- accumulator when every step succeeded (some acc for an empty l).
+-- foldlMaybe f acc l: left fold with early exit. f acc x returns a Maybe: Some acc2
+-- continues with acc2, None aborts and makes the whole fold None. The rest of l is
+-- never forced after an abort, so l may be infinite. Result is Some of the final
+-- accumulator when every step succeeded (Some acc for an empty l).
 -- Strict like foldlStrict: each new accumulator is forced to WHNF (via seq) before the
 -- next step, so a long list runs in constant depth instead of building a thunk chain
--- inside the some. Matching on f's result alone would not do this, since the element
--- of the some is lazy. A step returning some of an erroring value therefore fails at
+-- inside the Some. Matching on f's result alone would not do this, since the field
+-- of the Some is lazy. A step returning Some of an erroring value therefore fails at
 -- that step rather than only if the accumulator is later read.
 foldlMaybe = f -> acc -> {
-	[] -> maybe.some acc,
-	[h, t] -> f acc h > {
-		[] -> maybe.none,
-		[acc2] -> seq acc2 (foldlMaybe f acc2 t)
+	Empty -> Some acc,
+	List h t -> f acc h > {
+		None -> None,
+		Some acc2 -> seq acc2 (foldlMaybe f acc2 t)
 	}
 },
 
 -- scanl f acc l: list of successive left-fold results, starting with acc.
 -- scanl f z [a;b;c] = [z; f z a; f (f z a) b; f (f (f z a) b) c]
 scanl = f -> acc -> {
-	[] -> [acc;],
-	[h, t] -> [acc, scanl f (f acc h) t]
+	Empty -> [acc],
+	List h t -> List acc (scanl f (f acc h) t)
 },
 
 -- scanr f acc l: list of successive right-fold results, ending with acc.
@@ -274,8 +286,8 @@ scanl = f -> acc -> {
 -- exactly what its head would be if it were, so the default costs nothing and
 -- the call is total either way.
 scanr = f -> acc -> {
-	[] -> [acc;],
-	[h, t] -> let rest = scanr f acc t in [f h (headOr acc rest), rest]
+	Empty -> [acc],
+	List h t -> let rest = scanr f acc t in List (f h (headOr acc rest)) rest
 },
 
 -- Aggregations
@@ -293,22 +305,22 @@ product  = foldlStrict mul 1, -- product of a list of numbers
 -- These two stay lazy and right-associative on purpose: `or` and `and` short-
 -- circuit, so anyMatch/allMatch stop at the first decisive element and work on
 -- infinite lists. A strict fold would always walk the whole list.
-orList   = foldr or false,  -- logical OR over a list of booleans
-andList  = foldr and true, -- logical AND over a list of booleans
+orList   = foldr or False, -- logical OR over a list of booleans
+andList  = foldr and True, -- logical AND over a list of booleans
 
-anyMatch  = f -> l -> orList (map f l),       -- 1 if f returns 1 for any element
-allMatch  = f -> l -> andList (map f l),       -- 1 if f returns 1 for all elements
-noneMatch = f -> l -> not (anyMatch f l),      -- 1 if f returns 0 for all elements
+anyMatch  = f -> l -> orList (map f l),   -- True if f holds for any element
+allMatch  = f -> l -> andList (map f l),  -- True if f holds for every element
+noneMatch = f -> l -> not (anyMatch f l), -- True if f holds for no element
 count     = p -> foldlStrict (acc -> x -> if (p x) (succ acc) acc) 0, -- count elements satisfying p
 
 -- Zipping
 
 -- zipWith f a b: combine two lists using function f element-wise
 zipWith = f -> {
-	[]		-> b -> [],
-	[a,as]	-> {
-		[]		-> [],
-		[b,bs]	-> [f a b, zipWith f as bs]
+	Empty     -> _ -> [],
+	List a xs -> {
+		Empty     -> [],
+		List b ys -> List (f a b) (zipWith f xs ys)
 	}
 },
 
@@ -316,12 +328,12 @@ zip = zipWith pair, -- zip two lists into a list of 2-tuples
 
 -- zipWith3 f a b c: combine three lists using function f element-wise
 zipWith3 = f -> {
-	[] -> b -> c -> [],
-	[a, as] -> {
-		[] -> c -> [],
-		[b, bs] -> {
-			[] -> [],
-			[c, cs] -> [f a b c, zipWith3 f as bs cs]
+	Empty -> _ -> _ -> [],
+	List a xs -> {
+		Empty -> _ -> [],
+		List b ys -> {
+			Empty -> [],
+			List c zs -> List (f a b c) (zipWith3 f xs ys zs)
 		}
 	}
 },
@@ -332,10 +344,10 @@ zip3 = zipWith3 (a -> b -> c -> [a, b, c]), -- zip three lists into a list of 3-
 
 -- take n l: first n elements of list l
 take = {
-	0 -> l -> [],
+	0 -> _ -> [],
 	n -> {
-		[] -> [],
-		[h,t] -> [h, take (pred n) t]
+		Empty -> [],
+		List h t -> List h (take (pred n) t)
 	}
 },
 
@@ -343,8 +355,8 @@ take = {
 drop = {
 	0 -> l -> l,
 	n -> {
-		[] -> [],
-		[h,t] -> drop (pred n) t
+		Empty -> [],
+		List _ t -> drop (pred n) t
 	}
 },
 
@@ -352,28 +364,28 @@ drop = {
 slice = start -> end ->
 	drop start *> take (sub start end),
 
--- takeWhile f l: the prefix of list l for which f returns 1
+-- takeWhile f l: the prefix of list l for which f holds
 takeWhile = f -> {
-	[] -> [],
-	[x,xs] -> if (f x)
-		[x, takeWhile f xs]
+	Empty -> [],
+	List x xs -> if (f x)
+		(List x (takeWhile f xs))
 		[]
 },
 
--- dropWhile f l: list l without the prefix for which f returns 1
+-- dropWhile f l: list l without the prefix for which f holds
 dropWhile = f -> {
-	[] -> [],
-	[x,xs] -> if (f x)
+	Empty -> [],
+	List x xs as l -> if (f x)
 		(dropWhile f xs)
-		[x,xs]
+		l
 },
 
 -- span f l: splits l into [taken while f holds, rest of list]
 span = f -> {
-	[] -> [[], []],
-	[x, xs] -> if (f x)
-		(span f xs > { [ts, fs] -> [[x, ts], fs] })
-		[[], [x, xs]]
+	Empty -> [[], []],
+	List x xs as l -> if (f x)
+		(span f xs > { [ts, fs] -> [List x ts, fs] })
+		[[], l]
 },
 
 -- splitAt n l: split l into [first n elements, rest]
@@ -386,11 +398,11 @@ splitEqual = n ->
 -- all successive splits of the list in two parts
 spans = l -> zip (inits l) (tails l),
 
--- groupBy f l: split l into runs of consecutive elements where f h x = 1 (h is the first in each group)
+-- groupBy f l: split l into runs of consecutive elements where f h x holds (h is the first in each group)
 groupBy = f -> {
-	[] -> [],
-	[h, t] -> span (f h) t > {
-		[same, rest] -> [[h, same], groupBy f rest]
+	Empty -> [],
+	List h t -> span (f h) t > {
+		[same, rest] -> List (List h same) (groupBy f rest)
 	}
 },
 
@@ -405,56 +417,62 @@ rangeIncl = a -> b -> range a (succ b),
 
 -- Search and set-like
 
-contains = elem -> anyMatch (equal elem), -- 1 if list contains elem, else 0
+contains = elem -> anyMatch (equal elem), -- True if the list contains elem
 
 -- maximum l: largest element in list l (crashes on empty list)
-maximum = [h,t] -> foldlStrict max h t,
+maximum = {
+	List h t -> foldlStrict max h t,
+	Empty -> crash "maximum: empty list"
+},
 
 -- maximumOr def l: largest element, or def for the empty list. Note this is not
 -- `foldlStrict max def`, which would fold the default in and report 0 as the
 -- maximum of a list of negatives.
 maximumOr = def -> {
-	[] -> def,
-	[h, t] -> foldlStrict max h t
+	Empty -> def,
+	List h t -> foldlStrict max h t
 },
 
 -- minimum l: smallest element in list l (crashes on empty list)
-minimum = [h,t] -> foldlStrict min h t,
+minimum = {
+	List h t -> foldlStrict min h t,
+	Empty -> crash "minimum: empty list"
+},
 
 -- minimumOr def l: smallest element, or def for the empty list
 minimumOr = def -> {
-	[] -> def,
-	[h, t] -> foldlStrict min h t
+	Empty -> def,
+	List h t -> foldlStrict min h t
 },
 
 -- nth n l: zero-based index into list l.
 --
 -- Partial in a different way from head. head's requirement is about the shape of
 -- its argument, and matching a cell settles it; nth's is a relation between n and
--- the length, which the argument alone cannot show — `nth 0 [1;]` works and
--- `nth 5 [1;]` does not, for lists of the same shape. So every caller carries the
+-- the length, which the argument alone cannot show — `nth 0 [1]` works and
+-- `nth 5 [1]` does not, for lists of the same shape. So every caller carries the
 -- requirement. Reach for nthSafe or nthOr instead unless the index is already
 -- known to be in range for a reason of your own.
 nth = n -> drop n *> head,
 
--- nthSafe n l: the element at index n, or none if the list is shorter.
+-- nthSafe n l: the element at index n, or None if the list is shorter.
 nthSafe = n -> drop n *> headSafe,
 
 -- nthOr def n l: the element at index n, or def if the list is shorter.
-nthOr = def -> n -> nthSafe n *> maybe.default def,
+nthOr = def -> n -> nthSafe n *> default def,
 
 -- nub l: remove duplicates, keeping only the first occurrence of each value.
 -- O(n^2) comparisons with equal, but lazy and order-preserving; hashmap.nub is
 -- O(n log n).
 nub = {
-	[] -> [],
-	[h, t] -> [h, nub (filter (x -> not (equal x h)) t)]
+	Empty -> [],
+	List h t -> List h (nub (filter (x -> not (equal x h)) t))
 },
 
--- lookup key l: search association list [[key, val]; ...]; returns maybe.some val or maybe.none
+-- lookup key l: search association list [[key, val]; ...]; returns Some val or None
 lookup = key -> {
-	[] -> maybe.none,
-	[[k, v], rest] -> if (equal k key) (maybe.some v) (lookup key rest)
+	Empty -> None,
+	List [k, v] rest -> if (equal k key) (Some v) (lookup key rest)
 },
 
 -- Replication and structure
@@ -464,19 +482,19 @@ replicate = n -> repeat *> take n,
 
 -- unzip l: converts [[a1,b1]; ...] into [[a1; ...], [b1; ...]]
 unzip = {
-	[] -> [[], []],
-	[[a,b], rest] ->
-		unzip rest > { [as, bs] -> [[a, as], [b, bs]] }
+	Empty -> [[], []],
+	List [a, b] rest ->
+		unzip rest > { [xs, ys] -> [List a xs, List b ys] }
 },
 
 -- transpose rows: turn a list of rows into a list of columns; stops at the
 -- shortest row, whichever row that is. Every row is unconsed at once, so a short
 -- row anywhere ends the column — testing only the first row would miss it, and
--- would reach `head []` on `transpose [[1;]; []]`.
+-- would reach `head []` on `transpose [[1]; []]`.
 transpose = {
-	[] -> [],
+	Empty -> [],
 	rows -> rows > map uncons > allOrNone
-		> maybe.mapDefault [] (cells -> [map first cells, transpose (map second cells)])
+		> mapDefault [] (cells -> List (map first cells) (transpose (map second cells)))
 },
 
 -- Sorting
@@ -484,14 +502,14 @@ transpose = {
 -- partition p l: splits l into [matching, rest]
 partition = p ->
 	foldr
-	( x -> [ts,fs] -> if (p x) [[x,ts],fs] [ts,[x,fs]] )
+	( x -> [ts,fs] -> if (p x) [List x ts, fs] [ts, List x fs] )
 	[[],[]],
 
--- sortWith f l: quicksort; f pivot elem = 1 if elem belongs before pivot
+-- sortWith f l: quicksort; f pivot elem is True if elem belongs before pivot
 sortWith = f -> {
-	[] -> [],
-	[x,xs] -> partition (f x) xs > {
-		[low,high] -> prepend (sortWith f low) [x, sortWith f high]
+	Empty -> [],
+	List x xs -> partition (f x) xs > {
+		[low,high] -> prepend (sortWith f low) (List x (sortWith f high))
 	}
 },
 
@@ -499,7 +517,7 @@ sort = sortWith lt, -- sort in ascending order using lt
 
 -- Infinite lists
 
-iterate  = f -> x -> [x, iterate f (f x)], -- lazy infinite list: [x; f x; f (f x); ...]
+iterate  = f -> x -> List x (iterate f (f x)), -- lazy infinite list: [x; f x; f (f x); ...]
 -- times n f x: apply f to x n times, and x itself for n <= 0. Direct recursion
 -- rather than `iterate f *> nth n`, which built a stream only to index into it
 -- and did not terminate for a negative n.

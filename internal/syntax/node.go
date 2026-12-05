@@ -26,12 +26,45 @@ func (x *Program) FirstPos() source.SourcePos { return x.Start }
 func (x *Program) LastPos() source.SourcePos  { return x.Body.LastPos() }
 
 func (x *Module) FirstPos() source.SourcePos { return x.Start }
-func (x *Module) LastPos() source.SourcePos {
-	return x.PublicBindings[len(x.PublicBindings)-1].LastPos()
-}
+func (x *Module) LastPos() source.SourcePos  { return x.End }
 
 func (x *Binding) FirstPos() source.SourcePos { return x.Name.FirstPos() }
 func (x *Binding) LastPos() source.SourcePos  { return x.Expression.LastPos() }
+
+func (x *Signature) FirstPos() source.SourcePos { return x.Name.FirstPos() }
+func (x *Signature) LastPos() source.SourcePos  { return x.Type.LastPos() }
+
+func (x *TypeDecl) FirstPos() source.SourcePos { return x.Start }
+func (x *TypeDecl) LastPos() source.SourcePos  { return x.Ctors[len(x.Ctors)-1].LastPos() }
+
+func (x *Ctor) FirstPos() source.SourcePos { return x.Name.Pos }
+func (x *Ctor) LastPos() source.SourcePos {
+	if len(x.Fields) > 0 {
+		return x.Fields[len(x.Fields)-1].LastPos()
+	}
+	return x.Name.Pos
+}
+
+func (x *AliasDecl) FirstPos() source.SourcePos { return x.Start }
+func (x *AliasDecl) LastPos() source.SourcePos  { return x.Type.LastPos() }
+
+func (x *TName) FirstPos() source.SourcePos { return x.Start }
+func (x *TName) LastPos() source.SourcePos  { return x.End }
+
+func (x *TVar) FirstPos() source.SourcePos { return x.Pos }
+func (x *TVar) LastPos() source.SourcePos  { return x.Pos }
+
+func (x *TApp) FirstPos() source.SourcePos { return x.Head.FirstPos() }
+func (x *TApp) LastPos() source.SourcePos  { return x.Args[len(x.Args)-1].LastPos() }
+
+func (x *TFun) FirstPos() source.SourcePos { return x.From.FirstPos() }
+func (x *TFun) LastPos() source.SourcePos  { return x.To.LastPos() }
+
+func (x *TTuple) FirstPos() source.SourcePos { return x.Start }
+func (x *TTuple) LastPos() source.SourcePos  { return x.End }
+
+func (x *THole) FirstPos() source.SourcePos { return x.Pos }
+func (x *THole) LastPos() source.SourcePos  { return x.Pos }
 
 func (x *Let) FirstPos() source.SourcePos { return x.Start }
 func (x *Let) LastPos() source.SourcePos  { return x.Expression.LastPos() }
@@ -45,8 +78,16 @@ func (x *LambdaCase) LastPos() source.SourcePos  { return x.Expression.LastPos()
 func (x *TuplePattern) FirstPos() source.SourcePos { return x.Start }
 func (x *TuplePattern) LastPos() source.SourcePos  { return x.End }
 
-func (x *ListPattern) FirstPos() source.SourcePos { return x.Start }
-func (x *ListPattern) LastPos() source.SourcePos  { return x.End }
+func (x *ConPattern) FirstPos() source.SourcePos { return x.Con.FirstPos() }
+func (x *ConPattern) LastPos() source.SourcePos {
+	if len(x.Args) > 0 {
+		return x.Args[len(x.Args)-1].LastPos()
+	}
+	return x.Con.LastPos()
+}
+
+func (x *AsPattern) FirstPos() source.SourcePos { return x.Pattern.FirstPos() }
+func (x *AsPattern) LastPos() source.SourcePos  { return x.Name.LastPos() }
 
 func (x *Operation) FirstPos() source.SourcePos { return x.Operands[0].FirstPos() }
 func (x *Operation) LastPos() source.SourcePos  { return x.Operands[len(x.Operands)-1].LastPos() }
@@ -54,8 +95,14 @@ func (x *Operation) LastPos() source.SourcePos  { return x.Operands[len(x.Operan
 func (x *Name) FirstPos() source.SourcePos { return x.Pos }
 func (x *Name) LastPos() source.SourcePos  { return x.Pos }
 
+func (x *Upper) FirstPos() source.SourcePos { return x.Pos }
+func (x *Upper) LastPos() source.SourcePos  { return x.Pos }
+
 func (x *QualifiedName) FirstPos() source.SourcePos { return x.Start }
 func (x *QualifiedName) LastPos() source.SourcePos  { return x.End }
+
+func (x *ConRef) FirstPos() source.SourcePos { return x.Start }
+func (x *ConRef) LastPos() source.SourcePos  { return x.End }
 
 func (x *NumberLiteral) FirstPos() source.SourcePos { return x.Pos }
 func (x *NumberLiteral) LastPos() source.SourcePos  { return x.Pos }
@@ -69,12 +116,33 @@ func (x *TupleExpr) LastPos() source.SourcePos  { return x.End }
 func (x *List) FirstPos() source.SourcePos { return x.Start }
 func (x *List) LastPos() source.SourcePos  { return x.End }
 
+func (x *Annot) FirstPos() source.SourcePos { return x.Start }
+func (x *Annot) LastPos() source.SourcePos  { return x.End }
+
+func (x *Wildcard) FirstPos() source.SourcePos { return x.Pos }
+func (x *Wildcard) LastPos() source.SourcePos  { return x.Pos }
+
+func (x *AsExpr) FirstPos() source.SourcePos { return x.Expr.FirstPos() }
+func (x *AsExpr) LastPos() source.SourcePos  { return x.Name.LastPos() }
+
 func TraverseList[N Node](list []N, pre, post func(n Node)) {
 	for _, node := range list {
 		Traverse(node, pre, post)
 	}
 }
 
+func traverseDecls(d *Decls, pre, post func(n Node)) {
+	TraverseList(d.Types, pre, post)
+	TraverseList(d.Aliases, pre, post)
+	TraverseList(d.Signatures, pre, post)
+	TraverseList(d.Bindings, pre, post)
+}
+
+// Traverse walks a tree in source structure, calling pre before and post after
+// each node's children. Declaration names (binding names, pattern variables,
+// type and constructor names being declared, type parameters) are visited as
+// the *Name / *Upper nodes they are; callers that resolve uses must tell them
+// apart (see the resolver's `defining` set).
 func Traverse(node Node, pre, post func(n Node)) {
 
 	if pre != nil {
@@ -88,14 +156,38 @@ func Traverse(node Node, pre, post func(n Node)) {
 
 	case *Module:
 		TraverseList(n.Imports, pre, post)
-		TraverseList(n.PublicBindings, pre, post)
+		traverseDecls(&n.Decls, pre, post)
 
 	case *Binding:
 		Traverse(n.Name, pre, post)
 		Traverse(n.Expression, pre, post)
 
+	case *Signature:
+		Traverse(n.Name, pre, post)
+		Traverse(n.Type, pre, post)
+
+	case *TypeDecl:
+		TraverseList(n.Ctors, pre, post)
+
+	case *Ctor:
+		TraverseList(n.Fields, pre, post)
+
+	case *AliasDecl:
+		Traverse(n.Type, pre, post)
+
+	case *TApp:
+		Traverse(n.Head, pre, post)
+		TraverseList(n.Args, pre, post)
+
+	case *TFun:
+		Traverse(n.From, pre, post)
+		Traverse(n.To, pre, post)
+
+	case *TTuple:
+		TraverseList(n.Elems, pre, post)
+
 	case *Let:
-		TraverseList(n.Bindings, pre, post)
+		traverseDecls(&n.Decls, pre, post)
 		Traverse(n.Expression, pre, post)
 
 	case *Lambda:
@@ -108,8 +200,13 @@ func Traverse(node Node, pre, post func(n Node)) {
 	case *TuplePattern:
 		TraverseList(n.SubPatterns, pre, post)
 
-	case *ListPattern:
-		TraverseList(n.SubPatterns, pre, post)
+	case *ConPattern:
+		Traverse(n.Con, pre, post)
+		TraverseList(n.Args, pre, post)
+
+	case *AsPattern:
+		Traverse(n.Pattern, pre, post)
+		Traverse(n.Name, pre, post)
 
 	case *Operation:
 		TraverseList(n.Operands, pre, post)
@@ -119,6 +216,14 @@ func Traverse(node Node, pre, post func(n Node)) {
 
 	case *List:
 		TraverseList(n.SubExpressions, pre, post)
+
+	case *Annot:
+		Traverse(n.Expr, pre, post)
+		Traverse(n.Type, pre, post)
+
+	case *AsExpr:
+		Traverse(n.Expr, pre, post)
+		Traverse(n.Name, pre, post)
 	}
 
 	if post != nil {

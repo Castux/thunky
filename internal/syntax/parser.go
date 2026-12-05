@@ -56,9 +56,7 @@ func (p *Parser) Expect(kind string) Token {
 	panic("expect")
 }
 
-func (p *Parser) ParseProgram() *Program {
-	start := p.Pos()
-
+func (p *Parser) parseImports() []*Name {
 	imports := []*Name{}
 	if p.Accept("import") {
 		for {
@@ -69,6 +67,12 @@ func (p *Parser) ParseProgram() *Program {
 		}
 		p.Expect("in")
 	}
+	return imports
+}
+
+func (p *Parser) ParseProgram() *Program {
+	start := p.Pos()
+	imports := p.parseImports()
 	expr := p.ParseExpression()
 	p.Expect("eof")
 
@@ -77,45 +81,186 @@ func (p *Parser) ParseProgram() *Program {
 
 func (p *Parser) ParseModule() *Module {
 	start := p.Pos()
+	imports := p.parseImports()
+	p.Expect("module")
+	decls := p.parseDecls()
+	end := p.PrevPos()
+	p.Expect("eof")
 
-	imports := []*Name{}
-	if p.Accept("import") {
-		for {
-			imports = append(imports, p.ParseName())
-			if !p.Accept(",") {
-				break
+	return &Module{
+		Imports: imports,
+		Decls:   decls,
+		Start:   start,
+		End:     end,
+	}
+}
+
+// parseDecls parses a comma-separated binding list: bindings, signatures, and
+// type and alias declarations, in any order.
+func (p *Parser) parseDecls() Decls {
+	var d Decls
+	for {
+		switch {
+		case p.Is("type"):
+			d.Types = append(d.Types, p.parseTypeDecl())
+		case p.Is("alias"):
+			d.Aliases = append(d.Aliases, p.parseAliasDecl())
+		default:
+			name := p.ParseName()
+			if p.Accept(":") {
+				d.Signatures = append(d.Signatures, &Signature{Name: name, Type: p.ParseType()})
+			} else {
+				p.Expect("=")
+				d.Bindings = append(d.Bindings, &Binding{Name: name, Expression: p.ParseExpression()})
 			}
 		}
-		p.Expect("in")
-	}
-
-	p.Expect("module")
-
-	public := []*Binding{}
-	for {
-		public = append(public, p.ParseBinding())
 		if !p.Accept(",") {
 			break
 		}
 	}
-	p.Expect("eof")
-
-	return &Module{
-		Imports:        imports,
-		PublicBindings: public,
-		Start:          start,
-	}
+	return d
 }
+
+func (p *Parser) parseUpper() *Upper {
+	tok := p.Expect("upper")
+	return &Upper{Value: tok.Value, Pos: tok.Pos}
+}
+
+func (p *Parser) parseTypeParams() []*Name {
+	var params []*Name
+	for p.Is("identifier") {
+		params = append(params, p.ParseName())
+	}
+	return params
+}
+
+func (p *Parser) parseTypeDecl() *TypeDecl {
+	start := p.Expect("type").Pos
+	decl := &TypeDecl{Name: p.parseUpper(), Params: p.parseTypeParams(), Start: start}
+	p.Expect("=")
+	for {
+		ctor := &Ctor{Name: p.parseUpper(), Type: decl, Index: len(decl.Ctors)}
+		for {
+			atom := p.parseTypeAtom(false)
+			if atom == nil {
+				break
+			}
+			ctor.Fields = append(ctor.Fields, atom)
+		}
+		decl.Ctors = append(decl.Ctors, ctor)
+		if !p.Accept("|") {
+			break
+		}
+	}
+	return decl
+}
+
+func (p *Parser) parseAliasDecl() *AliasDecl {
+	start := p.Expect("alias").Pos
+	decl := &AliasDecl{Name: p.parseUpper(), Params: p.parseTypeParams(), Start: start}
+	p.Expect("=")
+	decl.Type = p.ParseType()
+	return decl
+}
+
+// --- Types ---
+
+// ParseType parses `TypeApp ('->' Type)?`.
+func (p *Parser) ParseType() TypeExpr {
+	left := p.parseTypeApp()
+	if p.Accept("->") {
+		return &TFun{From: left, To: p.ParseType()}
+	}
+	return left
+}
+
+func (p *Parser) atTypeName() bool {
+	return p.Is("upper") || (p.Is("identifier") && p.Peek(1).Kind == ".")
+}
+
+func (p *Parser) parseTypeApp() TypeExpr {
+	if p.atTypeName() {
+		head := p.parseTypeName()
+		var args []TypeExpr
+		for {
+			atom := p.parseTypeAtom(false)
+			if atom == nil {
+				break
+			}
+			args = append(args, atom)
+		}
+		if len(args) == 0 {
+			return head
+		}
+		return &TApp{Head: head, Args: args}
+	}
+	return p.parseTypeAtom(true)
+}
+
+func (p *Parser) parseTypeName() *TName {
+	if p.Is("identifier") {
+		mod := p.Consume()
+		p.Expect(".")
+		name := p.Expect("upper")
+		return &TName{Module: mod.Value, Name: name.Value, Start: mod.Pos, End: name.Pos}
+	}
+	name := p.Expect("upper")
+	return &TName{Name: name.Value, Start: name.Pos, End: name.Pos}
+}
+
+func (p *Parser) parseTypeAtom(mandatory bool) TypeExpr {
+	switch {
+	case p.atTypeName():
+		return p.parseTypeName()
+	case p.Is("identifier"):
+		tok := p.Consume()
+		return &TVar{Name: tok.Value, Pos: tok.Pos}
+	case p.Is("_"):
+		return &THole{Pos: p.Consume().Pos}
+	case p.Accept("("):
+		t := p.ParseType()
+		p.Expect(")")
+		return t
+	case p.Is("["):
+		start := p.Consume().Pos
+		elems := []TypeExpr{p.ParseType()}
+		for p.Accept(",") {
+			elems = append(elems, p.ParseType())
+		}
+		if len(elems) < 2 {
+			source.Log("a tuple type has at least two fields", start.To(p.Pos()), source.SeverityError)
+			panic("expect")
+		}
+		p.Expect("]")
+		return &TTuple{Elems: elems, Start: start, End: p.PrevPos()}
+	}
+	if mandatory {
+		source.Log("expected a type", p.Pos(), source.SeverityError)
+		panic("expect")
+	}
+	return nil
+}
+
+// --- Expressions ---
 
 func (p *Parser) ParseName() *Name {
 	ident := p.Expect("identifier")
 	return &Name{Value: ident.Value, Pos: ident.Pos}
 }
 
-func (p *Parser) ParseQualifiedName() Expression {
-	ident := p.Expect("identifier")
+// parseQualified parses `name`, `Con`, `module.name` or `module.Con`.
+func (p *Parser) parseQualified() Expression {
+	if p.Is("upper") {
+		tok := p.Consume()
+		return &ConRef{Value: tok.Value, Start: tok.Pos, End: tok.Pos}
+	}
 
+	ident := p.Expect("identifier")
 	if p.Accept(".") {
+		if p.Is("upper") {
+			tok := p.Consume()
+			return &ConRef{Module: ident.Value, Value: tok.Value, Start: ident.Pos, End: tok.Pos}
+		}
 		ident2 := p.Expect("identifier")
 		return &QualifiedName{
 			Module: ident.Value,
@@ -128,20 +273,36 @@ func (p *Parser) ParseQualifiedName() Expression {
 	return &Name{Value: ident.Value, Pos: ident.Pos}
 }
 
+// parsePatternSide parses an operation optionally followed by `as name`.
+// Patterns are parsed as expressions and validated afterwards (ToPattern); `as`
+// binds loosest, so it closes the operation.
+func (p *Parser) parsePatternSide() Expression {
+	expr := p.ParseOperation()
+	if p.Accept("as") {
+		expr = &AsExpr{Expr: expr, Name: p.ParseName()}
+	}
+	return expr
+}
+
+func (p *Parser) toPatternOrFail(expr Expression) Pattern {
+	patt := ToPattern(expr)
+	if patt == nil {
+		source.Log("invalid pattern for lambda", NodePos(expr), source.SeverityError)
+		panic("expect")
+	}
+	return patt
+}
+
 func (p *Parser) ParseExpression() Expression {
 
 	if p.Is("let") {
 		return p.ParseLet()
 	}
 
-	expr := p.ParseOperation()
+	expr := p.parsePatternSide()
 
 	if p.Accept("->") {
-		patt := ToPattern(expr)
-		if patt == nil {
-			source.Log("invalid pattern for lambda", expr.FirstPos().To(expr.LastPos()), source.SeverityError)
-			panic("expect")
-		}
+		patt := p.toPatternOrFail(expr)
 		body := p.ParseExpression()
 		expr = &Lambda{
 			Cases: []*LambdaCase{{Pattern: patt, Expression: body}},
@@ -155,44 +316,20 @@ func (p *Parser) ParseExpression() Expression {
 
 func (p *Parser) ParseLet() *Let {
 	start := p.Pos()
-	bindings := []*Binding{}
-
 	p.Expect("let")
-	for {
-		bindings = append(bindings, p.ParseBinding())
-		if !p.Accept(",") {
-			break
-		}
-	}
+	decls := p.parseDecls()
 	p.Expect("in")
 	expr := p.ParseExpression()
 
-	return &Let{Bindings: bindings, Expression: expr, Start: start}
+	return &Let{Decls: decls, Expression: expr, Start: start}
 }
 
 func (p *Parser) ParseLambdaCase() *LambdaCase {
-
-	expr := p.ParseOperation()
-	patt := ToPattern(expr)
-
-	if patt == nil {
-		source.Log("invalid pattern for lambda", expr.FirstPos().To(p.Peek(-1).Pos), source.SeverityError)
-		panic("expect")
-	}
-
+	expr := p.parsePatternSide()
+	patt := p.toPatternOrFail(expr)
 	p.Expect("->")
-
 	body := p.ParseExpression()
 	return &LambdaCase{Pattern: patt, Expression: body}
-}
-
-func (p *Parser) ParseBinding() *Binding {
-
-	name := p.ParseName()
-	p.Expect("=")
-	expr := p.ParseExpression()
-
-	return &Binding{Name: name, Expression: expr}
 }
 
 var operators = map[string]bool{
@@ -244,8 +381,12 @@ func (p *Parser) ParseApplication() Expression {
 func (p *Parser) ParseAtomic(mandatory bool) Expression {
 	start := p.Pos()
 
-	if p.Is("identifier") {
-		return p.ParseQualifiedName()
+	if p.Is("identifier") || p.Is("upper") {
+		return p.parseQualified()
+	}
+
+	if p.Is("_") {
+		return &Wildcard{Pos: p.Consume().Pos}
 	}
 
 	if p.Is("number") {
@@ -260,22 +401,26 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 
 	if p.Accept("(") {
 		expr := p.ParseExpression()
+		if p.Accept(":") {
+			ty := p.ParseType()
+			p.Expect(")")
+			return &Annot{Expr: expr, Type: ty, Start: start, End: p.PrevPos()}
+		}
 		p.Expect(")")
 		return expr
 	}
 
 	if p.Accept("[") {
+		// The separator alone decides: any comma makes a tuple (of at least two
+		// fields), otherwise it is a list. `[]` is the empty list, `[a]` and
+		// `[a;]` are one-element lists.
 		exprs := []Expression{}
 
 		if p.Accept("]") {
-			return &TupleExpr{SubExpressions: exprs, Start: start, End: p.PrevPos()}
+			return &List{SubExpressions: exprs, Start: start, End: p.PrevPos()}
 		}
 
 		exprs = append(exprs, p.ParseExpression())
-
-		if p.Accept("]") {
-			return &TupleExpr{SubExpressions: exprs, Start: start, End: p.PrevPos()}
-		}
 
 		if p.Accept(",") {
 			for {
@@ -288,20 +433,14 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 			return &TupleExpr{SubExpressions: exprs, Start: start, End: p.PrevPos()}
 		}
 
-		if p.Accept(";") {
-			if p.Accept("]") {
-				return &List{SubExpressions: exprs, Start: start, End: p.PrevPos()}
+		for p.Accept(";") {
+			if p.Is("]") {
+				break
 			}
-
-			for {
-				exprs = append(exprs, p.ParseExpression())
-				if !p.Accept(";") {
-					break
-				}
-			}
-			p.Expect("]")
-			return &List{SubExpressions: exprs, Start: start, End: p.PrevPos()}
+			exprs = append(exprs, p.ParseExpression())
 		}
+		p.Expect("]")
+		return &List{SubExpressions: exprs, Start: start, End: p.PrevPos()}
 	}
 
 	if p.Accept("{") {
@@ -325,42 +464,53 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 	return nil
 }
 
+// ToPattern converts an expression parsed on the left of `->` into a pattern,
+// or returns nil if it is not one. List and string literals are not patterns:
+// lists are taken apart through their constructors, `Empty` and `List h t`.
 func ToPattern(expr Expression) Pattern {
-
-	if name, ok := expr.(*Name); ok {
-		return name
-	}
-	if number, ok := expr.(*NumberLiteral); ok {
-		return number
-	}
-	if str, ok := expr.(*StringLiteral); ok {
-		return str
-	}
-
-	if tup, ok := expr.(*TupleExpr); ok {
+	switch e := expr.(type) {
+	case *Name:
+		return e
+	case *Wildcard:
+		return e
+	case *NumberLiteral:
+		return e
+	case *ConRef:
+		return &ConPattern{Con: e}
+	case *AsExpr:
+		inner := ToPattern(e.Expr)
+		if inner == nil {
+			return nil
+		}
+		return &AsPattern{Pattern: inner, Name: e.Name}
+	case *TupleExpr:
 		subs := []Pattern{}
-		for _, tsub := range tup.SubExpressions {
+		for _, tsub := range e.SubExpressions {
 			tmp := ToPattern(tsub)
 			if tmp == nil {
 				return nil
 			}
 			subs = append(subs, tmp)
 		}
-		return &TuplePattern{SubPatterns: subs, Start: tup.Start, End: tup.End}
-	}
-
-	if list, ok := expr.(*List); ok {
-		var subs []Pattern
-		for _, sub := range list.SubExpressions {
+		return &TuplePattern{SubPatterns: subs, Start: e.Start, End: e.End}
+	case *Operation:
+		if e.Operator != "" {
+			return nil
+		}
+		con, ok := e.Operands[0].(*ConRef)
+		if !ok {
+			return nil
+		}
+		var args []Pattern
+		for _, sub := range e.Operands[1:] {
 			tmp := ToPattern(sub)
 			if tmp == nil {
 				return nil
 			}
-			subs = append(subs, tmp)
+			args = append(args, tmp)
 		}
-		return &ListPattern{SubPatterns: subs, Start: list.Start, End: list.End}
+		return &ConPattern{Con: con, Args: args}
 	}
-
 	return nil
 }
 

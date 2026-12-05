@@ -63,6 +63,9 @@ func writeValue(builder *strings.Builder, value Value, depth int, maxDepth int, 
 	case TupleTag:
 		writeTuple(builder, forced.Tuple(), depth, maxDepth, maxWidth, expanding)
 
+	case ConTag:
+		writeCon(builder, forced.Con(), depth, maxDepth, maxWidth, expanding)
+
 	case ClosureTag, BuiltinTag, CompositionTag, ApplyTag:
 		if name != "" {
 			builder.WriteString(name)
@@ -113,6 +116,32 @@ func writeTuple(builder *strings.Builder, tuple *Tuple, depth int, maxDepth int,
 		writeValue(builder, element, depth+1, maxDepth, maxWidth, expanding)
 	}
 	builder.WriteByte(']')
+}
+
+// writeCon prints a constructor value as it would be written: `None`, `Some 3`,
+// `Node Leaf 1 Leaf`. A field that is itself an applied constructor, or a
+// negative number, is parenthesized.
+func writeCon(builder *strings.Builder, con *Con, depth int, maxDepth int, maxWidth int, expanding map[*Thunk]bool) {
+	builder.WriteString(con.Info.Name)
+	for _, field := range con.Fields {
+		builder.WriteByte(' ')
+		paren := false
+		if depth+1 <= maxDepth {
+			switch f := Force(field); f.Tag {
+			case ConTag:
+				paren = len(f.Con().Fields) > 0
+			case NumberTag:
+				paren = f.Num < 0
+			}
+		}
+		if paren {
+			builder.WriteByte('(')
+		}
+		writeValue(builder, field, depth+1, maxDepth, maxWidth, expanding)
+		if paren {
+			builder.WriteByte(')')
+		}
+	}
 }
 
 func collectListSpine(start *Cons, expanding map[*Thunk]bool, maxWidth int) ([]Value, ListEnding, string) {

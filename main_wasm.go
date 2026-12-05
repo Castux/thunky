@@ -157,6 +157,10 @@ func LoadEmbeddedModules(imports []*syntax.Name) map[string]*syntax.Module {
 		}
 	}
 
+	// The prelude is imported by every program and module.
+	for _, name := range syntax.Prelude {
+		load(&syntax.Name{Value: name})
+	}
 	for _, name := range imports {
 		load(name)
 	}

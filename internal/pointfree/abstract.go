@@ -110,17 +110,16 @@ func (e eliminator) abstract(x string, t Term) (Term, bool) {
 		}
 		return apps(comb("ap"), f, a), true
 	case Tuple:
-		switch len(t.Elems) {
-		case 1:
-			return e.abstract(x, App{comb("some"), t.Elems[0]})
-		case 2:
+		if len(t.Elems) == 2 {
 			return e.abstract(x, apps(comb("pair"), t.Elems[0], t.Elems[1]))
 		}
 		return nil, false
 	case List:
-		var acc Term = Tuple{}
+		// [a; b] is List a (List b Empty): the constructors in scope, which
+		// the output assumes are the prelude's.
+		var acc Term = comb("Empty")
 		for i := len(t.Elems) - 1; i >= 0; i-- {
-			acc = apps(comb("cons"), t.Elems[i], acc)
+			acc = apps(comb("List"), t.Elems[i], acc)
 		}
 		return e.abstract(x, acc)
 	case Lam:

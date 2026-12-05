@@ -14,6 +14,7 @@ import (
 	"github.com/Castux/thunky/internal/core"
 	"github.com/Castux/thunky/internal/source"
 	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/internal/types"
 	"github.com/Castux/thunky/internal/value"
 )
 
@@ -108,6 +109,10 @@ func LoadModules(imports []*syntax.Name) map[string]*syntax.Module {
 		}
 	}
 
+	// The prelude is imported by every program and module.
+	for _, name := range syntax.Prelude {
+		load(&syntax.Name{Value: name})
+	}
 	for _, name := range imports {
 		load(name)
 	}
@@ -119,12 +124,13 @@ func LoadModules(imports []*syntax.Name) map[string]*syntax.Module {
 // the program is not run (see main).
 type dumpFlags struct {
 	ast      bool
+	types    bool
 	core     bool
 	bytecode bool
 	toFile   bool
 }
 
-func (d dumpFlags) any() bool { return d.ast || d.core || d.bytecode }
+func (d dumpFlags) any() bool { return d.ast || d.types || d.core || d.bytecode }
 
 const usage = `thunky — the Thunky (Þunky) compiler and runtime
 
@@ -138,9 +144,11 @@ standard library embedded in this binary.
 
 Flags:
   --dump-ast         print the parsed AST and do not run
+  --dump-types       print the type of every binding of the program and of the
+                     modules it imports explicitly, and do not run
   --dump-core        print the lowered Core IR and do not run
   --dump-bytecode    print the compiled bytecode and do not run
-  --to-file          write each dump to a sibling file (.ast, .ir, .bc)
+  --to-file          write each dump to a sibling file (.ast, .types, .ir, .bc)
                      instead of to stdout; only meaningful with a dump flag
   --version          print the version and exit
   --help, -h         print this and exit
@@ -161,6 +169,8 @@ func main() {
 		switch {
 		case arg == "--dump-ast":
 			dump.ast = true
+		case arg == "--dump-types":
+			dump.types = true
 		case arg == "--dump-core":
 			dump.core = true
 		case arg == "--dump-bytecode":
@@ -217,11 +227,23 @@ func main() {
 		emitDump(path, "ast", syntax.DumpAST(program, modules), dump.toFile)
 	}
 
-	if dump.core || dump.bytecode || !dump.any() {
+	if dump.types || dump.core || dump.bytecode || !dump.any() {
 		resolution := syntax.Resolve(program, modules)
 		if resolution.Errors > 0 {
 			fmt.Fprintf(os.Stderr, "Analyzer found %d errors\n", resolution.Errors)
 			os.Exit(exitError)
+		}
+
+		checker := types.Check(program, modules, resolution)
+		if checker.Errors > 0 {
+			fmt.Fprintf(os.Stderr, "Type checker found %d errors\n", checker.Errors)
+			os.Exit(exitError)
+		}
+		if dump.types {
+			emitDump(path, "types", checker.DumpTypes(dumpedFiles(program, modules)), dump.toFile)
+		}
+		if !dump.core && !dump.bytecode && dump.any() {
+			return
 		}
 
 		mainCore, moduleCores := core.Lower(program, modules, resolution)
@@ -255,4 +277,16 @@ func emitDump(inputPath, ext, content string, toFile bool) {
 		os.Exit(exitError)
 	}
 	fmt.Printf("wrote %s\n", outPath)
+}
+
+// dumpedFiles are the files --dump-types reports on: the program's, and those
+// of the modules it imports explicitly (not the implicit prelude's).
+func dumpedFiles(program *syntax.Program, modules map[string]*syntax.Module) map[string]bool {
+	files := map[string]bool{program.Start.File.Path: true}
+	for _, imp := range program.Imports {
+		if m := modules[imp.Value]; m != nil && m.Start.File != nil {
+			files[m.Start.File.Path] = true
+		}
+	}
+	return files
 }

@@ -54,6 +54,14 @@ func EvalStructuralBuiltin(op PrimOp, args []Value) Value {
 	case PrimHash:
 		return NumberValue(float64(computeHash(args[0]) & ((1 << 53) - 1)))
 
+	case PrimCrash:
+		var msg []rune
+		walkList(args[0], "crash", "string", func(num float64) {
+			msg = append(msg, rune(num))
+		})
+		RaiseBuiltinError(string(msg))
+		return args[0] // unreachable
+
 	case PrimBwrite:
 		walkList(args[0], "bwrite", "list of numbers", func(num float64) {
 			if num != math.Trunc(num) || num < 0 || num > 255 {
@@ -75,6 +83,7 @@ const (
 	hashTagNumber byte = 0x01
 	hashTagCons   byte = 0x02
 	hashTagTuple  byte = 0x03
+	hashTagCon    byte = 0x04
 )
 
 func fnvByte(h uint64, b byte) uint64 { return (h ^ uint64(b)) * fnvPrime64 }
@@ -107,6 +116,17 @@ func computeHash(v Value) uint64 {
 		fields := forced.Tuple().Fields
 		h := fnvU64(fnvByte(fnvOffset64, hashTagTuple), uint64(len(fields)))
 		for _, f := range fields {
+			h = fnvU64(h, computeHash(f))
+		}
+		return h
+	case ConTag:
+		con := forced.Con()
+		h := fnvByte(fnvOffset64, hashTagCon)
+		for i := 0; i < len(con.Info.Name); i++ {
+			h = fnvByte(h, con.Info.Name[i])
+		}
+		h = fnvU64(h, uint64(con.Info.Tag))
+		for _, f := range con.Fields {
 			h = fnvU64(h, computeHash(f))
 		}
 		return h

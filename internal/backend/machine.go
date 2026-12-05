@@ -414,7 +414,10 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 				copy(newArgs, b.Args)
 				newArgs[len(b.Args)] = frame.Arg
 				if len(newArgs) == b.Arity {
-					if b.Prim == value.PrimSeq {
+					if b.Con != nil {
+						// A constructor function, saturated: build the value.
+						control = value.MakeCon(b.Con, newArgs)
+					} else if b.Prim == value.PrimSeq {
 						// seq a b: force a to WHNF (continue with it as control), then
 						// resume with b via a seqFrame. seq must not force b.
 						stack = append(stack, StackFrame{Kind: seqFrame, Arg: newArgs[1]})
@@ -435,6 +438,7 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 						Arity: b.Arity,
 						Args:  newArgs,
 						Name:  b.Name,
+						Con:   b.Con,
 					})
 				}
 
@@ -508,7 +512,7 @@ func shallowWHNF(v value.Value) (value.Value, bool) {
 func isStructural(op value.PrimOp) bool {
 	switch op {
 	case value.PrimEqual, value.PrimEval, value.PrimPeek, value.PrimShow,
-		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash:
+		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash, value.PrimCrash:
 		return true
 	}
 	return false
@@ -605,7 +609,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 				pc = PC(in.B) // jump to fail target
 			}
 
-		case MatchTuple:
+		case MatchTuple, MatchCons, MatchEmpty, MatchCon:
 			n := len(subjects)
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
@@ -617,37 +621,52 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 				return subject, stack, true
 			}
 			subjects = subjects[:n-1]
-			arity := int(in.A)
-			if arity == 2 {
+			matched := false
+			switch in.Op {
+			case MatchCons:
 				if fv.Tag == value.ConsTag {
 					c := fv.Cons()
-					subjects = append(subjects, c.Tail, c.Head) // Head on top → matched first
-				} else {
-					pc = PC(in.B)
+					subjects = append(subjects, c.Tail, c.Head) // Head on top: matched first
+					matched = true
 				}
-			} else if fv.Tag == value.TupleTag {
-				t := fv.Tuple()
-				if len(t.Fields) == arity {
-					for j := len(t.Fields) - 1; j >= 0; j-- {
-						subjects = append(subjects, t.Fields[j])
+			case MatchEmpty:
+				matched = fv.Tag == value.TupleTag && len(fv.Tuple().Fields) == 0
+			case MatchTuple:
+				if fv.Tag == value.TupleTag && len(fv.Tuple().Fields) == int(in.A) {
+					fields := fv.Tuple().Fields
+					for j := len(fields) - 1; j >= 0; j-- {
+						subjects = append(subjects, fields[j])
 					}
-				} else {
-					pc = PC(in.B)
+					matched = true
 				}
-			} else {
+			case MatchCon:
+				if fv.Tag == value.ConTag && fv.Con().Info == m.Prog.Cons[in.A] {
+					fields := fv.Con().Fields
+					for j := len(fields) - 1; j >= 0; j-- {
+						subjects = append(subjects, fields[j])
+					}
+					matched = true
+				}
+			}
+			if !matched {
 				pc = PC(in.B)
 			}
 
-		case MatchString:
-			n := len(subjects)
-			subject := subjects[n-1]
-			subjects = subjects[:n-1]
-			// matchStringSpine forces the subject's spine through WHNF; the reducer it
-			// re-enters is itself iterative, so a deep subject does not recurse in Go.
-			target := m.Prog.Consts[in.A]
-			if !matchStringSpine(subject, target) {
-				pc = PC(in.B)
+		case Skip:
+			subjects = subjects[:len(subjects)-1]
+
+		case BindAs:
+			// Like Bind, but the subject stays for the inner pattern to match.
+			subject := skipIndirections(subjects[len(subjects)-1])
+			name := ""
+			if in.B >= 0 {
+				name = m.Prog.Names[in.B]
 			}
+			locals[in.A] = value.ThunkValue(&value.Thunk{
+				Code:  value.NoCode,
+				Value: subject,
+				Name:  name,
+			})
 
 		case Bind:
 			n := len(subjects)
@@ -703,9 +722,17 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 		case MakeTuple:
 			n := len(operands)
 			k := int(in.A)
+			t := value.NewTuple(k)
+			copy(t.Fields, operands[n-k:])
+			operands = append(operands[:n-k], value.TupleValue(t))
+
+		case MakeCon:
+			info := m.Prog.Cons[in.A]
+			n := len(operands)
+			k := info.Arity
 			fields := make([]value.Value, k)
 			copy(fields, operands[n-k:])
-			operands = append(operands[:n-k], value.TupleValue(&value.Tuple{Fields: fields}))
+			operands = append(operands[:n-k], value.ConValue(&value.Con{Info: info, Fields: fields}))
 
 		case MakeCompose:
 			n := len(operands)
@@ -855,33 +882,4 @@ func (m *Machine) raiseRuntimeError(message string, pos source.SourcePos, stack 
 // active when the builtin was entered. It is installed as value.RaiseBuiltinError.
 func (m *Machine) raiseBuiltinError(message string) {
 	m.raiseRuntimeError(message, m.builtinPos, m.builtinStack)
-}
-
-// matchStringSpine compares a value against a pre-built string constant (a cons
-// list of code points). Both sides are forced spine-only.
-func matchStringSpine(subject value.Value, target value.Value) bool {
-	a := subject
-	b := target
-	for {
-		fa := WHNF(a)
-		fb := WHNF(b)
-
-		if fa.Tag == value.TupleTag && fb.Tag == value.TupleTag {
-			// Both empty → match.
-			return len(fa.Tuple().Fields) == 0 && len(fb.Tuple().Fields) == 0
-		}
-		if fa.Tag == value.ConsTag && fb.Tag == value.ConsTag {
-			ca := fa.Cons()
-			cb := fb.Cons()
-			ha := WHNF(ca.Head)
-			hb := WHNF(cb.Head)
-			if ha.Tag != value.NumberTag || hb.Tag != value.NumberTag || ha.Num != hb.Num {
-				return false
-			}
-			a = ca.Tail
-			b = cb.Tail
-			continue
-		}
-		return false
-	}
 }

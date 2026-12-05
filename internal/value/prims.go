@@ -32,6 +32,7 @@ const (
 	PrimBwrite
 	PrimString
 	PrimHash
+	PrimCrash
 
 	PrimSeq // seq a b: force a to WHNF, return b unforced (the only non-numeric,
 	// non-structural prim — handled directly by the machine, never by EvalPrim or
@@ -49,8 +50,9 @@ var PrimNames = [primOpCount]string{
 	PrimEq:   "eq", PrimLt: "lt", PrimLte: "lte", PrimGte: "gte", PrimGt: "gt", PrimNeq: "neq",
 	PrimEqual: "equal",
 	PrimEval:  "eval", PrimPeek: "peek", PrimShow: "show", PrimWrite: "write", PrimBwrite: "bwrite", PrimString: "string",
-	PrimHash: "hash",
-	PrimSeq:  "seq",
+	PrimHash:  "hash",
+	PrimCrash: "crash",
+	PrimSeq:   "seq",
 }
 
 // PrimName returns the source-level name of a primitive operation.
@@ -68,11 +70,13 @@ var PrimArity = [primOpCount]int{
 	PrimEq:   2, PrimLt: 2, PrimLte: 2, PrimGte: 2, PrimGt: 2, PrimNeq: 2,
 	PrimEqual: 2,
 	PrimEval:  1, PrimPeek: 1, PrimShow: 1, PrimWrite: 1, PrimBwrite: 1, PrimString: 1,
-	PrimHash: 1,
-	PrimSeq:  2,
+	PrimHash:  1,
+	PrimCrash: 1,
+	PrimSeq:   2,
 }
 
-// boolValue encodes a comparison result in the language's 0/1 convention.
+// boolValue encodes a comparison result as a core.Bool, whose run-time
+// representation is 0 for False and 1 for True.
 func boolValue(b bool) Value {
 	if b {
 		return NumberValue(1)

@@ -73,15 +73,27 @@ type Pattern interface{ isPattern() }
 
 type PVar struct{ Name string }
 type PNum struct{ Value float64 }
-type PStr struct{ Value string }
 type PTuple struct{ Elems []Pattern }
-type PList struct{ Elems []Pattern }
+type PWild struct{}
+
+// PCon is a constructor pattern, `Some x` or `List h t`.
+type PCon struct {
+	Module, Name string
+	Args         []Pattern
+}
+
+// PAs is `p as x`.
+type PAs struct {
+	Pat  Pattern
+	Name string
+}
 
 func (PVar) isPattern()   {}
 func (PNum) isPattern()   {}
-func (PStr) isPattern()   {}
 func (PTuple) isPattern() {}
-func (PList) isPattern()  {}
+func (PWild) isPattern()  {}
+func (PCon) isPattern()   {}
+func (PAs) isPattern()    {}
 
 // --- construction helpers ---
 
@@ -137,10 +149,13 @@ func patVars(p Pattern, out map[string]bool) {
 		for _, e := range p.Elems {
 			patVars(e, out)
 		}
-	case PList:
-		for _, e := range p.Elems {
+	case PCon:
+		for _, e := range p.Args {
 			patVars(e, out)
 		}
+	case PAs:
+		out[p.Name] = true
+		patVars(p.Pat, out)
 	}
 }
 

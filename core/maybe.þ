@@ -1,65 +1,59 @@
--- maybe.þ: optional values, represented as a 1-tuple [x] or the empty tuple [].
--- The representation is plain tuples; core is imported only for true and false.
--- Thunky permits circular imports, so core may import this module in turn.
-
-import core in
+-- maybe.þ: optional values. Part of the prelude: every program and module
+-- imports it implicitly.
 
 module
 
-some = x -> [x],
-none = [],
+-- A Maybe a is either None, or Some x holding one value x.
+type Maybe a = None | Some a,
 
 isSome = {
-	[x] -> true,
-	_ -> false
+	Some _ -> True,
+	None -> False
 },
 
 isNone = {
-	[] -> true,
-	_ -> false
-},
-
-isMaybe = {
-	[] -> true,
-	[x] -> true,
-	_ -> false
+	None -> True,
+	Some _ -> False
 },
 
 fmap = f -> {
-	[] -> [],
-	[x] -> [f x]
+	None -> None,
+	Some x -> Some (f x)
 },
 
--- andThen f m: if m is some x, apply f to x and return the result; propagate none.
--- f returns a maybe, so andThen chains operations that may each fail.
+-- andThen f m: if m is Some x, apply f to x and return the result; propagate
+-- None. f returns a Maybe, so andThen chains operations that may each fail.
 andThen = f -> {
-	[] -> [],
-	[x] -> f x
+	None -> None,
+	Some x -> f x
 },
 
-value = [x] -> x,
+-- value m: the value in Some x; crashes on None.
+value = {
+	Some x -> x,
+	None -> crash "maybe.value: None"
+},
 
 default = def -> {
-	[] -> def,
-	[x] -> x
+	None -> def,
+	Some x -> x
 },
 
--- when cond x: some x if cond holds, none otherwise. The condition is matched
--- here rather than passed to `core.if`, so this module depends on nothing.
--- For several branches, chain `core.if` with the left pipe instead:
--- `if c1 (some x1) < if c2 (some x2) < none`.
-when = cond -> x -> cond > { 1 -> [x], 0 -> [] },
+-- when cond x: Some x if cond holds, None otherwise.
+-- For several branches, chain `if` with the left pipe instead:
+-- `if c1 (Some x1) < if c2 (Some x2) < None`.
+when = cond -> x -> cond > { True -> Some x, False -> None },
 
--- orElse other m: return m if it is some, otherwise other. Both are maybes and
+-- orElse other m: return m if it is Some, otherwise other. Both are Maybes and
 -- so is the result, which is what distinguishes it from `default`: orElse picks
--- the first of two maybes and stays inside Maybe, where default leaves it.
+-- the first of two Maybes and stays inside Maybe, where default leaves it.
 orElse = other -> {
-	[] -> other,
-	[x] -> [x]
+	None -> other,
+	Some x as m -> m
 },
 
--- mapDefault def f m: apply f to the wrapped value, or return def if none.
+-- mapDefault def f m: apply f to the wrapped value, or return def if None.
 mapDefault = def -> f -> {
-	[] -> def,
-	[x] -> f x
+	None -> def,
+	Some x -> f x
 }

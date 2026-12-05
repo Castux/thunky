@@ -15,7 +15,6 @@ var reserved = map[string]bool{
 	"id": true, "const": true, "flip": true, "compose": true, "ap": true,
 	"fork": true, "on": true, "fix": true, "curry": true, "uncurry": true,
 	"first": true, "second": true, "pair": true, "dup": true, "applyTo": true,
-	"cons": true, "some": true,
 	"add": true, "mul": true, "eq": true, "neq": true, "equal": true,
 	"lt": true, "gt": true, "lte": true, "gte": true, "map": true,
 }
@@ -109,6 +108,11 @@ func (c *converter) expr(e syntax.Expression) Term {
 		return Global{Module: e.Module, Name: e.Value}
 	case *syntax.NumberLiteral:
 		return Num{e.Value}
+	case *syntax.ConRef:
+		return Global{Module: e.Module, Name: e.Value}
+	case *syntax.Annot:
+		// Annotations are erased; the point-free form is checked anew.
+		return c.expr(e.Expr)
 	case *syntax.StringLiteral:
 		return Str{e.Value}
 	case *syntax.TupleExpr:
@@ -160,20 +164,25 @@ func (c *converter) pattern(p syntax.Pattern, scope map[string]string) Pattern {
 		return PVar{n}
 	case *syntax.NumberLiteral:
 		return PNum{p.Value}
-	case *syntax.StringLiteral:
-		return PStr{p.Value}
+	case *syntax.Wildcard:
+		return PWild{}
+	case *syntax.AsPattern:
+		inner := c.pattern(p.Pattern, scope)
+		n := c.fresh(p.Name.Value)
+		scope[p.Name.Value] = n
+		return PAs{inner, n}
+	case *syntax.ConPattern:
+		out := make([]Pattern, len(p.Args))
+		for i, s := range p.Args {
+			out[i] = c.pattern(s, scope)
+		}
+		return PCon{p.Con.Module, p.Con.Value, out}
 	case *syntax.TuplePattern:
 		out := make([]Pattern, len(p.SubPatterns))
 		for i, s := range p.SubPatterns {
 			out[i] = c.pattern(s, scope)
 		}
 		return PTuple{out}
-	case *syntax.ListPattern:
-		out := make([]Pattern, len(p.SubPatterns))
-		for i, s := range p.SubPatterns {
-			out[i] = c.pattern(s, scope)
-		}
-		return PList{out}
 	}
 	panic(fmt.Sprintf("pointfree: unexpected pattern %T", p))
 }

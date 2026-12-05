@@ -43,11 +43,14 @@ var keywords = map[string]bool{
 	"in":     true,
 	"import": true,
 	"module": true,
+	"type":   true,
+	"alias":  true,
+	"as":     true,
 }
 
 var symbols = []string{
 	"->", "<*", "*>",
-	">", "<", ".", "=", ",", ";",
+	">", "<", ".", "=", ",", ";", ":", "|",
 	"(", ")", "{", "}", "[", "]",
 }
 
@@ -90,9 +93,18 @@ lexLoop:
 			pos := source.SourcePos{File: file, Start: head, Length: len(match)}
 			token := Token{Value: match, Pos: pos}
 
-			if keywords[match] {
+			// One global lexical rule: an identifier with an uppercase initial
+			// names a type or a constructor, everywhere; any other identifier is
+			// a value, a module or a type variable. `_` alone is the wildcard
+			// (in a pattern) or the hole (in a type).
+			switch {
+			case keywords[match]:
 				token.Kind = match
-			} else {
+			case match == "_":
+				token.Kind = "_"
+			case match[0] >= 'A' && match[0] <= 'Z':
+				token.Kind = "upper"
+			default:
 				token.Kind = "identifier"
 			}
 

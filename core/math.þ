@@ -1,6 +1,4 @@
 -- math.þ: numeric operations.
--- Imports core for `if`, and list for the stream plumbing behind `digitsBase`.
-import core, list in
 
 module
 
@@ -47,8 +45,8 @@ round = n -> floor (add 0.5 n),
 -- toward zero, so mod 100 (-50) = -50; this corrects it back into range)
 floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
 
-even = n -> eq 0 (mod 2 n), -- 1 if n is even
-odd  = n -> eq 1 (mod 2 n), -- 1 if n is odd
+even = n -> eq 0 (mod 2 n), -- True if n is even
+odd  = n -> eq 1 (mod 2 n), -- True if n is odd
 
 -- gcd a b: greatest common divisor of a and b
 gcd = a -> b ->

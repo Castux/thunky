@@ -104,10 +104,6 @@ func (p *printer) term(t Term, level int) {
 	case Str:
 		p.w(quote(t.Value))
 	case Tuple:
-		if elems, ok := listShape(t); ok {
-			p.term(List{elems}, level)
-			return
-		}
 		p.elems(t.Elems, ", ", "")
 	case List:
 		if len(t.Elems) == 1 {
@@ -205,8 +201,33 @@ func (p *printer) pattern(pat Pattern) {
 		p.w(q.Name)
 	case PNum:
 		p.w(strconv.FormatFloat(q.Value, 'f', -1, 64))
-	case PStr:
-		p.w(quote(q.Value))
+	case PWild:
+		p.w("_")
+	case PAs:
+		p.pattern(q.Pat)
+		p.w(" as " + q.Name)
+	case PCon:
+		if q.Module != "" {
+			p.w(q.Module + ".")
+		}
+		p.w(q.Name)
+		for _, a := range q.Args {
+			p.w(" ")
+			_, compound := a.(PCon)
+			if c, ok := a.(PCon); ok && len(c.Args) == 0 {
+				compound = false
+			}
+			if _, ok := a.(PAs); ok {
+				compound = true
+			}
+			if compound {
+				p.w("(")
+			}
+			p.pattern(a)
+			if compound {
+				p.w(")")
+			}
+		}
 	case PTuple:
 		p.w("[")
 		for i, e := range q.Elems {
@@ -214,18 +235,6 @@ func (p *printer) pattern(pat Pattern) {
 				p.w(", ")
 			}
 			p.pattern(e)
-		}
-		p.w("]")
-	case PList:
-		p.w("[")
-		for i, e := range q.Elems {
-			if i > 0 {
-				p.w("; ")
-			}
-			p.pattern(e)
-		}
-		if len(q.Elems) == 1 {
-			p.w(";")
 		}
 		p.w("]")
 	}
@@ -238,24 +247,4 @@ func quote(s string) string {
 		return "'" + s + "'"
 	}
 	return `"` + s + `"`
-}
-
-// listShape reports whether a tuple is a cons cell ending a list literal:
-// [a, []] is [a;] and [a, [b; c]] is [a; b; c].
-func listShape(t Tuple) ([]Term, bool) {
-	if len(t.Elems) != 2 {
-		return nil, false
-	}
-	switch tail := t.Elems[1].(type) {
-	case Tuple:
-		if len(tail.Elems) == 0 {
-			return []Term{t.Elems[0]}, true
-		}
-		if rest, ok := listShape(tail); ok {
-			return append([]Term{t.Elems[0]}, rest...), true
-		}
-	case List:
-		return append([]Term{t.Elems[0]}, tail.Elems...), true
-	}
-	return nil, false
 }

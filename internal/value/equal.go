@@ -42,6 +42,19 @@ func DeepEqual(a, b Value, seen map[comparisonPair]bool) bool {
 		cB := forcedB.Cons()
 		return DeepEqual(cA.Head, cB.Head, seen) && DeepEqual(cA.Tail, cB.Tail, seen)
 
+	case ConTag:
+		cA := forcedA.Con()
+		cB := forcedB.Con()
+		if cA.Info != cB.Info {
+			return false
+		}
+		for i := range cA.Fields {
+			if !DeepEqual(cA.Fields[i], cB.Fields[i], seen) {
+				return false
+			}
+		}
+		return true
+
 	case ClosureTag, BuiltinTag, CompositionTag, ApplyTag:
 		// Functions are only equal if they are the exact same value.
 		return forcedA == forcedB
@@ -76,6 +89,13 @@ func FullNormalForm(value Value, seen map[*Thunk]bool) Value {
 		c := forced.Cons()
 		FullNormalForm(c.Head, seen)
 		FullNormalForm(c.Tail, seen)
+		return forced
+
+	case ConTag:
+		c := forced.Con()
+		for i, f := range c.Fields {
+			c.Fields[i] = FullNormalForm(f, seen)
+		}
 		return forced
 
 	default:

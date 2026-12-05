@@ -39,7 +39,7 @@ func makeInputStream(readCell func() (float64, bool)) Value {
 		Read: func() Value {
 			num, ok := readCell()
 			if !ok {
-				return EmptyTuple
+				return EmptyList
 			}
 			tail := makeInputStream(readCell)
 			return ConsValue(NumberValue(num), tail)

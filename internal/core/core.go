@@ -15,6 +15,7 @@ func (App) coreExpr()     {}
 func (Compose) coreExpr() {}
 func (Cons) coreExpr()    {}
 func (Tuple) coreExpr()   {}
+func (Con) coreExpr()     {}
 func (Prim) coreExpr()    {}
 func (Let) coreExpr()     {}
 func (Lambda) coreExpr()  {}
@@ -44,9 +45,18 @@ type Compose struct {
 	Fns     []Expr
 }
 
+// Cons is a list cell: list.List's `List` constructor, saturated.
 type Cons struct{ Head, Tail Expr }
 
+// Tuple is a tuple of arity >= 2. (The empty list is the constant EmptyList.)
 type Tuple struct{ Fields []Expr }
+
+// Con is a saturated constructor of a declared type other than Bool and List,
+// with lazy fields. A nullary one is a shared constant instead (Const).
+type Con struct {
+	Info   *value.ConInfo
+	Fields []Expr
+}
 
 type Prim struct {
 	Op   value.PrimOp
@@ -103,11 +113,41 @@ type Case struct {
 type Pattern interface{ corePattern() }
 
 func (PatternTuple) corePattern() {}
+func (PatternCons) corePattern()  {}
+func (PatternEmpty) corePattern() {}
+func (PatternCon) corePattern()   {}
 func (PatternVar) corePattern()   {}
+func (PatternWild) corePattern()  {}
+func (PatternAs) corePattern()    {}
 func (PatternConst) corePattern() {}
 
+// PatternTuple matches a tuple of arity len(Fields) >= 2.
 type PatternTuple struct {
-	Fields []Pattern // arity 2 is cons
+	Fields []Pattern
+}
+
+// PatternCons matches a non-empty list (`List h t`); PatternEmpty the empty one.
+type PatternCons struct {
+	Head, Tail Pattern
+}
+
+type PatternEmpty struct{}
+
+// PatternCon matches a constructor of a declared type other than Bool and List.
+// (True and False match as the constants 1 and 0.)
+type PatternCon struct {
+	Info   *value.ConInfo
+	Fields []Pattern
+}
+
+// PatternWild matches anything and binds nothing (`_`).
+type PatternWild struct{}
+
+// PatternAs binds the whole value to Slot, then matches Inner (`p as x`).
+type PatternAs struct {
+	Slot  int
+	Name  string
+	Inner Pattern
 }
 
 type PatternVar struct {

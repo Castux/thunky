@@ -201,13 +201,22 @@ func operandText(p *Program, in Instr, slotNames map[int]string, closureIdx int,
 		}
 		return fmt.Sprintf("pos #%d", in.A)
 
-	case MatchNumber, MatchString:
+	case MatchNumber:
 		return fmt.Sprintf("%s -> %d", value.ShowConst(p.Consts[in.A]), in.B)
 
 	case MatchTuple:
 		return fmt.Sprintf("arity=%d -> %d", in.A, in.B)
 
-	case Bind:
+	case MatchCons, MatchEmpty:
+		return fmt.Sprintf("-> %d", in.B)
+
+	case MatchCon:
+		return fmt.Sprintf("%s -> %d", p.Cons[in.A].Name, in.B)
+
+	case MakeCon:
+		return fmt.Sprintf("%s arity=%d", p.Cons[in.A].Name, p.Cons[in.A].Arity)
+
+	case Bind, BindAs:
 		return fmt.Sprintf("slot=%d name=%s", in.A, quotedName(p, in.B))
 
 	case Case:
@@ -273,8 +282,13 @@ var opNames = [...]string{
 	Case:        "Case",
 	MatchNumber: "MatchNumber",
 	MatchTuple:  "MatchTuple",
-	MatchString: "MatchString",
+	MatchCons:   "MatchCons",
+	MatchEmpty:  "MatchEmpty",
+	MatchCon:    "MatchCon",
+	MakeCon:     "MakeCon",
 	Bind:        "Bind",
+	BindAs:      "BindAs",
+	Skip:        "Skip",
 	NoMatch:     "NoMatch",
 	Prim:        "Prim",
 }

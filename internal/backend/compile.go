@@ -45,6 +45,7 @@ type compiler struct {
 	posIdx  map[source.SourcePos]int32
 	nameIdx map[string]int32
 	modIdx  map[string]int32
+	conIdx  map[*value.ConInfo]int32
 
 	pending []func()
 }
@@ -56,6 +57,7 @@ func newCompiler() *compiler {
 		posIdx:  make(map[source.SourcePos]int32),
 		nameIdx: make(map[string]int32),
 		modIdx:  make(map[string]int32),
+		conIdx:  make(map[*value.ConInfo]int32),
 	}
 }
 
@@ -105,6 +107,16 @@ func (c *compiler) internModule(name string) int32 {
 	idx := int32(len(c.prog.ModuleNames))
 	c.prog.ModuleNames = append(c.prog.ModuleNames, name)
 	c.modIdx[name] = idx
+	return idx
+}
+
+func (c *compiler) internCon(info *value.ConInfo) int32 {
+	if idx, ok := c.conIdx[info]; ok {
+		return idx
+	}
+	idx := int32(len(c.prog.Cons))
+	c.prog.Cons = append(c.prog.Cons, info)
+	c.conIdx[info] = idx
 	return idx
 }
 
@@ -244,14 +256,16 @@ func (c *compiler) compileValue(expr core.Expr) {
 		c.emit(MakeCons, 0)
 
 	case core.Tuple:
-		if len(e.Fields) == 0 {
-			c.emit(PushConst, c.internConst(value.EmptyTuple))
-			return
-		}
 		for _, f := range e.Fields {
 			c.compileValue(f)
 		}
 		c.emit(MakeTuple, int32(len(e.Fields)))
+
+	case core.Con:
+		for _, f := range e.Fields {
+			c.compileValue(f)
+		}
+		c.emit(MakeCon, c.internCon(e.Info))
 
 	case core.Compose:
 		// MakeCompose pops second, first → Composition{first, second}, applied as
@@ -371,16 +385,37 @@ func (c *compiler) compilePattern(pat core.Pattern) []int {
 		c.emitAB(Bind, int32(p.Slot), c.nameOrNone(p.Name))
 		return nil // Bind never fails.
 
+	case core.PatternWild:
+		c.emit(Skip, 0)
+		return nil
+
+	case core.PatternAs:
+		c.emitAB(BindAs, int32(p.Slot), c.nameOrNone(p.Name))
+		return c.compilePattern(p.Inner)
+
 	case core.PatternConst:
-		// Lowering reduces every constant pattern to a number (strings become nested
-		// cons patterns), so MatchNumber covers them all.
+		// Every constant pattern is a number (True and False lower to 1 and 0).
 		return []int{c.placeholder(MatchNumber, c.internConst(p.Val))}
 
+	case core.PatternEmpty:
+		return []int{c.placeholder(MatchEmpty, 0)}
+
+	case core.PatternCons:
+		fails := []int{c.placeholder(MatchCons, 0)}
+		fails = append(fails, c.compilePattern(p.Head)...)
+		return append(fails, c.compilePattern(p.Tail)...)
+
 	case core.PatternTuple:
-		arity := len(p.Fields)
-		fails := []int{c.placeholder(MatchTuple, int32(arity))}
+		fails := []int{c.placeholder(MatchTuple, int32(len(p.Fields)))}
 		// On success MatchTuple pushes the fields; sub-patterns consume them
 		// left-to-right.
+		for _, sub := range p.Fields {
+			fails = append(fails, c.compilePattern(sub)...)
+		}
+		return fails
+
+	case core.PatternCon:
+		fails := []int{c.placeholder(MatchCon, c.internCon(p.Info))}
 		for _, sub := range p.Fields {
 			fails = append(fails, c.compilePattern(sub)...)
 		}

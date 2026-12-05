@@ -45,8 +45,9 @@ const (
 	PushModule            // push ModuleEnvironments[ModuleNames[A]][B]
 	PushStdin             // push the lazy stdin code-point stream
 	PushBstdin            // push the lazy stdin byte stream
-	MakeCons              // pop tail, head; push Cons{head, tail}
-	MakeTuple             // pop A operands; push Tuple of arity A (A ≠ 2)
+	MakeCons              // pop tail, head; push Cons{head, tail} (a list cell)
+	MakeTuple             // pop A operands; push Tuple of arity A (A >= 2)
+	MakeCon               // pop Cons[A].Arity operands; push Con{Cons[A], fields}
 	MakeCompose           // pop second, first; push Composition{first, second}
 	MakeClosure           // push a closure from Closures[A], capturing the current frames
 	MakeThunk             // push a (memoising) thunk from Thunks[A] over the current frames
@@ -60,9 +61,13 @@ const (
 	// a failed test jumps to B, the next case's Case instruction.
 	Case        // reset the subject stack to hold only the closure's argument (case entry / retry point)
 	MatchNumber // pop subject; force to a number; jump B unless it equals Consts[A]
-	MatchTuple  // pop subject; force; if a tuple/cons of arity A push its elements, else jump B
-	MatchString // pop subject; match the code-point spine against Consts[A]; jump B on mismatch
+	MatchTuple  // pop subject; force; if a tuple of arity A push its fields, else jump B
+	MatchCons   // pop subject; force; if a list cell push tail then head, else jump B
+	MatchEmpty  // pop subject; force; jump B unless it is the empty list
+	MatchCon    // pop subject; force; if built by constructor Cons[A] push its fields, else jump B
 	Bind        // pop subject; Locals[A] = a named thunk over it (no force)
+	BindAs      // Locals[A] = a named thunk over the subject, left in place for the inner pattern (no force)
+	Skip        // pop subject (a wildcard: no force, no binding)
 	NoMatch     // no case matched: raise the located "no pattern matched" error
 
 	// Saturated primitive call (the strict arithmetic/comparison builtins). The
@@ -114,6 +119,7 @@ type ModuleBinding struct {
 type Program struct {
 	Code        []Instr
 	Consts      []value.Value
+	Cons        []*value.ConInfo // constructors of declared types, for MakeCon / MatchCon
 	Posns       []source.SourcePos
 	Names       []string
 	ModuleNames []string

@@ -300,16 +300,21 @@ func rule(head Term, args []Term) (Term, bool) {
 			}
 		}
 
-	case "pair", "cons":
-		// pair a b = cons a b = [a, b], back to the literal abstraction took apart
+	case "pair":
+		// pair a b = [a, b], back to the literal abstraction took apart
 		if n == 2 {
 			return Tuple{[]Term{args[0], args[1]}}, true
 		}
 
-	case "some":
-		// some a = [a]
-		if n == 1 {
-			return Tuple{[]Term{args[0]}}, true
+	case "List":
+		// List a Empty = [a], List a [b; …] = [a; b; …]: back to the literal
+		if n == 2 {
+			if isComb(args[1], "Empty") {
+				return List{[]Term{args[0]}}, true
+			}
+			if l, ok := args[1].(List); ok {
+				return List{append([]Term{args[0]}, l.Elems...)}, true
+			}
 		}
 
 	case "fix":

@@ -26,6 +26,18 @@ func ShowConst(v Value) string {
 		}
 		return showConstList(v)
 
+	case ConTag:
+		c := v.Con()
+		parts := []string{c.Info.Name}
+		for _, f := range c.Fields {
+			s := ShowConst(f)
+			if f.Tag == ConTag && len(f.Con().Fields) > 0 {
+				s = "(" + s + ")"
+			}
+			parts = append(parts, s)
+		}
+		return strings.Join(parts, " ")
+
 	case TupleTag:
 		t := v.Tuple()
 		if len(t.Fields) == 0 {

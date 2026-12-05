@@ -153,6 +153,18 @@ func writeCoreExpr(sb *strings.Builder, expr Expr, prefix string, isLast bool) {
 			writeCoreExpr(sb, field, nextPrefix, i == len(e.Fields)-1)
 		}
 
+	case Con:
+		coreLine(sb, prefix, isLast, "con %s (arity %d)", e.Info.Name, len(e.Fields))
+		nextPrefix := prefix
+		if isLast {
+			nextPrefix += "    "
+		} else {
+			nextPrefix += "│   "
+		}
+		for i, field := range e.Fields {
+			writeCoreExpr(sb, field, nextPrefix, i == len(e.Fields)-1)
+		}
+
 	case Let:
 		coreLine(sb, prefix, isLast, "let (%d binding(s))", len(e.Binds))
 		nextPrefix := prefix
@@ -225,6 +237,29 @@ func writeCorePattern(sb *strings.Builder, pattern Pattern, prefix string, isLas
 		for i, field := range p.Fields {
 			writeCorePattern(sb, field, nextPrefix, i == len(p.Fields)-1)
 		}
+
+	case PatternWild:
+		coreLine(sb, prefix, isLast, "wildcard")
+
+	case PatternEmpty:
+		coreLine(sb, prefix, isLast, "empty-pattern")
+
+	case PatternCons:
+		coreLine(sb, prefix, isLast, "cons-pattern")
+		nextPrefix := prefix + pick(isLast, "    ", "│   ")
+		writeCorePattern(sb, p.Head, nextPrefix, false)
+		writeCorePattern(sb, p.Tail, nextPrefix, true)
+
+	case PatternCon:
+		coreLine(sb, prefix, isLast, "con-pattern %s (arity %d)", p.Info.Name, len(p.Fields))
+		nextPrefix := prefix + pick(isLast, "    ", "│   ")
+		for i, field := range p.Fields {
+			writeCorePattern(sb, field, nextPrefix, i == len(p.Fields)-1)
+		}
+
+	case PatternAs:
+		coreLine(sb, prefix, isLast, "as slot %d %s", p.Slot, p.Name)
+		writeCorePattern(sb, p.Inner, prefix+pick(isLast, "    ", "│   "), true)
 
 	default:
 		coreLine(sb, prefix, isLast, "<unknown core pattern %T>", pattern)

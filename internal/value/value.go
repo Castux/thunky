@@ -30,8 +30,9 @@ type Tag uint8
 
 const (
 	NumberTag      Tag = iota // Num holds the value; Ref is nil
-	ConsTag                   // Ref = *Cons
-	TupleTag                  // Ref = *Tuple   (arity 0, 1, 3, 4, …; never 2)
+	ConsTag                   // Ref = *Cons    (a non-empty list.List cell)
+	TupleTag                  // Ref = *Tuple   (a tuple of arity >= 2, or, with no fields, the empty list)
+	ConTag                    // Ref = *Con     (a value of a declared type, other than Bool and List)
 	ClosureTag                // Ref = *Closure
 	BuiltinTag                // Ref = *Builtin
 	CompositionTag            // Ref = *Composition
@@ -83,18 +84,40 @@ type Thunk struct {
 	Read     func() Value
 }
 
-// A Cons is a head/tail pair. Thunky draws no distinction between a 2-tuple and
-// a list cons cell (see LANGUAGE.md §11), so every arity-2 tuple — list literals,
-// string code points, the stdin stream, a bare [a, b] pair — is a Cons. This packs
-// the pair into one allocation and lets list code destructure cons cells directly.
+// A Cons is a non-empty list cell: the run-time form of list.List's `List`
+// constructor, built by list literals, string literals and the stdin streams.
+// Types are erased, but list.List keeps this dedicated two-field cell rather
+// than the generic Con, so the machine's list paths (write, stdin) and the
+// list printer read it directly.
 type Cons struct {
 	Head Value
 	Tail Value
 }
 
-// A Tuple is an ordered sequence of any arity except 2 (arity 0, 1, 3, 4, …); the
-// empty tuple is also the empty list. Arity-2 tuples are Cons cells instead.
+// A Tuple is a tuple of arity >= 2. The one Tuple with no fields, EmptyList, is
+// list.List's `Empty`.
 type Tuple struct {
+	Fields []Value
+}
+
+// A ConInfo describes one constructor of a declared type at run time: its name
+// (for show), its tag (its index among its type's constructors) and arity.
+// Values of one constructor share one ConInfo, so equality of constructors is
+// pointer equality. List marks list.List's two-field constructor, which builds
+// a Cons instead of a Con.
+type ConInfo struct {
+	Name  string
+	Type  string
+	Tag   int
+	Arity int
+	List  bool
+}
+
+// A Con is a value of a declared type: its constructor and its (lazy) fields.
+// Values of core.Bool and list.List never take this form (see ConInfo.List and
+// the Bool encoding as 0/1).
+type Con struct {
+	Info   *ConInfo
 	Fields []Value
 }
 
@@ -114,11 +137,15 @@ type Closure struct {
 // argument, and when the count reaches Arity the machine runs the operation. This
 // single representation is both the saturated and the partially-applied form:
 // partial application is just a Builtin with fewer Args than Arity (see prims.go).
+//
+// A constructor used as a function (`Some`, `map (Rect 1)`) is a Builtin too,
+// with Con set: once saturated it builds the value without forcing anything.
 type Builtin struct {
 	Prim  PrimOp
 	Arity int
 	Args  []Value
 	Name  string
+	Con   *ConInfo
 }
 
 // A Composition is an unreduced function composition. Applying (First ∘ Second) to
@@ -144,6 +171,7 @@ type Apply struct {
 func NumberValue(n float64) Value   { return Value{Tag: NumberTag, Num: n} }
 func ConsValue(h, t Value) Value    { return Value{Tag: ConsTag, Ref: &Cons{Head: h, Tail: t}} }
 func TupleValue(t *Tuple) Value     { return Value{Tag: TupleTag, Ref: t} }
+func ConValue(c *Con) Value         { return Value{Tag: ConTag, Ref: c} }
 func ThunkValue(t *Thunk) Value     { return Value{Tag: ThunkTag, Ref: t} }
 func ClosureValue(c *Closure) Value { return Value{Tag: ClosureTag, Ref: c} }
 func BuiltinValue(b *Builtin) Value { return Value{Tag: BuiltinTag, Ref: b} }
@@ -151,15 +179,53 @@ func ApplyValue(fn, arg Value, pos source.SourcePos) Value {
 	return Value{Tag: ApplyTag, Ref: &Apply{Fn: fn, Arg: arg, Pos: pos}}
 }
 
-// EmptyTuple is the shared empty tuple / empty list. It is immutable, so a single
-// instance is reused everywhere one is needed.
-var EmptyTuple = Value{Tag: TupleTag, Ref: &Tuple{}}
+// EmptyList is the shared empty list (list.List's `Empty`). It is immutable, so
+// a single instance is reused everywhere one is needed.
+var EmptyList = Value{Tag: TupleTag, Ref: &Tuple{}}
+
+// NewTuple allocates a tuple of n fields in one allocation (the header and its
+// field array together), to be filled in by the caller.
+func NewTuple(n int) *Tuple {
+	switch n {
+	case 2:
+		b := &struct {
+			t Tuple
+			a [2]Value
+		}{}
+		b.t.Fields = b.a[:]
+		return &b.t
+	case 3:
+		b := &struct {
+			t Tuple
+			a [3]Value
+		}{}
+		b.t.Fields = b.a[:]
+		return &b.t
+	case 4:
+		b := &struct {
+			t Tuple
+			a [4]Value
+		}{}
+		b.t.Fields = b.a[:]
+		return &b.t
+	}
+	return &Tuple{Fields: make([]Value, n)}
+}
+
+// MakeCon builds a constructor's value from its fields: a Cons for list.List's
+// cell, a Con otherwise. It never forces.
+func MakeCon(info *ConInfo, fields []Value) Value {
+	if info.List {
+		return ConsValue(fields[0], fields[1])
+	}
+	return ConValue(&Con{Info: info, Fields: fields})
+}
 
 // FoldStringValue decodes a string into the runtime representation of a string: a
-// cons list of code points ending in the empty tuple. The lowerer calls it once
+// cons list of code points ending in the empty list. The lowerer calls it once
 // per literal, building a shared immutable constant.
 func FoldStringValue(s string) Value {
-	current := EmptyTuple
+	current := EmptyList
 	runes := []rune(s)
 	for i := len(runes) - 1; i >= 0; i-- {
 		current = ConsValue(NumberValue(float64(runes[i])), current)
@@ -170,6 +236,7 @@ func FoldStringValue(s string) Value {
 func (v Value) Thunk() *Thunk             { return v.Ref.(*Thunk) }
 func (v Value) Cons() *Cons               { return v.Ref.(*Cons) }
 func (v Value) Tuple() *Tuple             { return v.Ref.(*Tuple) }
+func (v Value) Con() *Con                 { return v.Ref.(*Con) }
 func (v Value) Closure() *Closure         { return v.Ref.(*Closure) }
 func (v Value) Builtin() *Builtin         { return v.Ref.(*Builtin) }
 func (v Value) Composition() *Composition { return v.Ref.(*Composition) }
