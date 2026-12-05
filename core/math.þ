@@ -1,5 +1,5 @@
 -- math.þ: numeric operations.
--- Imports core for `if`, and list for the stream plumbing behind `digits`.
+-- Imports core for `if`, and list for the stream plumbing behind `digitsBase`.
 import core, list in
 
 module
@@ -68,11 +68,15 @@ lcm = a -> b ->
 		0
 		(abs (mul (div (gcd a b) b) a)),
 
--- digits n: list of the decimal digits of a non-negative integer n
-digits = {
+-- digitsBase b n: the digits of a non-negative integer n in base b, most
+-- significant first
+digitsBase = b -> {
 	0 -> [0;],
-	n -> (n > iterate (div 10) > takeWhile (gt 0) > map (mod 10) > reverse)
+	n -> (n > iterate (div b) > takeWhile (gt 0) > map (mod b) > reverse)
 },
+
+-- digits n: list of the decimal digits of a non-negative integer n
+digits = digitsBase 10,
 
 -- factorial n: n! for non-negative integer n
 factorial = {

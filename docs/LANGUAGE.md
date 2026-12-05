@@ -859,7 +859,8 @@ This module adds the derived operations.
 | `gcd a b` | greatest common divisor |
 | `lcm a b` | least common multiple |
 | `factorial n` | `n!` for non-negative integer `n` |
-| `digits n` | decimal digits of non-negative integer `n` as a list (`digits 123 = [1; 2; 3]`, `digits 0 = [0;]`) |
+| `digitsBase b n` | digits of non-negative integer `n` in base `b`, most significant first (`digitsBase 2 6 = [1; 1; 0]`, `digitsBase 16 255 = [15; 15]`) |
+| `digits n` | decimal digits of non-negative integer `n` as a list, `digitsBase 10` (`digits 123 = [1; 2; 3]`, `digits 0 = [0;]`) |
 
 ---
 

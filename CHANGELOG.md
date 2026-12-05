@@ -11,6 +11,8 @@ interface is the language, the standard library, and the command line.
 
 - `comb.sequences k l`: all lists of length `k` drawn from `l`, with
   repetition, in lexicographic order.
+- `math.digitsBase b n`: the digits of `n` in base `b`. `math.digits` is now
+  `digitsBase 10`.
 
 ## [1.4.1] — 2026-12-04
 

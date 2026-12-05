@@ -111,6 +111,10 @@ runTests [
 	assert "math.floorMod-vs-mod" (math.floorMod 7 (negate 1)) 6;
 	assert "math.digits-0" (math.digits 0) [0;];
 	assert "math.digits" (math.digits 123) [1; 2; 3];
+	assert "math.digitsBase-2" (math.digitsBase 2 6) [1; 1; 0];
+	assert "math.digitsBase-16" (math.digitsBase 16 255) [15; 15];
+	assert "math.digitsBase-8" (math.digitsBase 8 511) [7; 7; 7];
+	assert "math.digitsBase-0" (math.digitsBase 2 0) [0;];
 	assert "math.isInteger-int" (math.isInteger 123) true;
 	assert "math.isInteger-neg" (math.isInteger (math.negate 123)) true;
 	assert "math.isInteger-zero" (math.isInteger 0) true;
