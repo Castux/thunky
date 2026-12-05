@@ -580,6 +580,8 @@ A pattern decides whether a value is accepted and what names it binds:
 | `[p1, …, pn]`, n ≥ 2 | a tuple, each field against its pattern | `[A1, …, An]` |
 | `C p1 … pn` | constructor `C` with every field matched | the declared type |
 | `Empty`, `List p q` | the empty list, a non-empty list | `List a` |
+| `[]`, `[p]`, `[p1; …; pn]` | a list of exactly that length, each element against its pattern | `List a` |
+| `"abc"` | exactly that string | `String` |
 | `True`, `False` | the two booleans | `Bool` |
 | `p as x` | what `p` matches, also binding the whole value to `x` | that of `p` |
 
@@ -588,9 +590,14 @@ A pattern decides whether a value is accepted and what names it binds:
 - A **tuple** or **constructor** pattern forces the argument only far enough to
   see its constructor; the fields stay unforced unless a nested pattern forces
   them.
-- List and string literals are **not** patterns: lists are taken apart through
-  their constructors only. Note that the pattern `List h t` matches only a
-  non-empty list, even though it reads like the type's name.
+- A **list or string literal** pattern is sugar for the list constructors:
+  `[p; q]` is `List p (List q Empty)`, `"ab"` is `List 97 (List 98 Empty)`.
+  They always mean the builtin `List` and `Empty`, whatever those names mean
+  where the pattern is written, and mix freely with constructor patterns:
+  `List 47 rest` matches a string starting with `/`. A match on strings, like
+  one on numbers, needs a case for the rest.
+- The pattern `List h t` matches only a non-empty list, even though it reads
+  like the type's name.
 
 Patterns nest to any depth, and may mix matching with binding at each level:
 

@@ -1,0 +1,19 @@
+-- [], [p] and [p; q] match lists of exactly that length; they mix freely with
+-- List and Empty, and with string literals for lists of code points.
+import text in
+let
+  describe = {
+    []           -> "none",
+    [x]          -> "one",
+    [0; _]       -> "two, starting with 0",
+    [_; _]       -> "two",
+    List _ _     -> "more"
+  },
+  command = {
+    List 47 rest -> rest,          -- "/" followed by a command name
+    "quit"       -> "bye",
+    _            -> "?"
+  }
+in
+  writeList [describe []; describe [5]; describe [0; 1]; describe [1; 2]; describe [1; 2; 3];
+              command "/help"; command "quit"; command "x"]

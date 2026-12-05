@@ -82,6 +82,24 @@ A constructor pattern names exactly the constructor's fields: `Some x y` is an e
 
 ---
 
+## List and string patterns
+
+List and string literals are patterns too, as shorthand for the list constructors: `[]` is `Empty`, `[x]` is `List x Empty`, `[a; b]` is `List a (List b Empty)`, and `"go"` is `List 103 (List 111 Empty)`, the list of its code points. They match lists of exactly that length and content, and mix with constructor patterns:
+
+```
+import text in
+let command = {
+  "help"       -> "commands: help, quit, /name",
+  "quit"       -> "bye",
+  List 47 name -> name,        -- a "/" (code point 47) followed by a name
+  []           -> "say something",
+  _            -> "unknown command"
+} in
+  text.writeList [command "quit"; command "/ada"; command ""; command "dance"]
+```
+
+Like numbers, strings cannot be listed exhaustively: a match on string literals ends with a case for the rest.
+
 ## Tuple patterns
 
 A tuple pattern matches a tuple of the same length and extracts its fields:
@@ -366,7 +384,7 @@ Output: `[Some 30, None]`
 
 ### Exercise 5.6 — A dispatch table
 
-Build a tiny command interpreter. `step` maps a command name — `"inc"`, `"dec"`, `"double"` — to a function on numbers, with any unrecognised command acting as the identity. Then write `runAll cmds n` that applies every command in `cmds` to the starting value `n`, left to right, with `foldl`. (Strings are not patterns: compare them with `equal`.)
+Build a tiny command interpreter. `step` maps a command name — `"inc"`, `"dec"`, `"double"` — to a function on numbers, with any unrecognised command acting as the identity. Then write `runAll cmds n` that applies every command in `cmds` to the starting value `n`, left to right, with `foldl`. (String literals are patterns, like number literals.)
 
 <details>
 <summary>Solution</summary>
@@ -374,11 +392,12 @@ Build a tiny command interpreter. `step` maps a command name — `"inc"`, `"dec"
 ```
 import core, list in
 let
-  step = c ->
-    if (equal c "inc") (add 1)
-    < if (equal c "dec") (sub 1)
-    < if (equal c "double") (mul 2)
-    < id,
+  step = {
+    "inc"    -> add 1,
+    "dec"    -> sub 1,
+    "double" -> mul 2,
+    _        -> id
+  },
   runAll = cmds -> n -> foldl (acc -> c -> step c acc) n cmds
 in
   show (runAll ["inc"; "inc"; "double"; "dec"; "nope"] 5)
@@ -386,7 +405,7 @@ in
 
 Output: `13`
 
-Each branch is a *function*, so `step c` is the operation to run and `step c acc` applies it. `5 → 6 → 7 → 14 → 13 → 13`. The chain of `if` reads the left pipe `<` as "else": the final `id` makes an unknown command harmless.
+Each branch is a *function*, so `step c` is the operation to run and `step c acc` applies it. `5 → 6 → 7 → 14 → 13 → 13`. A match on strings, like one on numbers, cannot list every value, so it needs the catch-all `_`; here it also makes an unknown command harmless.
 
 </details>
 

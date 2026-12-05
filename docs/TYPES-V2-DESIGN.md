@@ -223,7 +223,9 @@ Patterns are still parsed as expressions and then validated, so constructor patt
 | `Empty`, `List p q` | the empty list, a non-empty list | `List a` |
 | `p as x` | what `p` matches, also binding the whole value to `x` | type of `p` |
 
-List literals (`[]`, `[a; b]`) and string literals are not patterns. The stdlib and examples hold 7 list-literal patterns, which become nested `List` patterns, and no string-literal patterns. Note that the pattern `List h t` matches only a non-empty list, even though it reads like the type's name.
+List literals (`[]`, `[a; b]`) and string literals are not patterns. The stdlib and examples hold 7 list-literal patterns, which become nested `List` patterns, and no string-literal patterns.
+
+> **Implementation note.** Reversed after 2.0 development: list and string literal patterns are back, as sugar for the builtin `List`/`Empty` with number-literal elements. Since commas always build tuples, `[p; q]` is unambiguous; the parser rewrites them into constructor patterns, so nothing after it changes. Note that the pattern `List h t` matches only a non-empty list, even though it reads like the type's name.
 
 ```
 last = {

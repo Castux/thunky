@@ -465,10 +465,27 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 }
 
 // ToPattern converts an expression parsed on the left of `->` into a pattern,
-// or returns nil if it is not one. List and string literals are not patterns:
-// lists are taken apart through their constructors, `Empty` and `List h t`.
+// or returns nil if it is not one. List and string literal patterns are sugar
+// for the builtin list constructors, qualified so that no declaration or import
+// changes their meaning: "ab" is builtin.List 97 (builtin.List 98
+// builtin.Empty), [p; q] is builtin.List p (builtin.List q builtin.Empty).
 func ToPattern(expr Expression) Pattern {
 	switch e := expr.(type) {
+	case *StringLiteral:
+		runes := []rune(e.Value)
+		elems := make([]Pattern, len(runes))
+		for i, r := range runes {
+			elems[i] = &NumberLiteral{Value: float64(r), Pos: e.Pos}
+		}
+		return listPattern(elems, e.Pos, e.Pos)
+	case *List:
+		elems := make([]Pattern, len(e.SubExpressions))
+		for i, sub := range e.SubExpressions {
+			if elems[i] = ToPattern(sub); elems[i] == nil {
+				return nil
+			}
+		}
+		return listPattern(elems, e.Start, e.End)
 	case *Name:
 		return e
 	case *Wildcard:
@@ -512,6 +529,19 @@ func ToPattern(expr Expression) Pattern {
 		return &ConPattern{Con: con, Args: args}
 	}
 	return nil
+}
+
+// listPattern builds the constructor pattern a list or string literal pattern
+// stands for.
+func listPattern(elems []Pattern, start, end source.SourcePos) Pattern {
+	ref := func(name string) *ConRef {
+		return &ConRef{Module: BuiltinModule, Value: name, Start: start, End: end}
+	}
+	var p Pattern = &ConPattern{Con: ref("Empty")}
+	for i := len(elems) - 1; i >= 0; i-- {
+		p = &ConPattern{Con: ref("List"), Args: []Pattern{elems[i], p}}
+	}
+	return p
 }
 
 // ----------- //

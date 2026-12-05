@@ -1,0 +1,6 @@
+tests/cases/exhaustiveness/string-patterns.þ:2:15: this match does not cover every value
+  missing: Empty
+  (add a case for it; for a deliberate failure, end it with crash)
+let yesNo = { "yes" -> 1, "no" -> 0 } in show (yesNo "yes")
+              ^^^^^^^^^^^^^^^^
+Type checker found 1 error

@@ -1,5 +1,4 @@
--- Strings are not patterns: compare them with equal.
-import core in
-
-let greet = s -> if (equal s "hi") 1 < if (equal s "bye") 2 < 0 in
-show [greet 'hi'; greet 'bye'; greet 'yo']
+-- String and list literals are patterns: sugar for the list constructors, with
+-- number literals for the code points. A match on strings needs a catch-all.
+let greet = { 'hi' -> 1, 'bye' -> 2, _ -> 0 } in
+show [greet 'hi'; greet 'bye'; greet 'yo'; greet '']

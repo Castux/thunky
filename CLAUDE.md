@@ -27,7 +27,7 @@ In Thunky 2, `[` … `]` uses **commas for tuples** and **semicolons (or a singl
 
 Any comma makes a tuple. `[[k, v]]` is a one-element list of pairs; `[[1, 2]; [3, 4]]` a two-element one.
 
-A list's elements all have one type: values of different types go in a tuple. Lists are taken apart only through their constructors, `Empty` and `List h t`; `[h, t]` as a pattern matches a pair, not a list cell. Optional values are `Some x` / `None` (type `Maybe a`), not `[x]` / `[]`. Truth values are `True` / `False` (type `Bool`), not numbers.
+A list's elements all have one type: values of different types go in a tuple. Lists are taken apart through their constructors, `Empty` and `List h t`, or with list and string literal patterns (`[]`, `[x]`, `[a; b]`, `"abc"`), which are sugar for them; `[h, t]` as a pattern matches a pair, not a list cell. Optional values are `Some x` / `None` (type `Maybe a`), not `[x]` / `[]`. Truth values are `True` / `False` (type `Bool`), not numbers.
 
 Every match must be exhaustive and have no unreachable case; a deliberate failure is a case ending in `crash "message"`.
 

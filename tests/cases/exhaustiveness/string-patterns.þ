@@ -1,0 +1,2 @@
+-- String patterns alone never cover every string: the missing case is named.
+let yesNo = { "yes" -> 1, "no" -> 0 } in show (yesNo "yes")

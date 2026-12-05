@@ -55,8 +55,8 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   `True` and `False` are constructors at run time too, and print as such.
 - **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`,
   declared in the builtin module, with `alias String = List Number`. Lists are matched only
-  through `Empty` and `List h t`; list and string literals are no longer
-  patterns, and `[h, t]` is a pair, not a list cell.
+  through `Empty` and `List h t`, or with list and string literal patterns
+  (sugar for them: `[a; b]`, `"abc"`); `[h, t]` is a pair, not a list cell.
 - **Breaking:** `[x]` is a one-element list; tuples have at least two fields.
   `[]` is the empty list.
 - **Breaking:** `type Maybe a = None | Some a`, declared in `maybe`;

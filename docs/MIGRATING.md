@@ -17,12 +17,12 @@ misbehaving, so the compiler finds every place to change.
 | `[]` as a pattern | `Empty` |
 | `[h, t]` as a pattern on a list | `List h t` |
 | `[h, t]` building a list cell | `List h t` (`[h, t]` is now a pair) |
-| `[x;]`, `[a; b]` patterns | `List x Empty`, `List a (List b Empty)` |
+| `[x;]`, `[a; b]` patterns | unchanged (sugar for `List x Empty`, `List a (List b Empty)`) |
 | `[x]` as a 1-tuple / a `maybe` | `Some x`; `[x]` is now a one-element list |
 | `[]` as a `maybe` | `None` |
 | `maybe.some x`, `maybe.none` | `Some x`, `None` |
 | `{ [] -> …, [x] -> … }` on a maybe | `{ None -> …, Some x -> … }` |
-| string-literal patterns `"abc" -> …` | compare with `equal s "abc"` |
+| string-literal patterns `"abc" -> …` | unchanged, but the match needs a case for every other string (`_ -> …`) |
 | a list of mixed values `[1; "a"]` | a tuple `[1, "a"]` |
 | a tagged tuple `["circle", r]` | a declared type: `type Shape = Circle Number \| …` |
 | a match with no case for some values | add the case; for a deliberate failure, `_ -> crash "message"` |
