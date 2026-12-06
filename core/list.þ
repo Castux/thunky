@@ -31,7 +31,7 @@ length = {
 
 -- Accessors. Each comes in two forms: the total one returns a Maybe, and the
 -- partial one, marked with `!`, crashes with a message on the empty list (see
--- the `!` rule in LANGUAGE.md §8). The `…Or` family below takes a default.
+-- the `!` rule in LANGUAGE.md §11). The `…Or` family below takes a default.
 
 -- head l: Some first element, or None for the empty list
 head : List a -> Maybe a,

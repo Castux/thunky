@@ -42,7 +42,8 @@ inferred, so a program needs no annotation at all.
   arithmetic, both built from the ordinary float64 arithmetic with no builtins
   added for them.
 
-For the full language reference see [docs/LANGUAGE.md](docs/LANGUAGE.md).
+For the full language reference see [docs/LANGUAGE.md](docs/LANGUAGE.md), and
+for the standard library [docs/STDLIB.md](docs/STDLIB.md).
 
 ## Installing
 
@@ -185,7 +186,8 @@ prog.þ:23:12: this match does not cover every value
 | Document | Contents |
 |----------|----------|
 | [docs/tutorial/](docs/tutorial/README.md) | Hands-on tutorial: 15 chapters from first program to a complete build, with exercises |
-| [docs/LANGUAGE.md](docs/LANGUAGE.md) | Full language reference: grammar, types, operators, builtins, standard library |
+| [docs/LANGUAGE.md](docs/LANGUAGE.md) | Full language reference: grammar, types, operators, builtins |
+| [docs/STDLIB.md](docs/STDLIB.md) | Standard library reference: every module's interface, and the library's conventions |
 | [docs/POINTFREE.md](docs/POINTFREE.md) | The `pointfree` command: lambdas to combinators, its rules and limits |
 | [docs/implementation/](docs/implementation/0.Overview.md) | How the compiler works, stage by stage: lexer, parser, resolver, Core IR, bytecode, G-machine |
 | [docs/implementation/IMPROVEMENTS.md](docs/implementation/IMPROVEMENTS.md) | Optimization worklog: what was proposed, tried, measured, and rejected |

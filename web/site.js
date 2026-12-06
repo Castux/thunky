@@ -4,36 +4,63 @@
 
 "use strict";
 
-// The language reference is a single file in the repository, which is how it is
-// read on GitHub and handed to tools, but several pages here: `section` 0 is
-// everything before "## 1." (title and contents), and section N is the
-// "## N. …" chapter. See loadLanguage.
+// The language reference and the standard library reference are single files
+// in the repository, which is how they are read on GitHub and handed to tools,
+// but several pages each here. Each is cut at its level-2 headings: `key`
+// names the page a heading starts, or returns null for a heading that stays
+// inside the current page. Everything before the first keyed heading (title,
+// contents, introduction) is the page with section "". See loadSplit.
 const LANGUAGE_FILE = "docs/LANGUAGE.md";
 const LANGUAGE_GROUP = "Language reference";
+const STDLIB_FILE = "docs/STDLIB.md";
+const STDLIB_GROUP = "Standard library";
+
+const SPLIT_DOCS = {
+    // "## 3. Programs and modules" starts page "3".
+    [LANGUAGE_FILE]: h2 => (/^(\d+)\./.exec(h2.textContent) || [])[1] ?? null,
+    // "## `list` — …" starts page "list"; "## Contents" and "## Conventions" do not.
+    [STDLIB_FILE]: h2 => {
+        const code = h2.firstElementChild;
+        return code && code.nodeName === "CODE" && h2.firstChild === code ? code.textContent : null;
+    },
+};
+
+// The modules documented in STDLIB.md, in its order: one page each.
+const STDLIB_MODULES = [
+    ["core", "core"], ["maybe", "maybe"], ["result", "result"], ["math", "math"],
+    ["list", "list"], ["comb", "comb"], ["heap", "heap"], ["table", "table"],
+    ["hashmap", "hashmap"], ["set", "set"], ["bit", "bit"],
+    ["bigint", "bigint, bigfloat"], ["json", "json"], ["text", "text"],
+];
 
 // Pages, grouped for the sidebar. `file` is relative to the site root, which
 // mirrors the repository layout (see web/build.sh). The language chapters'
-// titles repeat LANGUAGE.md's headings; page-smoke.mjs checks they still match.
+// titles repeat LANGUAGE.md's headings, and the module pages STDLIB.md's;
+// page-smoke.mjs checks they still match.
 const PAGES = [
     { id: "home", title: "Overview", file: "README.md", group: "Thunky" },
 
-    { id: "language", title: "Introduction", file: LANGUAGE_FILE, section: 0, group: LANGUAGE_GROUP },
-    { id: "lang1", title: "1. Design principles", file: LANGUAGE_FILE, section: 1, group: LANGUAGE_GROUP },
-    { id: "lang2", title: "2. Running a program", file: LANGUAGE_FILE, section: 2, group: LANGUAGE_GROUP },
-    { id: "lang3", title: "3. Programs and modules", file: LANGUAGE_FILE, section: 3, group: LANGUAGE_GROUP },
-    { id: "lang4", title: "4. Lexical elements", file: LANGUAGE_FILE, section: 4, group: LANGUAGE_GROUP },
-    { id: "lang5", title: "5. Grammar", file: LANGUAGE_FILE, section: 5, group: LANGUAGE_GROUP },
-    { id: "lang6", title: "6. Types", file: LANGUAGE_FILE, section: 6, group: LANGUAGE_GROUP },
-    { id: "lang7", title: "7. Type declarations", file: LANGUAGE_FILE, section: 7, group: LANGUAGE_GROUP },
-    { id: "lang8", title: "8. Signatures and annotations", file: LANGUAGE_FILE, section: 8, group: LANGUAGE_GROUP },
-    { id: "lang9", title: "9. Expressions", file: LANGUAGE_FILE, section: 9, group: LANGUAGE_GROUP },
-    { id: "lang10", title: "10. Operators", file: LANGUAGE_FILE, section: 10, group: LANGUAGE_GROUP },
-    { id: "lang11", title: "11. Lambdas and pattern matching", file: LANGUAGE_FILE, section: 11, group: LANGUAGE_GROUP },
-    { id: "lang12", title: "12. Bindings: let", file: LANGUAGE_FILE, section: 12, group: LANGUAGE_GROUP },
-    { id: "lang13", title: "13. Lists, strings, and other sugar", file: LANGUAGE_FILE, section: 13, group: LANGUAGE_GROUP },
-    { id: "lang14", title: "14. Lazy evaluation", file: LANGUAGE_FILE, section: 14, group: LANGUAGE_GROUP },
-    { id: "lang15", title: "15. Built-in functions", file: LANGUAGE_FILE, section: 15, group: LANGUAGE_GROUP },
-    { id: "lang16", title: "16. Standard library", file: LANGUAGE_FILE, section: 16, group: LANGUAGE_GROUP },
+    { id: "language", title: "Introduction", file: LANGUAGE_FILE, section: "", group: LANGUAGE_GROUP },
+    { id: "lang1", title: "1. Design principles", file: LANGUAGE_FILE, section: "1", group: LANGUAGE_GROUP },
+    { id: "lang2", title: "2. Running a program", file: LANGUAGE_FILE, section: "2", group: LANGUAGE_GROUP },
+    { id: "lang3", title: "3. Programs and modules", file: LANGUAGE_FILE, section: "3", group: LANGUAGE_GROUP },
+    { id: "lang4", title: "4. Lexical elements", file: LANGUAGE_FILE, section: "4", group: LANGUAGE_GROUP },
+    { id: "lang5", title: "5. Grammar", file: LANGUAGE_FILE, section: "5", group: LANGUAGE_GROUP },
+    { id: "lang6", title: "6. Types", file: LANGUAGE_FILE, section: "6", group: LANGUAGE_GROUP },
+    { id: "lang7", title: "7. Type declarations", file: LANGUAGE_FILE, section: "7", group: LANGUAGE_GROUP },
+    { id: "lang8", title: "8. Signatures and annotations", file: LANGUAGE_FILE, section: "8", group: LANGUAGE_GROUP },
+    { id: "lang9", title: "9. Expressions", file: LANGUAGE_FILE, section: "9", group: LANGUAGE_GROUP },
+    { id: "lang10", title: "10. Operators", file: LANGUAGE_FILE, section: "10", group: LANGUAGE_GROUP },
+    { id: "lang11", title: "11. Lambdas and pattern matching", file: LANGUAGE_FILE, section: "11", group: LANGUAGE_GROUP },
+    { id: "lang12", title: "12. Bindings: let", file: LANGUAGE_FILE, section: "12", group: LANGUAGE_GROUP },
+    { id: "lang13", title: "13. Lists, strings, and other sugar", file: LANGUAGE_FILE, section: "13", group: LANGUAGE_GROUP },
+    { id: "lang14", title: "14. Lazy evaluation", file: LANGUAGE_FILE, section: "14", group: LANGUAGE_GROUP },
+    { id: "lang15", title: "15. Built-in functions", file: LANGUAGE_FILE, section: "15", group: LANGUAGE_GROUP },
+    { id: "lang16", title: "16. Standard library", file: LANGUAGE_FILE, section: "16", group: LANGUAGE_GROUP },
+
+    { id: "lib", title: "Introduction", file: STDLIB_FILE, section: "", group: STDLIB_GROUP },
+    ...STDLIB_MODULES.map(([key, title]) =>
+        ({ id: "lib" + key, title, file: STDLIB_FILE, section: key, group: STDLIB_GROUP, code: true })),
 
     { id: "tut", title: "Introduction", file: "docs/tutorial/README.md", group: "Tutorial" },
     { id: "tut1", title: "1. Getting started", file: "docs/tutorial/01-getting-started.md", group: "Tutorial" },
@@ -68,33 +95,56 @@ function currentPage() {
     return PAGES.find(p => p.id === id) || PAGES[0];
 }
 
+// The sidebar folds by group: each group is a <details>, open when it holds the
+// current page. A group the reader opens or closes stays that way across pages
+// (sessionStorage), so browsing one reference does not keep collapsing another.
 function buildSidebar(active) {
     const nav = document.getElementById("sidebar");
+    const remembered = JSON.parse(sessionStorage.getItem("thunky-nav") || "{}");
     let currentGroup = null;
     let list = null;
     for (const page of PAGES) {
         if (page.group !== currentGroup) {
             currentGroup = page.group;
-            const heading = document.createElement("div");
-            heading.className = "nav-group";
-            heading.textContent = currentGroup;
-            nav.appendChild(heading);
+            const group = document.createElement("details");
+            group.className = "nav-group";
+            group.open = page.group === active.group || (remembered[page.group] ?? page.group === "Thunky");
+            const name = page.group;
+            group.addEventListener("toggle", () => {
+                const state = JSON.parse(sessionStorage.getItem("thunky-nav") || "{}");
+                state[name] = group.open;
+                sessionStorage.setItem("thunky-nav", JSON.stringify(state));
+            });
+            const summary = document.createElement("summary");
+            summary.textContent = currentGroup;
+            group.appendChild(summary);
             list = document.createElement("ul");
-            nav.appendChild(list);
+            group.appendChild(list);
+            nav.appendChild(group);
         }
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.href = page.id === "home" ? "index.html" : "index.html?page=" + page.id;
-        a.textContent = page.title;
-        if (page.id === active.id) a.classList.add("active");
+        if (page.code) {
+            const code = document.createElement("code");
+            code.textContent = page.title;
+            a.appendChild(code);
+        } else {
+            a.textContent = page.title;
+        }
+        if (page.id === active.id) {
+            a.classList.add("active");
+            a.setAttribute("aria-current", "page");
+        }
         li.appendChild(a);
         list.appendChild(li);
     }
 }
 
-// GitHub-style slugs so intra-doc #anchors keep working.
+// GitHub-style slugs so intra-doc #anchors keep working: punctuation dropped,
+// each space a dash (so "`core` — combinators" is "core--combinators").
 function slugify(text) {
-    return text.toLowerCase().replace(/[^\w\- ]+/g, "").trim().replace(/ +/g, "-");
+    return text.toLowerCase().replace(/[^\w\- ]+/g, "").trim().replace(/ /g, "-");
 }
 
 function addHeadingIds(root) {
@@ -125,20 +175,22 @@ const REPO_BLOB = REPO + "/blob/" + BRANCH + "/";
 // page. A repo-relative link the site does not host goes to GitHub rather than
 // 404ing.
 //
-// A link into the language reference goes to the page holding its anchor, which
-// needs the reference's anchor index (`lang`, from loadLanguage). On a language
-// page that includes bare #anchor links, which may point at another chapter.
-function rewriteLinks(root, fromFile, lang) {
+// A link into a split document (the language or the library reference) goes
+// to the page holding its anchor, which needs that document's anchor index
+// (`split`, file → loadSplit's result). On such a page that includes bare
+// #anchor links, which may point at another of its pages.
+function rewriteLinks(root, fromFile, split) {
     const baseDir = fromFile.includes("/") ? fromFile.replace(/\/[^/]*$/, "") : "";
-    const currentSection = fromFile === LANGUAGE_FILE ? currentPage().section : null;
+    const here = split[fromFile];
+    const currentSection = here ? currentPage().section : null;
     for (const a of root.querySelectorAll("a[href]")) {
         const href = a.getAttribute("href");
         if (/^[a-z]+:/i.test(href)) continue;
         if (href.startsWith("#")) {
-            if (currentSection === null || !lang) continue;
-            const section = lang.anchorSection.get(decodeURIComponent(href.slice(1)));
+            if (currentSection === null) continue;
+            const section = here.anchorSection.get(decodeURIComponent(href.slice(1)));
             if (section !== undefined && section !== currentSection) {
-                a.setAttribute("href", "index.html?page=" + languagePage(section).id + href);
+                a.setAttribute("href", "index.html?page=" + splitPage(fromFile, section).id + href);
             }
             continue;
         }
@@ -154,9 +206,9 @@ function rewriteLinks(root, fromFile, lang) {
         }
         const resolved = segments.join("/");
 
-        if (resolved === LANGUAGE_FILE) {
-            const section = (fragment && lang && lang.anchorSection.get(decodeURIComponent(fragment))) || 0;
-            a.setAttribute("href", "index.html?page=" + languagePage(section).id + (fragment ? "#" + fragment : ""));
+        if (SPLIT_DOCS[resolved]) {
+            const section = (fragment && split[resolved] && split[resolved].anchorSection.get(decodeURIComponent(fragment))) || "";
+            a.setAttribute("href", "index.html?page=" + splitPage(resolved, section).id + (fragment ? "#" + fragment : ""));
             continue;
         }
 
@@ -350,10 +402,11 @@ function addScratchEditors(root) {
     }
 }
 
-// --- the language reference, split into chapters ---
+// --- the references, split into pages ---
 
-function languagePage(section) {
-    return PAGES.find(p => p.file === LANGUAGE_FILE && p.section === section);
+function splitPage(file, section) {
+    return PAGES.find(p => p.file === file && p.section === section)
+        || PAGES.find(p => p.file === file && p.section === "");
 }
 
 async function fetchText(file) {
@@ -362,67 +415,82 @@ async function fetchText(file) {
     return resp.text();
 }
 
-// Renders the whole of LANGUAGE.md once, so heading ids are exactly the ones
-// the full document has on GitHub (duplicate headings get the same -1, -2
-// suffixes), then cuts it at each "## N." heading. Everything before "## 1."
-// is section 0.
-let languagePromise = null;
-function loadLanguage() {
-    languagePromise ??= fetchText(LANGUAGE_FILE).then(md => {
+// Renders a whole split document once, so heading ids are exactly the ones the
+// full document has on GitHub (duplicate headings get the same -1, -2
+// suffixes), then cuts it at each keyed "## " heading (SPLIT_DOCS).
+const splitPromises = {};
+function loadSplit(file) {
+    splitPromises[file] ??= fetchText(file).then(md => {
         const whole = document.createElement("div");
         whole.innerHTML = marked.parse(md);
         addHeadingIds(whole);
-        const sections = [[]];
+        const sections = new Map([["", []]]);
+        let current = sections.get("");
         for (const node of [...whole.childNodes]) {
-            const m = node.nodeName === "H2" && /^(\d+)\./.exec(node.textContent);
-            if (m) sections[Number(m[1])] = [];
-            sections[sections.length - 1].push(node);
+            const key = node.nodeName === "H2" ? SPLIT_DOCS[file](node) : null;
+            if (key !== null) {
+                current = [];
+                sections.set(key, current);
+            }
+            current.push(node);
         }
         const anchorSection = new Map();
-        sections.forEach((nodes, i) => {
+        for (const [key, nodes] of sections) {
             for (const node of nodes) {
                 if (node.nodeType !== Node.ELEMENT_NODE) continue;
-                if (node.id) anchorSection.set(node.id, i);
-                for (const el of node.querySelectorAll("[id]")) anchorSection.set(el.id, i);
+                if (node.id) anchorSection.set(node.id, key);
+                for (const el of node.querySelectorAll("[id]")) anchorSection.set(el.id, key);
             }
-        });
+        }
         return { sections, anchorSection };
     });
-    return languagePromise;
+    return splitPromises[file];
+}
+
+// The split documents a page needs the anchor index of: its own, and those its
+// markdown links to.
+async function loadSplitsFor(file, md) {
+    const split = {};
+    for (const doc of Object.keys(SPLIT_DOCS)) {
+        if (doc === file || md.includes(doc.replace(/^.*\//, ""))) split[doc] = await loadSplit(doc);
+    }
+    return split;
 }
 
 async function main() {
     const page = currentPage();
     document.title = page.id === "home" ? "Thunky (Þunky)"
         : page.group === LANGUAGE_GROUP ? page.title + " — Thunky language reference"
+        : page.group === STDLIB_GROUP ? page.title + " — Thunky standard library"
         : page.title + " — Thunky";
     buildSidebar(page);
 
     const content = document.getElementById("content");
-    let lang = null;
+    let split = {};
     try {
-        if (page.file === LANGUAGE_FILE) {
-            lang = await loadLanguage();
-            // An anchor that lives in another chapter (an old ?page=language#…
-            // link, or a hand-typed one) goes to that chapter's page.
-            const wanted = lang.anchorSection.get(decodeURIComponent(location.hash.slice(1)));
+        if (SPLIT_DOCS[page.file]) {
+            const doc = await loadSplit(page.file);
+            // An anchor that lives on another page of the document (an old
+            // ?page=language#… link, or a hand-typed one) goes to that page.
+            const wanted = doc.anchorSection.get(decodeURIComponent(location.hash.slice(1)));
             if (wanted !== undefined && wanted !== page.section) {
-                location.replace("index.html?page=" + languagePage(wanted).id + location.hash);
+                location.replace("index.html?page=" + splitPage(page.file, wanted).id + location.hash);
                 return;
             }
-            content.replaceChildren(...(lang.sections[page.section] || []));
+            content.replaceChildren(...(doc.sections.get(page.section) || []));
+            split = await loadSplitsFor(page.file, await fetchText(page.file));
         } else {
             const md = await fetchText(page.file);
             content.innerHTML = marked.parse(md);
             addHeadingIds(content);
-            if (md.includes("LANGUAGE.md")) lang = await loadLanguage();
+            split = await loadSplitsFor(page.file, md);
         }
     } catch (err) {
         content.textContent = "Could not load " + page.file + " (" + err.message + ")";
         return;
     }
 
-    rewriteLinks(content, page.file, lang);
+    rewriteLinks(content, page.file, split);
     upgradeCodeBlocks(content);
     addScratchEditors(content);
 

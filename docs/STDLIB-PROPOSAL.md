@@ -41,7 +41,7 @@ qualification or signature.
 | §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | done |
 | §7 parsing | accepted: `toNumber` returns a `Maybe`, `toNumber!` checks and crashes | done |
 | §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | done |
-| §10 conventions | | done: LANGUAGE.md §16 |
+| §10 conventions | | done: STDLIB.md |
 
 Departures from the text below, made while implementing:
 
@@ -370,7 +370,7 @@ Alternatives:
 
 ---
 
-## 10. Conventions (for LANGUAGE.md §16)
+## 10. Conventions (in STDLIB.md)
 
 1. Data last, threshold first (unchanged); `compare a b` too.
 2. One name per operation across modules (§3); a use is resolved by type.

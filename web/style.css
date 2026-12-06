@@ -88,15 +88,37 @@ a:hover { text-decoration: underline; }
     font-weight: 600;
 }
 
-#sidebar .nav-group {
-    margin: 1.1rem 0 0.3rem;
-    padding: 0 0.5rem;
+/* Each group folds: a <details> whose <summary> is the group's title. */
+#sidebar .nav-group { margin: 0.9rem 0 0; }
+#sidebar .nav-group > summary {
+    padding: 0.2rem 0.5rem;
+    margin-bottom: 0.2rem;
+    border-radius: 4px;
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
 }
+#sidebar .nav-group > summary::-webkit-details-marker { display: none; }
+#sidebar .nav-group > summary::before {
+    /* A chevron drawn with borders, so no font has to have the glyph. */
+    content: "";
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin: 0 0.55em 0.1em 0.1em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+}
+#sidebar .nav-group[open] > summary::before { transform: rotate(45deg); }
+#sidebar .nav-group > summary:hover { color: var(--fg); }
+#sidebar li a code { font-size: 0.9em; background: none; padding: 0; }
 
 #sidebar ul { list-style: none; padding: 0; margin: 0; }
 #sidebar li a {

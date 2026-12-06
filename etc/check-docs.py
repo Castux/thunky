@@ -63,7 +63,8 @@ def main():
     verbose = "--verbose" in sys.argv
     root = os.path.join(os.path.dirname(__file__), "..")
     paths = [os.path.join(root, "README.md"),
-             os.path.join(root, "docs", "LANGUAGE.md")]
+             os.path.join(root, "docs", "LANGUAGE.md"),
+             os.path.join(root, "docs", "STDLIB.md")]
     paths += sorted(glob.glob(os.path.join(root, "docs", "tutorial", "*.md")))
 
     failures, ran, skipped = [], 0, 0

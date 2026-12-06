@@ -44,4 +44,4 @@ If you get stuck on an exercise, check the solution, understand why it works, th
 
 ## Quick reference
 
-The full language reference is in [docs/LANGUAGE.md](../LANGUAGE.md). Once you finish the tutorial, that document is your primary reference.
+The full language reference is in [docs/LANGUAGE.md](../LANGUAGE.md), and the standard library's in [docs/STDLIB.md](../STDLIB.md). Once you finish the tutorial, that document is your primary reference.

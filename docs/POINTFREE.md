@@ -3,7 +3,7 @@
 `pointfree` is a separate command that rewrites a Thunky expression into
 point-free form, in the spirit of Haskell's [pointfree.io](http://pointfree.io).
 The output is built from the combinators of the `core` module (see
-[LANGUAGE.md §14](LANGUAGE.md#core--combinators-tuple-accessors-and-boolean-logic))
+[the standard library reference](STDLIB.md#core--combinators-tuple-accessors-and-boolean-logic))
 and printed with Thunky's composition and pipe operators. The source is in
 `cmd/pointfree` (the command line) and `internal/pointfree` (everything else).
 

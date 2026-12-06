@@ -13,7 +13,7 @@ Only the builtin module is imported implicitly: it declares `Bool`, `List` and `
 
 A module's bindings, types and constructors are available unqualified (`map`, `sort`, `Some`) and also qualified (`list.map`, `maybe.Some`). When two modules export the same name, the later import wins for unqualified access; use qualified names to disambiguate.
 
-Every binding below has a type, listed in the Type column of [the language reference](../LANGUAGE.md#16-standard-library); `thunky --dump-types` prints the inferred types of your own program's bindings in the same form.
+Every binding below has a type, listed in the Type column of [the language reference](../STDLIB.md); `thunky --dump-types` prints the inferred types of your own program's bindings in the same form.
 
 ---
 
@@ -755,7 +755,7 @@ Note the single quotes around the document: Thunky strings have no escape
 sequences, so a string holding double quotes is written with single ones.
 
 The full interface of all three is in
-[the language reference](../LANGUAGE.md#16-standard-library).
+[the language reference](../STDLIB.md).
 
 ---
 

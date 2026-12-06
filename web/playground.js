@@ -12,7 +12,7 @@ let
 \tprimes  = upFrom 2 > filter isPrime,    -- lazy infinite stream of primes
 
 \t-- Fibonacci as a self-referential lazy stream
-\tfibs = prepend [1;1] (zipWith add fibs (tail fibs))
+\tfibs = prepend [1;1] (zipWith add fibs (tail! fibs))
 in
 
 [take 10 primes; take 10 fibs] > map show > eval
