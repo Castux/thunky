@@ -93,7 +93,8 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
     `toList`, `fromList`, `cat`. New module `result`: `type Result a e = Ok a |
     Err e`. `json.parse` returns a `Result` with the offset and reason of an
     error (`parse!` crashes with them); `json.typeOf` is gone.
-  - `math`: `divMod`, `isqrt`.
+  - `math`: `divMod`, `isqrt`, `maxInt` (2^53).
+  - `list.containsSub` is `hasSub`.
 
 - **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
   the builtin module; comparisons return it and `if` takes it. `true` and `false` are gone.

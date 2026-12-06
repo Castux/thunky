@@ -88,7 +88,7 @@ Departures from the text below, made while implementing:
   `isSubset`. `set.fromList *> set.toList` replaced `hashmap.nub`.
 - **Sublist functions moved from `text` to `list`**: `join` (was
   `list.intercalate`), `split`, `splitOne` (now `Maybe`), `startsWith`,
-  `endsWith`, `containsSub`, `replaceSub`, `replaceAllSub`, `splitWith`,
+  `endsWith`, `hasSub`, `replaceSub`, `replaceAllSub`, `splitWith`,
   `splitOneWith`, `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight`;
   new `stripPrefix`.
 - **Decided without change**: partial functions keep the short names, `…Safe`

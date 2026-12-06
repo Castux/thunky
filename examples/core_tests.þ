@@ -64,6 +64,7 @@ runTests [
 	assert "maybe.when-False" (maybe.when False 1) None;
 
 	-- math.mf
+	assert "math.maxInt" [math.maxInt, equal (add 1 math.maxInt) math.maxInt, equal (sub 1 math.maxInt) math.maxInt] [9007199254740992, True, False];
 	assert "math.succ" (math.succ 5) 6;
 	assert "math.pred" (math.pred 5) 4;
 	assert "math.negate-direct" (add (math.negate 5) 5) 0;
@@ -379,8 +380,8 @@ runTests [
 	assert "list.split-empty-sep" (list.split "" "abc") ["a"; "b"; "c"];
 	assert "list.split-empty-sep-empty" (list.split "" "") [];
 	assert "list.replaceAllSub-empty-sep" (list.replaceAllSub "" "-" "abc") "a-b-c";
-	assert "list.containsSub-True" (list.containsSub "lo" "hello") True;
-	assert "list.containsSub-False" (list.containsSub "xyz" "hello") False;
+	assert "list.hasSub-True" (list.hasSub "lo" "hello") True;
+	assert "list.hasSub-False" (list.hasSub "xyz" "hello") False;
 	assert "list.replaceSub" (list.replaceSub "lo" "LO" "hello world of jello!") "helLO world of jello!";
 	assert "list.replaceSub-notfound" (list.replaceSub "xyz" "!" "hello") "hello";
 	assert "list.replaceAllSub" (list.replaceAllSub "l" "L" "hello world") "heLLo worLd";

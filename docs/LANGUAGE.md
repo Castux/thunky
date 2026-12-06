@@ -1250,6 +1250,7 @@ This module adds the derived operations.
 
 | Name | Type | Description |
 |------|------|-------------|
+| `maxInt` | `Number` | `2^53` = `9007199254740992`: every integer from `-maxInt` to `maxInt` is a `Number` exactly, and `add 1 maxInt` is `maxInt` again |
 | `succ` | `Number -> Number` | `add 1` |
 | `pred` | `Number -> Number` | `sub 1` |
 | `negate n` | `Number -> Number` | arithmetic negation |
@@ -1417,7 +1418,7 @@ These work on any list; on strings they are the usual text operations.
 |------|------|-------------|
 | `startsWith pref l` | `List a -> List a -> Bool` | `True` if `l` begins with `pref` |
 | `endsWith suff l` | `List a -> List a -> Bool` | `True` if `l` ends with `suff` |
-| `containsSub sub l` | `List a -> List a -> Bool` | `True` if `sub` occurs in `l` as a contiguous run |
+| `hasSub sub l` | `List a -> List a -> Bool` | `True` if `sub` occurs in `l` as a contiguous run |
 | `stripPrefix pref l` | `List a -> List a -> Maybe (List a)` | `Some` of what follows `pref` in `l`, or `None` if `l` does not begin with it |
 | `splitOne sep l` | `List a -> List a -> Maybe [List a, List a]` | `Some [before, after]` around the first occurrence of `sep`, or `None` |
 | `split sep l` | `List a -> List a -> List (List a)` | the parts of `l` between occurrences of `sep`; `[l]` if there are none; `split [] l` cuts `l` into one-element lists |

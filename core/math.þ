@@ -5,6 +5,11 @@ module
 
 -- builtin: add, mul, sub, div, fdiv, mod, fmod, sqrt, eq, lt, lte, gte, gt, neq
 
+-- maxInt: 2^53, the largest integer below which every integer is a Number
+-- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below.
+maxInt : Number,
+maxInt = 9007199254740992,
+
 succ : Number -> Number,
 succ = add 1, -- successor: add 1
 pred : Number -> Number,

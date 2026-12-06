@@ -71,7 +71,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   a stable merge sort; new `sortOn`, `maximumBy`, `minimumBy`, `size`.
   `contains` is `has`.
   `splitEqual` is `chunksOf`. `intercalate` is now `join`. The sublist functions moved here from
-  `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub`,
+  `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub` (now `hasSub`),
   `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
   `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight` (`text.split` →
   `list.split`). `splitOne` returns `Maybe [before, after]` instead of a

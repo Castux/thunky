@@ -503,9 +503,9 @@ startsWith = prefix -> l -> equal prefix (take (length prefix) l),
 endsWith : List a -> List a -> Bool,
 endsWith = suffix -> l -> let lenL = length l, lenS = length suffix in equal suffix (drop (sub lenS lenL) l),
 
--- containsSub sub l: True if sub occurs in l as a contiguous run
-containsSub : List a -> List a -> Bool,
-containsSub = sub -> l -> tails l > anyMatch (startsWith sub),
+-- hasSub sub l: True if sub occurs in l as a contiguous run
+hasSub : List a -> List a -> Bool,
+hasSub = sub -> l -> tails l > anyMatch (startsWith sub),
 
 -- stripPrefix prefix l: Some of what follows prefix in l, or None if l does
 -- not begin with prefix
