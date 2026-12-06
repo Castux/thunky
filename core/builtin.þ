@@ -46,7 +46,7 @@ gt : Number -> Number -> Bool,
 -- a value of type a it was not given; it only means the free theorems do not
 -- hold for code that calls them.
 equal : a -> a -> Bool,  -- structural equality
-hash : a -> Number,      -- equal values have equal hashes
+hash : a -> Number,      -- equal values have equal hashes; an integer in [0, 2^53)
 string : a -> String,    -- the text show would print
 eval : a -> a,           -- forces its argument to full normal form
 peek : a -> a,           -- prints its argument (bounded), returns it

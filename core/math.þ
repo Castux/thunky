@@ -6,7 +6,9 @@ module
 -- builtin: add, mul, sub, div, fdiv, mod, fmod, sqrt, eq, lt, lte, gte, gt, neq
 
 -- maxInt: 2^53, the largest integer below which every integer is a Number
--- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below.
+-- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below. The
+-- builtin hash returns an integer in [0, maxInt) for the same reason: it is
+-- the low 53 bits of a 64-bit hash, the most a Number holds exactly.
 maxInt : Number,
 maxInt = 9007199254740992,
 

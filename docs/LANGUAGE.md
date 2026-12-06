@@ -923,7 +923,7 @@ comparison builtins follow the same **threshold-first, value-second** convention
 | `gt a b` | `Number -> Number -> Bool` | `b > a` | `gt 0 x = x > 0` |
 | `neq a b` | `Number -> Number -> Bool` | `a ≠ b` | |
 | `equal a b` | `a -> a -> Bool` | structural equality | structural; forces as needed; functions compare equal only by identity |
-| `hash a` | `a -> Number` | a number derived from the structure of `a` | structural; used by `hashmap`; equal values always produce equal hashes; not cryptographic |
+| `hash a` | `a -> Number` | an integer in `[0, 2^53)` derived from the structure of `a` | structural; used by `hashmap`; equal values always produce equal hashes; the low 53 bits of a 64-bit FNV-1a hash, since 2^53 (`math.maxInt`) bounds the integers a number holds exactly; not cryptographic |
 | `string a` | `a -> String` | the text `show` would print | structural |
 | `seq a b` | `a -> b -> b` | `b` | forces `a` to weak head normal form first; the tool for strictness (see `foldlStrict`) |
 | `eval a` | `a -> a` | `a`, forced to full normal form | structural |
@@ -1250,7 +1250,7 @@ This module adds the derived operations.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `maxInt` | `Number` | `2^53` = `9007199254740992`: every integer from `-maxInt` to `maxInt` is a `Number` exactly, and `add 1 maxInt` is `maxInt` again |
+| `maxInt` | `Number` | `2^53` = `9007199254740992`: every integer from `-maxInt` to `maxInt` is a `Number` exactly, and `add 1 maxInt` is `maxInt` again; also the bound of the builtin `hash`, which is in `[0, maxInt)` |
 | `succ` | `Number -> Number` | `add 1` |
 | `pred` | `Number -> Number` | `sub 1` |
 | `negate n` | `Number -> Number` | arithmetic negation |
