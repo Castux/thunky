@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // reserved are the names the transformation may emit unqualified. A variable

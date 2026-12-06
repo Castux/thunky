@@ -3,8 +3,8 @@ package types
 import (
 	"fmt"
 
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // decls.go turns type expressions into types: constructor schemes from type

@@ -1,8 +1,8 @@
 package backend
 
 import (
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 // The bytecode is flat: one Instr slice for the whole program (see Program.Code),

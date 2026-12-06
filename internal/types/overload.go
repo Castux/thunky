@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // overload.go chooses among the candidates of an overloaded name: a value or

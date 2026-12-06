@@ -90,7 +90,7 @@ jobs:
 
           Each archive holds a single \`thunky\` binary. Verify a download against \`SHA256SUMS\`.
 
-          Or build from source: \`go install github.com/${{ github.repository }}@$TAG\`"
+          Or build from source: \`go install github.com/${{ github.repository }}/${TAG%%.*}@$TAG\`"
 
           # The first run of this workflow built all six targets and then died on
           # a transient HTTP 503 from the releases API. Retry — idempotently:

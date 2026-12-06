@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // partial.go checks the `!` mark. Every match is exhaustive, so in a

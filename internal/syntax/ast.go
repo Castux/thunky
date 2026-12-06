@@ -1,6 +1,6 @@
 package syntax
 
-import "github.com/Castux/thunky/internal/source"
+import "github.com/Castux/thunky/v2/internal/source"
 
 // The AST is the parser's output and nothing more: it is a faithful, immutable
 // picture of the source. No pass writes resolution, slot, type or capture

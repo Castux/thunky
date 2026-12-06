@@ -3,9 +3,9 @@ package core
 import (
 	"fmt"
 
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 // lower.go translates the resolved AST into the Core IR (core.go). It is where

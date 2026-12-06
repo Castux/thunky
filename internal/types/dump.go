@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // DumpTypes renders the type of every binding defined in the given files, as

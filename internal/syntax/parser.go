@@ -3,7 +3,7 @@ package syntax
 import (
 	"fmt"
 
-	"github.com/Castux/thunky/internal/source"
+	"github.com/Castux/thunky/v2/internal/source"
 )
 
 type Parser struct {

@@ -26,7 +26,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 type Type interface{ isType() }

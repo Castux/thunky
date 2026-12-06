@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Castux/thunky/internal/core"
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/core"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 // compile.go translates the Core IR (core.go) into the flat bytecode of

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // exhaust.go checks that every match is total and has no unreachable case,

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Castux/thunky/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
 // ErrSyntax is returned for input that does not lex or parse. The diagnostic

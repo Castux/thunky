@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 // dumpcore.go renders the Core IR (core.go) as an indented tree, reached by the

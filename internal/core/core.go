@@ -1,8 +1,8 @@
 package core
 
 import (
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 type Expr interface{ coreExpr() }

@@ -13,7 +13,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Castux/thunky/internal/pointfree"
+	"github.com/Castux/thunky/v2/internal/pointfree"
 )
 
 const usage = `pointfree — rewrite a Thunky expression into point-free form

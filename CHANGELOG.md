@@ -7,6 +7,16 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+## [2.0.0-rc2] — 2026-12-06
+
+### Changed
+
+- **Breaking:** the Go module path is `github.com/Castux/thunky/v2`, as Go
+  requires of a major version 2: install with
+  `go install github.com/Castux/thunky/v2@latest` (and
+  `.../v2/cmd/pointfree@latest`). The plain path keeps resolving to 1.5.0.
+  2.0.0-rc1 cannot be installed with `go install` by its tag.
+
 ## [2.0.0-rc1] — 2026-12-06
 
 Thunky 2: static types. A major version: most v1 programs need mechanical

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"regexp"
 
-	"github.com/Castux/thunky/internal/source"
+	"github.com/Castux/thunky/v2/internal/source"
 )
 
 type Node interface {

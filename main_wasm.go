@@ -7,11 +7,11 @@ import (
 	"os"
 	"syscall/js"
 
-	"github.com/Castux/thunky/internal/backend"
-	"github.com/Castux/thunky/internal/core"
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/syntax"
-	"github.com/Castux/thunky/internal/types"
+	"github.com/Castux/thunky/v2/internal/backend"
+	"github.com/Castux/thunky/v2/internal/core"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/types"
 )
 
 // Browser entry point. The JS host stores the program in globals before

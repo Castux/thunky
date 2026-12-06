@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Castux/thunky/internal/backend"
-	"github.com/Castux/thunky/internal/core"
-	"github.com/Castux/thunky/internal/syntax"
-	"github.com/Castux/thunky/internal/types"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/backend"
+	"github.com/Castux/thunky/v2/internal/core"
+	"github.com/Castux/thunky/v2/internal/syntax"
+	"github.com/Castux/thunky/v2/internal/types"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 const (

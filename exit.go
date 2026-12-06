@@ -17,7 +17,7 @@ const repoURL = "https://github.com/Castux/thunky"
 //	go build -trimpath -ldflags "-X main.version=v1.0.0" .
 //
 // Left as "dev", versionString falls back to what the Go toolchain records: the
-// module version (`go install github.com/Castux/thunky@v1.0.0`, or the
+// module version (`go install github.com/Castux/thunky/v2@v2.0.0`, or the
 // pseudo-version of a checkout build), else the VCS commit of a working tree.
 var version = "dev"
 

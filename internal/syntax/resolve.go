@@ -3,7 +3,7 @@ package syntax
 import (
 	"sort"
 
-	"github.com/Castux/thunky/internal/source"
+	"github.com/Castux/thunky/v2/internal/source"
 )
 
 // resolve.go binds every use of a name to its definition. There are three

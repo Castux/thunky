@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Castux/thunky/internal/source"
-	"github.com/Castux/thunky/internal/value"
+	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/value"
 )
 
 // dumpbytecode.go disassembles the flat bytecode (bytecode.go) to text, reached by

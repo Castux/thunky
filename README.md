@@ -55,7 +55,7 @@ there is nothing else to install.
 With a Go toolchain (1.25 or newer), building it yourself is one line:
 
 ```sh
-go install github.com/Castux/thunky@latest     # installs `thunky` into $GOBIN
+go install github.com/Castux/thunky/v2@latest  # installs `thunky` into $GOBIN
 ```
 
 Or from a clone:
@@ -104,7 +104,7 @@ A second command rewrites a lambda expression into point-free form using the
 `core` combinators, in the spirit of Haskell's pointfree.io:
 
 ```sh
-go install github.com/Castux/thunky/cmd/pointfree@latest
+go install github.com/Castux/thunky/v2/cmd/pointfree@latest
 
 pointfree "xs -> fdiv (length xs) (sum xs)"    # fork fdiv length sum
 pointfree "x -> mul 2 (add 1 x)"               # add 1 *> mul 2

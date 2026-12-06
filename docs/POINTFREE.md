@@ -8,7 +8,7 @@ and printed with Thunky's composition and pipe operators. The source is in
 `cmd/pointfree` (the command line) and `internal/pointfree` (everything else).
 
 ```sh
-go install github.com/Castux/thunky/cmd/pointfree@latest
+go install github.com/Castux/thunky/v2/cmd/pointfree@latest
 # or, from a clone:
 go build -o pointfree ./cmd/pointfree
 ```
