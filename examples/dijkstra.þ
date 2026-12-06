@@ -22,7 +22,7 @@
 -- `takeWhile`/`find` over it stops the search early: asking only for "F"
 -- never settles the nodes beyond it.
 
-import core, list, maybe, math, text, heap, table in
+import core, list, maybe, text, heap, table in
 
 let
 

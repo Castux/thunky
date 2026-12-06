@@ -6,7 +6,7 @@
 -- modulo 10^10 at every squaring keeps every operand to ten digits, so the
 -- whole thing is about two dozen multiplications of one-limb numbers.
 
-import list, math, text, bigint in
+import list, text, bigint in
 
 let
 	modulus = bigint.pow 10 (bigint.fromNumber 10),

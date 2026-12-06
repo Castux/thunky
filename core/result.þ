@@ -1,7 +1,7 @@
 -- result.þ: the outcome of an operation whose failure has something to say.
 -- Maybe is for plain absence; a Result carries the reason (json.parse's
 -- message, for instance). The names follow maybe's, overloaded by type.
-import core, list, maybe in
+import maybe in
 
 module
 

@@ -13,7 +13,7 @@ This shape of program suits Thunky unusually well. An RPN evaluator is a state m
 Input arrives as a string. A string is a list of code points (Chapter 4), and `list.split` cuts one on a separator:
 
 ```
-import list, text in
+import list in
   "3 4 + 2 *" > list.split " " > list.join "|" > write
 ```
 

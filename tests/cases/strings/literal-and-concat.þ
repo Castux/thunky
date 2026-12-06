@@ -1,3 +1,3 @@
 -- Strings are code-point lists; prepend joins them; write renders them.
-import core, list in
+import list in
 prepend 'foo' 'bar' > write

@@ -5,7 +5,7 @@
 -- The divisor sum comes from the prime factorisation rather than from trial
 -- division, which is what makes ten thousand of them cheap.
 
-import list, math, euler in
+import list, euler in
 
 	range 2 10000
 	> filter (n -> neq 0 (euler.amicable n))

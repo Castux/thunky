@@ -6,7 +6,7 @@
 -- that legal and memoization makes it fast — the primes below sqrt(n) are
 -- always computed by the time n is tested.
 
-import list, math in
+import list in
 
 let
 	primes  = prepend [2] (upFrom 3 > filter isPrime),

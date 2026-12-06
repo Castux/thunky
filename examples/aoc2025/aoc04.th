@@ -22,7 +22,7 @@
 -- The passes are what cost, not the sweep: the last twenty of them remove fewer
 -- than thirty rolls each and still walk the whole grid.
 
-import core, list, math, text in
+import core, list, text in
 
 let
 	-- a cell is 1 for a roll and 0 for an empty space, so cells can be summed

@@ -182,6 +182,16 @@ import list, mod2 in
   show mod2.foo            -- qualified access; mod2 must be in the import clause
 ```
 
+An import the unit never uses — nothing it declares is named, qualified or
+not, as a value, a constructor or a type — draws a warning:
+
+```text
+prog.þ:1:14: warning: module text is imported but not used
+```
+
+A warning does not stop compilation. With overloading, a module counts as used
+only where a use was resolved to it, not where it merely offered a candidate.
+
 Modules may import one another, and **circular imports are permitted** — each
 module is loaded exactly once regardless of import order, and because all module
 bindings are created before any is evaluated, mutually recursive definitions across

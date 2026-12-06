@@ -1,3 +1,3 @@
 -- List literals, prepend, and a range.
-import core, list in
+import list in
 show [[1; 2; 3]; prepend [1; 2] [3; 4]; rangeIncl 1 5]

@@ -30,13 +30,15 @@ type SourcePos struct {
 type Severity string
 
 const (
-	SeverityError Severity = "error"
-	SeverityInfo  Severity = "info"
+	SeverityError   Severity = "error"
+	SeverityWarning Severity = "warning"
+	SeverityInfo    Severity = "info"
 )
 
 var colors = map[Severity]int{
-	SeverityError: 31, // Red
-	SeverityInfo:  34, // Blue
+	SeverityError:   31, // Red
+	SeverityWarning: 33, // Yellow
+	SeverityInfo:    34, // Blue
 }
 
 // colorEnabled is true when stderr is an interactive terminal and NO_COLOR is unset.

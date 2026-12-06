@@ -1,0 +1,7 @@
+tests/cases/modules/unused-import.þ:4:21: warning: module text is imported but not used
+import list, maybe, text, json in
+                    ^^^^
+tests/cases/modules/unused-import.þ:4:27: warning: module json is imported but not used
+import list, maybe, text, json in
+                          ^^^^
+[2, 3]

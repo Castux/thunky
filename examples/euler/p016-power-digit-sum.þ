@@ -2,6 +2,6 @@
 -- The sum of the digits of 2^1000.
 -- Answer: 1366
 
-import list, math, bigint in
+import list, bigint in
 
 	bigint.pow 1000 (bigint.fromNumber 2) > bigint.digits > sum > show

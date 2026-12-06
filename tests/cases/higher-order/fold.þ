@@ -1,5 +1,5 @@
 -- Folds and product.
-import core, list in
+import list in
 show [
   [1; 2; 3; 4; 5] > foldl add 0;
   [1; 2; 3] > foldr add 0;

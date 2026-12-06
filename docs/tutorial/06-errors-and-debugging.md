@@ -341,7 +341,7 @@ Analyzer found 1 error
 A module's imports are private to it; nothing is re-exported. Every file states its own dependencies:
 
 ```
-import math, text in
+import math in
   show (math.succ 1)
 ```
 

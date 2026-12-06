@@ -11,6 +11,9 @@ interface is the language, the standard library, and the command line.
 
 - `math.fromDigits` and `fromDigitsBase`, the inverses of `digits` and
   `digitsBase`.
+- A warning for an import the program or module never uses. Unused imports are
+  removed from the library, the examples, the tests and the docs, and
+  `etc/check-docs.py` fails a snippet that draws a warning.
 
 ### Changed
 

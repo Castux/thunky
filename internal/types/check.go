@@ -140,6 +140,9 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	if c.Errors == 0 {
 		c.checkPartial(modules, program)
 	}
+	if c.Errors == 0 {
+		c.warnUnusedImports(program, modules)
+	}
 	return c
 }
 

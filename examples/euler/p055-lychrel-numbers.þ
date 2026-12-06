@@ -9,7 +9,7 @@
 -- number's digits are the thing being asked about, so a string is the honest
 -- representation for both.
 
-import core, list, math, text, bigint in
+import core, list, math, bigint in
 
 let
 	reverseDigits = bigint.toString *> reverse *> bigint.fromString,

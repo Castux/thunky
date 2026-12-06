@@ -2,7 +2,7 @@
 -- The letters used writing out 1 to 1000 in words, spaces and hyphens excluded.
 -- Answer: 21124
 
-import core, list, maybe, math, text in
+import core, list, maybe, math in
 
 let
 	units = ["one"; "two"; "three"; "four"; "five"; "six"; "seven"; "eight"; "nine";

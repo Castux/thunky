@@ -266,7 +266,7 @@ The dictionary is the accumulator, so this is still a fold — the accumulator
 just happens to be a map instead of a number:
 
 ```
-import list, hashmap, text in
+import list, hashmap in
 let counts = "the cat sat on the mat the cat sat"
   > list.split " "
   > list.foldl (m -> w -> hashmap.updateOr w (add 1) 1 m) hashmap.empty

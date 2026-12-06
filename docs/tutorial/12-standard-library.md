@@ -362,7 +362,7 @@ show [
 ### Formatting
 
 ```
-import list, text in
+import list in
 write (list.join ", " ["one"; "two"; "three"])    -- one, two, three
 ```
 
@@ -479,7 +479,7 @@ show [
 ### Parsing
 
 ```
-import list, text in
+import text in
 show [
   text.toNumber "123",                    -- Some 123
   text.toNumber "-3.14e2",                -- Some (-314)
@@ -490,7 +490,7 @@ show [
 `text.toNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.toNumber!` is the same without the `Maybe`, for input you trust: it crashes on anything that is not a number, quoting it.
 
 ```
-import list, text in
+import list in
 show [
   list.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
   list.startsWith "he" "hello"            -- True
@@ -605,7 +605,7 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 Tallying occurrences is the canonical hashmap pattern:
 
 ```
-import list, hashmap, text in
+import list, hashmap in
 
 let
   tally  = list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
@@ -634,7 +634,7 @@ Both modules use `equal` for key comparison so they support the same key types. 
 A `Set a` is a collection of distinct values: the keys of a hashmap, with the values left out. Membership, insertion and removal are each one `hash` and an expected O(log n) walk.
 
 ```
-import core, list, set in
+import list, set in
 
 let
   a = set.fromList [3; 1; 4; 1; 5; 9; 2; 6],
@@ -724,7 +724,7 @@ cannot be mixed up with plain numbers: build them with `bigint.fromNumber` /
 as for numbers, chosen by type — and read them back with `toString`.
 
 ```
-import bigint, bigfloat in
+import bigint in
 bigint.pow 100 (bigint.fromNumber 2) > bigint.toString > write
 ```
 
@@ -813,7 +813,7 @@ Using `list.split`, `list.sortBy`, and `table`, write a program that counts the 
 <summary>Solution</summary>
 
 ```
-import core, list, text, table in
+import core, list, table in
 
 let
   words = list.split " " "the cat sat on the mat the cat sat",
@@ -841,7 +841,7 @@ The string `"12,,7,abc,30,4x,0"` is a comma-separated field list in which some f
 <summary>Solution</summary>
 
 ```
-import core, list, maybe, text in
+import list, text in
 let
   fields = list.split "," "12,,7,abc,30,4x,0"
 in
@@ -958,7 +958,7 @@ Rewrite the word-frequency counter from Exercise 12.2 using `hashmap` instead of
 <summary>Solution</summary>
 
 ```
-import core, list, hashmap, text in
+import core, list, hashmap in
 
 let
   sentence = "the cat sat on the mat the cat sat on the mat and the cat",

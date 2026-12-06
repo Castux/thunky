@@ -27,7 +27,7 @@
 -- Types are parsed only to be skipped: signatures and aliases leave nothing
 -- behind, and a type declaration leaves its constructors' names and arities.
 
-import core, list, maybe, math, text, lex in
+import core, list, maybe, math, lex in
 
 module
 

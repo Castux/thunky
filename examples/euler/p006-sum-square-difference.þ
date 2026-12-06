@@ -2,7 +2,7 @@
 -- (sum of 1..100)^2 minus the sum of the squares of 1..100.
 -- Answer: 25164150
 
-import list, math in
+import list in
 
 let
 	numbers    = rangeIncl 1 100,

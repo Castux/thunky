@@ -2,7 +2,7 @@
 -- Sum of all naturals below 1000 that are multiples of 3 or 5.
 -- Answer: 233168
 
-import core, list, math in
+import core, list in
 
 let divisibleBy = d -> n -> eq 0 (mod d n) in
 	range 1 1000

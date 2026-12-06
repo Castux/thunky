@@ -89,7 +89,9 @@ def main():
                                       text=True, timeout=20, encoding="utf-8",
                                       errors="replace", stdin=subprocess.DEVNULL)
                 out = (proc.stdout or "") + (proc.stderr or "")
-                ok = proc.returncode == 0
+                # A documentation example should compile cleanly: a warning
+                # (an unused import, say) fails it too.
+                ok = proc.returncode == 0 and "warning:" not in (proc.stderr or "")
             except subprocess.TimeoutExpired:
                 out, ok = "(timed out after 20s)", False
             finally:
@@ -98,7 +100,7 @@ def main():
             if not ok:
                 # A failing block often prints some output first; the useful
                 # part is the diagnostic, which carries a source location.
-                diag = [l for l in out.strip().split("\n") if re.search(r":\d+:\d+:|error", l)]
+                diag = [l for l in out.strip().split("\n") if re.search(r":\d+:\d+:|error|warning", l)]
                 failures.append((rel, line, (diag or out.strip().split("\n"))[0]))
             if verbose:
                 print("%-4s %s:%d" % ("ok" if ok else "FAIL", rel, line))

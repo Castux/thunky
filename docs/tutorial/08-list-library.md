@@ -170,7 +170,7 @@ show [
 **Count words in a string:**
 
 ```
-import list, text in
+import list in
 "the quick brown fox jumps over the lazy dog"
   > list.split " "
   > list.length
@@ -322,7 +322,7 @@ Output: `165`
 <summary>Solution</summary>
 
 ```
-import core, list, text in
+import list, text in
 let words = s ->
   s > list.groupBy (a -> b -> equal (text.isSpace a) (text.isSpace b))
     > list.filter (list.noneMatch text.isSpace)

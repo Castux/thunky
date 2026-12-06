@@ -1,3 +1,2 @@
 -- peek prints the width/depth-limited rendering; show the full one.
-import core, list in
 [1; 2; 3] > peek > show

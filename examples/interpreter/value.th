@@ -11,7 +11,7 @@
 -- list cell or a constructor are whatever the evaluator put there, evaluated
 -- or not, and only `render` walks the whole structure.
 
-import core, list, math, text, hashmap, parse in
+import core, list, math, hashmap, parse in
 
 module
 

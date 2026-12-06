@@ -6,7 +6,7 @@
 -- ten of them is the wrong order of work. `bigint.powMod` reduces at every squaring
 -- instead, so nothing ever exceeds the ten-digit modulus.
 
-import list, math, text, bigint in
+import list, text, bigint in
 
 let
 	modulus = bigint.pow 10 (bigint.fromNumber 10),

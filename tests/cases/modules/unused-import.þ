@@ -1,0 +1,6 @@
+-- An imported module nothing in the program uses is reported with a warning;
+-- the program still compiles and runs. A module counts as used when anything it
+-- declares is named, qualified or not, including a constructor or a type.
+import list, maybe, text, json in
+let f : Maybe Number -> Number, f = { None -> 0, Some n -> n } in
+show [length [1; 2], f (Some 3)]

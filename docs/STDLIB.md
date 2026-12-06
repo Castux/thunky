@@ -492,7 +492,7 @@ them. `choose` yields lists at every `n`, so `choose 2` gives the same
 selections as `pairs` but as two-element lists `[a; b]`.
 
 ```
-import list, comb in
+import comb in
 show [
   comb.choose 2 [1; 2; 3],              -- [[1; 2]; [1; 3]; [2; 3]]
   comb.pairs [1; 2; 3],                 -- [[1, 2]; [1, 3]; [2, 3]]
@@ -531,7 +531,7 @@ the functions below rather than the constructors.
 | `union h1 h2` | `Heap a -> Heap a -> Heap a` | the elements of both, ordered by `h1`'s comparator |
 
 ```
-import core, list, maybe, heap in
+import core, list, heap in
 let tasks = heap.fromList (on compare first) [[3, "write"]; [1, "plan"]; [2, "test"]] in
 show (heap.toList tasks > map first)                  -- [1; 2; 3]
 ```
@@ -647,7 +647,7 @@ is O(n²).
 | `isSubset a b` | `Set a -> Set a -> Bool` | `True` if every element of `a` is in `b` |
 
 ```
-import core, list, set in
+import list, set in
 let seen = set.fromList "mississippi" in
 show [set.size seen, set.has (head! "s") seen]   -- [4, True]
 ```

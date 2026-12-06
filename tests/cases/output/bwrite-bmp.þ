@@ -1,5 +1,4 @@
 -- bwrite outputs a minimal BMP header
-import core, list in
 bwrite [
   66; 77; -- BM
   54; 0; 0; 0; -- Size 54
