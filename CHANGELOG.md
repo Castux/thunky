@@ -67,8 +67,7 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 
 ### Changed
 
-- **Breaking:** the standard library is reorganised around overloading by type
-  (see docs/STDLIB-PROPOSAL.md for the reasoning):
+- **Breaking:** the standard library is reorganised around overloading by type:
   - `core`: `type Ordering = Less | Equal | Greater` and `compare`; every
     ordered type has an overloaded `compare` (`text`, `bigint`, `bigfloat`).
   - `list`: one stable merge sort, `sortBy` over an `Ordering` comparator

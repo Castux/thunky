@@ -1,6 +1,6 @@
 Thunky (Þunky): a toy programming language and its compiler
 
-- Purely functional, statically typed (Hindley–Milner inference, types erased), lazily evaluated. Language definition in docs/LANGUAGE.md, standard library reference in docs/STDLIB.md (README.md is the short tour); v1→v2 changes in docs/MIGRATING.md; the type system's design in docs/TYPES-V2-DESIGN.md.
+- Purely functional, statically typed (Hindley–Milner inference, types erased), lazily evaluated. Language definition in docs/LANGUAGE.md, standard library reference in docs/STDLIB.md (README.md is the short tour); v1→v2 changes in docs/MIGRATING.md; undecided design questions in docs/OPEN-QUESTIONS.md; the type system's design in docs/TYPES-V2-DESIGN.md.
 - Compiler in Go. Architecture: `internal/{source,syntax,types,value,core,backend}` (`types` is the checker, between resolution and lowering). Demos/tests: `examples/`, `tests/`.
 - `pointfree` command (lambdas → `core` combinators, like pointfree.io): `cmd/pointfree` + `internal/pointfree`, documented in docs/POINTFREE.md, tested by `go test ./internal/pointfree/` (checks outputs on the real engine).
 - Browser build: `main_wasm.go` (js/wasm entry) + `web/` (docs site & playground, assembled by `web/build.sh`, deployed to GitHub Pages by `.github/workflows/pages.yml`, smoke-tested headlessly with `node web/smoke.mjs`).
