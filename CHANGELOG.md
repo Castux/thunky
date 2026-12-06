@@ -7,6 +7,8 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+## [2.0.0-rc3] — 2026-12-06
+
 ### Added
 
 - `abort : String -> a`, a handled stop: it prints only its message and exits
@@ -17,8 +19,10 @@ interface is the language, the standard library, and the command line.
 
 - **Breaking:** the `!` check covers every named binding, `let` bindings
   included, not only module bindings: a value or helper that can reach `crash`
-  is named with `!` too. The examples now validate their input with `orAbort`
-  and match every case, so few `!` names remain.
+  is named with `!` too. `!` now means "contains cases left unhandled". The
+  examples, the tutorial and the reference validate their input with
+  `orAbort` and match every case, so `!` remains only where a case is left
+  unhandled on purpose.
 
 ## [2.0.0-rc2] — 2026-12-06
 
