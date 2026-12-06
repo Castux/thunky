@@ -56,4 +56,4 @@ Three-way comparators have `compare`'s shape, and every ordered type provides an
 
 ## Containers
 
-`list`, `set`, `hashmap`, `table` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. `table` is a declared type (`table.fromList [[k, v]; …]`), not a bare list of pairs.
+`list`, `set`, `hashmap`, `table` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `has`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. `table` is a declared type (`table.fromList [[k, v]; …]`), not a bare list of pairs.

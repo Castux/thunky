@@ -5,7 +5,7 @@
 -- `equal` and placed by `hash`; toList gives them in hash order.
 --
 -- Several names here are also list's (singleton, isEmpty, remove), so the
--- module is best used qualified: set.member x s. The idiom for the distinct
+-- module is best used qualified: set.has x s. The idiom for the distinct
 -- elements of a finite list in O(n log n) is set.fromList *> set.toList
 -- (list.nub is lazy and keeps the order, but is O(n^2)).
 import core, list, maybe, hashmap in
@@ -38,9 +38,9 @@ isEmpty = { Set Tip -> True, Set (Bin _ _ _ _ _) -> False },
 size : Set a -> Number,
 size = { Set m -> m > hashmap.keys > length },
 
--- member x s: True if x is an element of s
-member : a -> Set a -> Bool,
-member = x -> { Set m -> hashmap.get x m > isSome },
+-- has x s: True if x is an element of s
+has : a -> Set a -> Bool,
+has = x -> { Set m -> hashmap.get x m > isSome },
 
 -- insert x s: s with x added (s itself if x is already there)
 insert : a -> Set a -> Set a,
@@ -56,12 +56,12 @@ union = a -> b -> toList b > foldlStrict (s -> x -> insert x s) a,
 
 -- intersection a b: the elements of both a and b
 intersection : Set a -> Set a -> Set a,
-intersection = a -> b -> toList a > filter (x -> member x b) > fromList,
+intersection = a -> b -> toList a > filter (x -> has x b) > fromList,
 
 -- difference a b: the elements of a that are not in b
 difference : Set a -> Set a -> Set a,
-difference = a -> b -> toList a > filter (x -> member x b > not) > fromList,
+difference = a -> b -> toList a > filter (x -> has x b > not) > fromList,
 
 -- isSubset a b: True if every element of a is in b
 isSubset : Set a -> Set a -> Bool,
-isSubset = a -> b -> toList a > allMatch (x -> member x b)
+isSubset = a -> b -> toList a > allMatch (x -> has x b)

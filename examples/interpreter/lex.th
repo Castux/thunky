@@ -89,9 +89,9 @@ scanWord = rest -> offset ->
 		bare = takeWhile isIdentifierPart rest,
 		-- A lowercase name may end in `!`, the mark of a partial function.
 		marked = and (startsWith "!" (drop (length bare) rest))
-			(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (contains bare keywords)))),
+			(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (has bare keywords)))),
 		word = if marked (append "!" bare) bare,
-		lexeme = if (contains word keywords) (LKeyword word)
+		lexeme = if (has word keywords) (LKeyword word)
 			< if (equal word "_")            LWildcard
 			< if (isUpper (headOr 0 word))    (LUpper word)
 			< LName word

@@ -58,6 +58,8 @@ Departures from the text below, made while implementing:
 - **`json.parse`** (§7) returns `Result Json String`, the message naming the
   offset and reason of the first error, and `parse!` crashes with it: the
   parser now threads failures as `Err [reason, rest]`.
+- **`has`** is element membership in every container (`list.contains` and
+  `set.member` renamed), matching `hasKey`/`hasValue` for maps and tables.
 - **`table.union`** keeps one entry per key of the first table (its value); a table's
   `size` counts its entries.
 - **`bigint`/`bigfloat`** keep their limb helpers public (`magAdd`, …) until
@@ -82,7 +84,7 @@ Departures from the text below, made while implementing:
 - **Literal patterns**: `[]`, `[p]`, `[p; q]`, `"abc"` are sugar for the
   builtin list constructors.
 - **`set`**: `empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`,
-  `member`, `insert`, `remove`, `union`, `intersection`, `difference`,
+  `has` (was `member`), `insert`, `remove`, `union`, `intersection`, `difference`,
   `isSubset`. `set.fromList *> set.toList` replaced `hashmap.nub`.
 - **Sublist functions moved from `text` to `list`**: `join` (was
   `list.intercalate`), `split`, `splitOne` (now `Maybe`), `startsWith`,
@@ -146,7 +148,7 @@ Recommended set, data last as now:
 | `singleton` | ✓ | ✓ | `k v` | `k v` | — |
 | `fromList`, `toList` | — | ✓ | pairs | pairs | ✓ |
 | `isEmpty`, `size` | ✓ (`size` = `length`) | ✓ | ✓ | ✓ | ✓ |
-| `member x c` | (`contains`) | ✓ | — | — | — |
+| `has x c` | ✓ (was `contains`) | ✓ (was `member`) | — | — | — |
 | `hasKey k m` | — | — | ✓ | ✓ | — |
 | `insert x c` | — | ✓ | — | — | ✓ |
 | `set k v m` | — | — | ✓ | ✓ | — |

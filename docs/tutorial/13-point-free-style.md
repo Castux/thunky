@@ -238,7 +238,7 @@ If the argument you want to vary is not in the position the function expects, th
 
 ```thunky-static
 -- from examples/sokoban.þ
-onTarget = position -> and (contains position boxes) (contains position targets)
+onTarget = position -> and (has position boxes) (has position targets)
 
 -- point-free, and worse
 onTarget = fork and (flip contains boxes) (flip contains targets)

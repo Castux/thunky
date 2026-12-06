@@ -1073,7 +1073,7 @@ small helpers.
 1. Data last, threshold first: `sub 1 x` is `x - 1`, `lt 4 x` is `x < 4`,
    `compare a b` is how `b` compares to `a`, `bigint.mod d n` is `n mod d`.
 2. One name per operation across modules: containers share `empty`,
-   `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`,
+   `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `has`, `get`, `getOr`,
    `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`,
    `mapValues`, `union`; ordered types share `compare`. A use is resolved by type
    ([§3](#3-programs-and-modules)); names are reused only with different types.
@@ -1298,7 +1298,7 @@ List Number`, which the builtin module declares
 | `isEmpty l` | `List a -> Bool` | `True` if `l` is the empty list |
 | `length l` | `List a -> Number` | number of elements |
 | `size l` | `List a -> Number` | `length`, under the name every container shares |
-| `contains e l` | `a -> List a -> Bool` | `True` if `e` occurs in `l` (structural equality) |
+| `has e l` | `a -> List a -> Bool` | `True` if `e` occurs in `l` (structural equality) |
 | `lookup key l` | `a -> List [a, b] -> Maybe b` | search an association list `[[k1, v1]; …]`; `Some v` for the first matching key, or `None` |
 
 **Accessors.** Each comes in three forms: the plain name returns a `Maybe`, the
@@ -1650,7 +1650,7 @@ is O(n²).
 | `toList s` | `Set a -> List a` | the elements, in hash order |
 | `isEmpty s` | `Set a -> Bool` | `True` if `s` has no elements |
 | `size s` | `Set a -> Number` | the number of elements; O(n) |
-| `member x s` | `a -> Set a -> Bool` | `True` if `x` is in `s` |
+| `has x s` | `a -> Set a -> Bool` | `True` if `x` is in `s` |
 | `insert x s` | `a -> Set a -> Set a` | `s` with `x` added |
 | `remove x s` | `a -> Set a -> Set a` | `s` without `x` |
 | `union a b` | `Set a -> Set a -> Set a` | the elements of `a` or `b` |
@@ -1661,7 +1661,7 @@ is O(n²).
 ```
 import core, list, set in
 let seen = set.fromList "mississippi" in
-show [set.size seen, set.member (head! "s") seen]   -- [4, True]
+show [set.size seen, set.has (head! "s") seen]   -- [4, True]
 ```
 
 ---

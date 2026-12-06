@@ -642,7 +642,7 @@ let
 in
   show [
     set.size a,                                          -- 7
-    set.member 4 a,                                      -- True
+    set.has 4 a,                                      -- True
     set.intersection a b > set.toList > list.sort,       -- [1; 2]
     set.difference b a > set.toList > list.sort          -- [7; 8]
   ]
@@ -771,7 +771,7 @@ The full interface of all three is in
 | `text` | Strings: `char`, constants, formatting, classification, `toNumber`, `compare`, `sort` |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `union` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `toList` |
-| `set` | Hash sets (O(log n)): `fromList`, `toList`, `member`, `insert`, `remove`, `union`, `intersection`, `difference` |
+| `set` | Hash sets (O(log n)): `fromList`, `toList`, `has`, `insert`, `remove`, `union`, `intersection`, `difference` |
 | `comb` | `choose`, `pairs`, `permutations`, `cross`, `subsets` |
 | `heap` | Priority queues carrying their comparator: `empty`, `insert`, `top`, `pop`, `uncons`, `toList` |
 | `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |

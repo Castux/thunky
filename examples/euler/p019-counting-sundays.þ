@@ -13,7 +13,7 @@ let
 
 	monthLength = y -> m ->
 		if (eq m 2)                     (if (isLeapYear y) 29 28)
-		< if (contains m [4; 6; 9; 11]) 30
+		< if (has m [4; 6; 9; 11]) 30
 		< 31,
 
 	months = comb.cross (rangeIncl 1900 2000) (rangeIncl 1 12),

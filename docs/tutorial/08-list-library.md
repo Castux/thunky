@@ -122,7 +122,7 @@ import list in
 ```
 import list in
 show [
-  [1; 2; 3; 4] > list.contains 3,    -- True
+  [1; 2; 3; 4] > list.has 3,    -- True
   [10; 20; 30] > list.nth! 2,         -- 30 (zero-based)
   [1; 2; 4; 5] > list.find (gt 3)    -- Some 4
 ]

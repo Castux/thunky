@@ -78,7 +78,8 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
   - Containers share one interface (`empty`, `fromList`, `toList`, `isEmpty`,
     `size`, `get`, `hasKey`, `set`, `insert`, `remove`, `update`, `union`, …):
     `table` becomes a declared type, `hashmap.keyValues` is `toList`, and
-    `hashmap` gains `isEmpty`, `size`, `hasKey`, `mapValues`, `union`.
+    `hashmap` gains `isEmpty`, `size`, `hasKey`, `mapValues`, `union`;
+    element membership is `has` (`list.contains` and `set.member` renamed).
   - `heap` carries its comparator (`heap.empty compare` is a min-heap);
     `insert x h`, `top`/`pop` returning `Maybe`, `uncons`, `union`; its sorts
     are gone.

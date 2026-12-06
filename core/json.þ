@@ -133,7 +133,7 @@ parseLiteral = word -> value -> text -> stripPrefix word text > {
 -- by text.toNumber, which accepts exactly that grammar (and a leading `+`,
 -- which the span rules out).
 isNumberChar : Number -> Bool,
-isNumberChar = c -> or (isDigit c) (contains c "+-.eE"),
+isNumberChar = c -> or (isDigit c) (has c "+-.eE"),
 
 parseNumber : String -> Parsed Json,
 parseNumber = text -> span isNumberChar text > ([digits, rest] ->

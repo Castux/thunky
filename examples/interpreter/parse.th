@@ -317,7 +317,7 @@ startsAtom = lex.lexemeOf *> {
 	LUpper _ -> True,
 	LString _ -> True,
 	LWildcard -> True,
-	LSymbol s -> contains s ["("; "["; "{"],
+	LSymbol s -> has s ["("; "["; "{"],
 	_ -> False
 },
 

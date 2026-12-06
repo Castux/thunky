@@ -32,7 +32,7 @@ let
 			invalid = peerValues board emptyIdx
 		in
 			rangeIncl 1 9
-			> filter (d -> contains d invalid > not)
+			> filter (d -> has d invalid > not)
 			> map (d -> solutions [hashmap.set emptyIdx d board, rest])
 			> flatten
 	},

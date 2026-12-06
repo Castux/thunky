@@ -56,13 +56,13 @@ let
 	--
 	-- Index every character by its coordinates, then read the four sets off the
 	-- resulting [[x, y], character] table. Positions are 2-tuples throughout and
-	-- compare with `equal`, so `contains` is all the membership testing needed.
+	-- compare with `equal`, so `has` is all the membership testing needed.
 
 	charAt = level
 		> mapIndex (y -> row -> mapIndex (x -> c -> [[x, y], c]) row)
 		> flatten,
 
-	isAnyOf = chars -> c -> contains c chars,
+	isAnyOf = chars -> c -> has c chars,
 
 	positionsOf = chars -> charAt > filter (second *> isAnyOf chars) > map first,
 
@@ -77,7 +77,7 @@ let
 
 	shift = [dx, dy] -> [x, y] -> [add x dx, add y dy],
 
-	isWall = position -> contains position walls,
+	isWall = position -> has position walls,
 
 	-- A move walks into the next cell. If a box is there, it moves one further,
 	-- but only if that cell is free. Anything blocked leaves the state alone,
@@ -89,12 +89,12 @@ let
 			beyond = shift direction ahead
 		in
 			if (isWall ahead)           [player, boxes]
-			< if (contains ahead boxes) (if (or (isWall beyond) (contains beyond boxes))
+			< if (has ahead boxes) (if (or (isWall beyond) (has beyond boxes))
 										[player, boxes]
 										[ahead, replace ahead beyond boxes])
 			< [ahead, boxes],
 
-	solved = [player, boxes] -> boxes > allMatch (box -> contains box targets),
+	solved = [player, boxes] -> boxes > allMatch (box -> has box targets),
 
 	-- Commands --------------------------------------------------------------
 	--
@@ -131,9 +131,9 @@ let
 	cellAt = [player, boxes] -> position ->
 		if (isWall position)                                             (prepend grey   "██")
 		< if (equal position player)                                     (prepend white  " @")
-		< if (and (contains position boxes) (contains position targets)) (prepend green  "▓▓")
-		< if (contains position boxes)                                   (prepend yellow "▓▓")
-		< if (contains position targets)                                 (prepend red    " ·")
+		< if (and (has position boxes) (has position targets)) (prepend green  "▓▓")
+		< if (has position boxes)                                   (prepend yellow "▓▓")
+		< if (has position targets)                                 (prepend red    " ·")
 		< "  ",
 
 	width  = level > map length > maximumOr 0,
@@ -144,7 +144,7 @@ let
 
 	status = moves -> state -> flatten [
 		plain; "moves "; string moves; "   boxes on target ";
-		string (state > second > count (box -> contains box targets));
+		string (state > second > count (box -> has box targets));
 		"/"; string (length boxes0)
 	],
 

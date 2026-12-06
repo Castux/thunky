@@ -69,6 +69,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   `sortBy` with an `Ordering` comparator (`sortWith lt` → `sortBy compare`,
   `sortWith gt` → `sortBy (flip compare)`, `sortWith (on lt f)` → `sortOn f`),
   a stable merge sort; new `sortOn`, `maximumBy`, `minimumBy`, `size`.
+  `contains` is `has`.
   `splitEqual` is `chunksOf`. `intercalate` is now `join`. The sublist functions moved here from
   `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub`,
   `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
@@ -87,7 +88,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
 - `hashmap`: `type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`;
   `keyValues` is `toList`, `nub` is gone (`set.fromList *> set.toList`); new
   `isEmpty`, `size`, `hasKey`, `mapValues`, `union`.
-- `set` (new): hash sets.
+- `set` (new): hash sets (`has x s` for membership).
 - `big` is split into `bigint` (`type BigInt = BigInt Number (List Number)`)
   and `bigfloat` (`type BigFloat = BigFloat BigInt Number Number`), with plain
   names: `big.intAdd` → `bigint.add`, `big.floatSqrt` → `bigfloat.sqrt`;

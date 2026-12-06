@@ -25,7 +25,7 @@ let
 	inside = tail! *> init!,
 
 	lights = target -> word -> word > inside > split "," > map toNumber!
-		> (listed -> range 0 (length target) > map (i -> contains i listed)),
+		> (listed -> range 0 (length target) > map (i -> has i listed)),
 
 	-- a light is a Bool: on or off
 	xor = a -> b -> if a (not b) b,

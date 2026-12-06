@@ -596,8 +596,8 @@ padRight = n -> fill -> l -> append (replicate (n > sub (length l) > max 0) fill
 
 -- Search and set-like
 
-contains : a -> List a -> Bool,
-contains = elem -> anyMatch (equal elem), -- True if the list contains elem
+has : a -> List a -> Bool,
+has = elem -> anyMatch (equal elem), -- True if the list contains elem
 
 -- maximum l: largest element in list l (crashes on empty list)
 maximum : List Number -> Maybe Number,
