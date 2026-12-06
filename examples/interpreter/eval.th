@@ -60,7 +60,7 @@ lookupIn! : Env -> String -> Value,
 lookupIn! = env -> name -> env > { Env locals table ->
 	locals > find ([bound, _] -> equal bound name) > {
 		Some [_, item] -> item,
-		None -> hashmap.get name table > default (crash (prepend "unbound name " name))
+		None -> hashmap.get name table > withDefault (crash (prepend "unbound name " name))
 	}
 },
 
@@ -143,7 +143,7 @@ applyCases! : List [Pattern, Expr] -> Env -> Value -> Value,
 applyCases! = cases -> env -> argument -> cases > {
 	Empty -> crash "no case of the lambda matched its argument",
 	List [pattern, body] rest -> match! pattern argument env
-		> mapDefault (applyCases! rest env argument) (extended -> expression! extended body)
+		> fold (applyCases! rest env argument) (extended -> expression! extended body)
 },
 
 -- --- evaluation -----------------------------------------------------------

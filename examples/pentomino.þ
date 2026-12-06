@@ -60,12 +60,11 @@ let
       minX = cells > map first > minimum!,
       minY = cells > map second > minimum!
     in
-      cells > map ([x, y] -> [sub minX x, sub minY y]) > sortWith ltPair,
+      cells > map ([x, y] -> [sub minX x, sub minY y]) > sortBy comparePair,
 
-  -- ltPair: lt lifted to [column, row] pairs, threshold-first like lt:
-  -- ltPair p q is True when q sorts before p.
-  ltPair = [px, py] -> [x, y] ->
-    if (neq px x) (lt px x) (lt py y),
+  -- comparePair: compare lifted to [column, row] pairs, column first.
+  comparePair = [px, py] -> [x, y] ->
+    compare px x > { Equal -> compare py y, order -> order },
 
   rotate = cells -> cells > map ([x, y] -> [y, negate x]) > norm,
   mirror = cells -> cells > map ([x, y] -> [negate x, y]) > norm,
@@ -182,7 +181,7 @@ let
             > nth! r
             > flatMap (masks ->
                 place masks cols
-                > maybe.mapDefault [] (updatedCols ->
+                > maybe.fold [] (updatedCols ->
                     solve col updatedCols restPieces
                       (List [letter, col, masks] placed))))
     },

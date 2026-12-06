@@ -29,7 +29,7 @@ let
 
 	report = target -> flatten [
 		"search "; padLeft 4 space (string target); " -> ";
-		search target sorted > maybe.mapDefault "not found" (i ->
+		search target sorted > maybe.fold "not found" (i ->
 			format "index %s" [string i])
 	]
 in

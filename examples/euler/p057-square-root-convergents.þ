@@ -7,16 +7,16 @@
 -- thousandth the numerator has over 400 digits, so the pair is kept as `big`
 -- integers and the comparison is on their decimal lengths.
 
-import list, math, big in
+import list, math, bigint in
 
 let
-	nextConvergent = [n, d] -> [big.intAdd n (big.intMulSmall 2 d), big.intAdd n d],
+	nextConvergent = [n, d] -> [bigint.add n (bigint.mulSmall 2 d), bigint.add n d],
 
-	digitCount = big.intToString *> length,
+	digitCount = bigint.toString *> length,
 
 	moreDigitsOnTop = [n, d] -> gt (digitCount d) (digitCount n)
 in
-	iterate nextConvergent [big.intFromNumber 3, big.intFromNumber 2]
+	iterate nextConvergent [bigint.fromNumber 3, bigint.fromNumber 2]
 	> take 1000
 	> count moreDigitsOnTop
 	> show

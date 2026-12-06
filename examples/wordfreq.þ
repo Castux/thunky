@@ -46,13 +46,13 @@ let
 	counts = foldlStrict bump hashmap.empty words,
 
 	-- Ranking: by count descending, ties broken by the word ascending.
-	-- `sortWith f` calls `f pivot element`, and `f` answers "does element come
-	-- before pivot?", so the comparison reads pivot-first.
+	-- A comparator in the style of compare: byCount a b says how b compares to
+	-- a, Less meaning b comes first.
 
 	byCount = [word1, count1] -> [word2, count2] ->
-		if (neq count1 count2) (gt count1 count2) (ltString word1 word2),
+		compare count2 count1 > { Equal -> text.compare word1 word2, order -> order },
 
-	ranked = counts > hashmap.keyValues > sortWith byCount,
+	ranked = counts > hashmap.toList > sortBy byCount,
 	top    = take topN ranked,
 
 	-- Reporting -------------------------------------------------------------

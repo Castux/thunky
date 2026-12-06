@@ -32,11 +32,12 @@ inferred, so a program needs no annotation at all.
 - **Four operators** — `>` (pipe), `<` (reverse-pipe), `*>` and `<*` (forward
   and backward composition) — cover the common function-chaining idioms.
 - **Standard library in Thunky** — `core`, `list`, `math`, `text`, `maybe`,
-  `comb`, `heap`, `table`, `hashmap`, `set`, `bit`, `big` and `json` are written in the
+  `result`, `comb`, `heap`, `table`, `hashmap`, `set`, `bit`, `bigint`,
+  `bigfloat` and `json` are written in the
   language itself, with a signature on every public binding, and embedded in
   the binary. Only `builtin`, which declares `Bool`, `List`, `String` and the
   builtins' types, is imported implicitly.
-  `bit` and `big` are worth a look
+  `bit`, `bigint` and `bigfloat` are worth a look
   as a demonstration: 32-bit bitwise operations and arbitrary-precision
   arithmetic, both built from the ordinary float64 arithmetic with no builtins
   added for them.

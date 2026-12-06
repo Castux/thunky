@@ -16,15 +16,15 @@
 -- The joltage figures in braces are not needed and are dropped with the rest of
 -- the punctuation.
 
-import math, text in
+import core, list, math, text in
 
 let
 	machines = stdin > lines > map words,
 
 	-- "[.##.]" and "(0,2,3)" both want their brackets taken off
-	inside = tail *> init,
+	inside = tail! *> init!,
 
-	lights = target -> word -> word > inside > split "," > map stringToInt
+	lights = target -> word -> word > inside > split "," > map toNumber!
 		> (listed -> range 0 (length target) > map (i -> contains i listed)),
 
 	-- a light is a Bool: on or off
@@ -33,8 +33,8 @@ let
 
 	fewest = words ->
 		let
-			target = head words > inside > map (eq (char '#')),
-			buttons = words > tail > init > map (lights target),
+			target = head! words > inside > map (eq (char '#')),
+			buttons = words > tail! > init! > map (lights target),
 			-- no set is larger than every button, so this stands in for infinity
 			never = succ (length buttons),
 			press = best -> pressed -> state -> {

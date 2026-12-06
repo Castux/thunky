@@ -102,4 +102,21 @@ factorial : Number -> Number,
 factorial = {
 	0 -> 1,
 	n -> mul n (factorial (pred n))
-}
+},
+
+-- divMod d n: [div d n, mod d n], the quotient and remainder of n by d
+-- (threshold first, like div and mod)
+divMod : Number -> Number -> [Number, Number],
+divMod = d -> n -> [div d n, mod d n],
+
+-- isqrt n: the largest integer whose square is at most n, for n >= 0; exact
+-- where floor (sqrt n) can be off by one for large n
+isqrt : Number -> Number,
+isqrt = n ->
+	let
+		r = floor (sqrt n),
+		fix = r -> if (gt n (mul r r)) (fix (pred r))
+			< if (lte n (mul (succ r) (succ r))) (fix (succ r))
+			< r
+	in
+		if (lt 0 n) 0 (fix r)

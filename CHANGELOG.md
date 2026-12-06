@@ -67,6 +67,33 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 
 ### Changed
 
+- **Breaking:** the standard library is reorganised around overloading by type
+  (see docs/STDLIB-PROPOSAL.md for the reasoning):
+  - `core`: `type Ordering = Less | Equal | Greater` and `compare`; every
+    ordered type has an overloaded `compare` (`text`, `bigint`, `bigfloat`).
+  - `list`: one stable merge sort, `sortBy` over an `Ordering` comparator
+    (`sortWith` is gone; the old quicksort was O(n²) on sorted input), plus
+    `sortOn`, `maximumBy`, `minimumBy`, `size`; `splitEqual` is `chunksOf`;
+    `cons` and `emptyList` are gone.
+  - Containers share one interface (`empty`, `fromList`, `toList`, `isEmpty`,
+    `size`, `get`, `hasKey`, `set`, `insert`, `remove`, `update`, `union`, …):
+    `table` becomes a declared type, `hashmap.keyValues` is `toList`, and
+    `hashmap` gains `isEmpty`, `size`, `hasKey`, `mapValues`, `union`.
+  - `heap` carries its comparator (`heap.empty compare` is a min-heap);
+    `insert x h`, `top`/`pop` returning `Maybe`, `uncons`, `union`; its sorts
+    are gone.
+  - `big` is split into `bigint` and `bigfloat` with plain names (`bigint.add`,
+    `bigfloat.sqrt`); `bit` drops its `b` prefixes (`bit.and`).
+  - `text.toNumber` (a `Maybe`, checking its input) and `toNumber!` replace
+    `stringToInt` and `stringToFloat`, which silently misread bad input;
+    `text.compare` and `text.sort` replace `ltString`, `gtString` and
+    `sortStrings`.
+  - `maybe`: `withDefault` (was `default`), `fold` (was `mapDefault`),
+    `toList`, `fromList`, `cat`. New module `result`: `type Result a e = Ok a |
+    Err e`. `json.parse` returns a `Result` with the offset and reason of an
+    error (`parse!` crashes with them); `json.typeOf` is gone.
+  - `math`: `divMod`, `isqrt`.
+
 - **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
   the builtin module; comparisons return it and `if` takes it. `true` and `false` are gone.
   `True` and `False` are constructors at run time too, and print as such.

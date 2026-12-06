@@ -17,13 +17,12 @@
 --
 -- Every type below is inferred; the program has no annotation at all.
 --
--- `core`, `list` and `maybe` (the prelude) are imported implicitly. Import
--- order matters when modules export the same name: a later import shadows an
--- earlier one's unqualified names. `heap` and `table` both export `singleton`,
--- `fromList` and `toList`, so they come first and are used qualified; `list`
--- is imported again last, so plain `singleton`/`isEmpty` are its own.
+-- When imported modules export the same name (`list`, `heap` and `table` all
+-- export `isEmpty`, `fromList`, `toList`, …), the name is overloaded and each
+-- use is resolved by type. The container modules are still used qualified
+-- below, which says at a glance which one is meant.
 
-import maybe, heap, table, math, comb, text, list in
+import core, list, maybe, heap, table, math, comb, text in
 
 let
 	-- Output helpers. `string` is the pure counterpart of `show`: it returns the
@@ -156,7 +155,7 @@ let report = [
 	row  "stringToUpper"      (stringToUpper "hello");
 	row  "join"               (join ", " ["one"; "two"; "three"]);
 	row  "split"              (split "," "a,b,c" > join " | ");
-	line "stringToInt"        (stringToInt "-1234");
+	line "toNumber!"        (toNumber! "-1234");
 	line "'hi' is a list"     "hi";
 	row  "padLeft"            (flatten [padLeft 8 (char '.') "42"; "|"]);
 
@@ -164,16 +163,16 @@ let report = [
 	line "sort, nub"          (sort [3; 1; 4; 1; 5] > nub);
 	line "zip"                (zip [1; 2; 3] "abc");
 	line "transpose"          (transpose [[1; 2]; [3; 4]; [5; 6]]);
-	line "splitEqual 3"       (splitEqual 3 (rangeIncl 1 7));
+	line "chunksOf 3"       (chunksOf 3 (rangeIncl 1 7));
 	line "foldl, foldr"       [foldl sub 0 [1; 2; 3], foldr sub 0 [1; 2; 3]];
 	line "scanl"              (scanl add 0 [1; 2; 3; 4]);
 	line "sumOfEvenSquares"   (sumOfEvenSquares (rangeIncl 1 10));
 	line "comb.choose 2"      (comb.choose 2 [1; 2; 3; 4]);
 	line "comb.permutations"  (comb.permutations [1; 2; 3] > length);
-	line "heap.sortDesc"      (heap.sortDesc [3; 1; 4; 1; 5]);
+	line "heap, largest first" (heap.fromList (flip compare) [3; 1; 4; 1; 5] > heap.toList);
 	line "find (lt 3) : Some" (find (lt 3) [5; 1; 2]);
 	line "find (lt 0) : None" (find (lt 0) [5; 1; 2]);
-	line "maybe.default"      (find (lt 0) [5; 1; 2] > maybe.default 0);
+	line "maybe.withDefault"  (find (lt 0) [5; 1; 2] > maybe.withDefault 0);
 	line "table.get apples"   (table.get "apples" inventory);
 	line "table.get plums"    (table.get "plums" inventory);
 	row  "table.keys"         (table.keys inventory > join ", ");

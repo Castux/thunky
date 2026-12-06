@@ -995,16 +995,24 @@ Written as a direct call `lt 4 x` the order looks reversed, but the meaning is t
 This convention makes partial application idiomatic:
 
 ```
-import list in
+import core, list in
 let xs = [3; 8; 0; 12; 1] in
 show [
   filter (lt 10) xs,        -- [3; 8; 0; 1]  : keep elements less than 10
   takeWhile (gt 0) xs,      -- [3; 8]        : take while positive
-  sortWith lt xs            -- [0; 1; 3; 8; 12] : ascending, elements lt pivot go before it
+  sortBy compare xs         -- [0; 1; 3; 8; 12] : ascending
 ]
 ```
 
-The entire standard library is built around this convention. Functions that accept a comparator (like `heap.merge`, `heap.insert`) follow the same rule: `cmp a b = True` means `a` beats `b`. With `cmp = lt`, larger values win (max-heap); with `cmp = gt`, smaller values win (min-heap).
+**Three-way comparison** uses `core`'s `type Ordering = Less | Equal |
+Greater` and follows the same rule: `compare a b` is how `b` compares to `a`,
+so `x > compare 3` reads "x compared to 3". Every ordered type in the library
+provides a `compare` of this shape (`core` for numbers, `text` for strings,
+`bigint`, `bigfloat`); the name is overloaded and each use is resolved by type,
+so `sortBy compare` sorts a list of any of them. Functions that take a
+comparator — `list.sortBy`, `maximumBy`, `heap.empty` — take one of this shape:
+`sortBy compare` is ascending, `sortBy (flip compare)` descending, and
+`sortBy (on compare f)` orders by the key `f`.
 
 ### Standard input
 
@@ -1055,10 +1063,24 @@ signature in the module's source, where every public binding has one.
 
 Thunky has no privacy mechanism — every binding in a module is importable — so
 each module's internals are reachable too. Around sixty bindings are in that
-position, most of them in `big` (its limb arithmetic: `magAdd`, `magDivMod`,
+position, most of them in `bigint` (its limb arithmetic: `magAdd`, `magDivMod`,
 `normalize`, …) and `json` (its recursive-descent parser: `parseValue`,
 `parseEscape`, …), where the interesting code is naturally written as a stack of
-small helpers. **Anything not in a table below is an implementation detail**:
+small helpers.
+
+**Conventions.** The library follows these throughout:
+
+1. Data last, threshold first: `sub 1 x` is `x - 1`, `lt 4 x` is `x < 4`,
+   `compare a b` is how `b` compares to `a`, `bigint.mod d n` is `n mod d`.
+2. One name per operation across modules: containers share `empty`,
+   `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`,
+   `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`,
+   `mapValues`, `union`; ordered types share `compare`. A use is resolved by type
+   ([§3](#3-programs-and-modules)); names are reused only with different types.
+3. The plain name is total; a partial form carries a `!` (`head!`,
+   `toNumber!`), and a default form ends in `Or` (`headOr`).
+4. Predicates are `isX` and return `Bool`; comparators return `Ordering`.
+5. `Maybe` for absence, `Result` when the failure has a reason to give. **Anything not in a table below is an implementation detail**:
 usable if you are reading the source anyway, but undocumented, unstable, and
 not something to build on.
 
@@ -1091,7 +1113,7 @@ Boolean logic over `Bool`, which the builtin module declares ([§6](#6-types)).
 `on`, `ap`, and `fork` are the three ways to run a value through inner functions
 before combining the results, and they are what make a pipeline point-free where
 `compose` alone cannot. `on` applies the *same* `g` to *two* arguments — the
-comparator idiom, `sortWith (on lt second)`. `ap` and `fork` apply *two different*
+comparator idiom, `sortBy (on compare second)`. `ap` and `fork` apply *two different*
 functions to the *same* argument: `ap` lets `f x` be the combining function, while
 `fork` names the combiner up front, which is usually what you want. They are
 interdefinable — `fork h f g` is `ap (f *> h) g`. `dup f` is the special case
@@ -1117,6 +1139,17 @@ show [ap add (mul 2) 5, mean [1; 2; 3; 4]]    -- [15, 2.5]
 | `or a b` | `Bool -> Bool -> Bool` | logical or (short-circuits: if `a` is `True`, `b` is not evaluated) |
 | `not b` | `Bool -> Bool` | logical not |
 
+**Ordering**
+
+| Name | Type | Description |
+|------|------|-------------|
+| `Ordering` | type | `Less \| Equal \| Greater`, the result of a three-way comparison |
+| `compare a b` | `Number -> Number -> Ordering` | how `b` compares to `a`: `Less` if `b < a`, `Greater` if `b > a`, else `Equal` (threshold first, like `lt`) |
+
+`compare` is overloaded by the ordered types of other modules (`text.compare`,
+`bigint.compare`, `bigfloat.compare`), and `on compare f` compares by a key of
+any of them ([§15](#comparator-convention)).
+
 For more than two branches, chain `if` with the left pipe: each `if` takes the
 rest of the chain as its else branch, so
 
@@ -1136,7 +1169,7 @@ be a `Maybe`, wrap the branches and end with `None`:
 removed: the shape of each argument depended on the *value* of the one before
 it — `else` was the number `2` — so nothing about a call said how many branches
 it had, and a mis-stepped chain failed somewhere else entirely. `maybe.elseWhen`,
-which chained after `maybe.when` and was closed by `maybe.default`, was removed
+which chained after `maybe.when` and was closed by `maybe.default` (now `withDefault`), was removed
 in 1.2 for the `if` chain: it built and unwrapped a `Maybe` at every step, for
 no gain in clarity.
 
@@ -1164,8 +1197,11 @@ directly — `{ None -> …, Some x -> … }` — or use the functions below.
 | `orElse other m` | `Maybe a -> Maybe a -> Maybe a` | `m` if it is `Some`, otherwise `other` |
 | `when cond x` | `Bool -> a -> Maybe a` | `Some x` if `cond` holds, `None` otherwise |
 | `value! m` | `Maybe a -> a` | the wrapped value; crashes on `None` |
-| `default def m` | `a -> Maybe a -> a` | the wrapped value, or `def` if `None` |
-| `mapDefault def f m` | `a -> (b -> a) -> Maybe b -> a` | `f` applied to the wrapped value, or `def` if `None` |
+| `withDefault def m` | `a -> Maybe a -> a` | the wrapped value, or `def` if `None` |
+| `fold def f m` | `b -> (a -> b) -> Maybe a -> b` | `f` applied to the wrapped value, or `def` if `None` |
+| `toList m` | `Maybe a -> List a` | `[x]` for `Some x`, `[]` for `None` |
+| `fromList l` | `List a -> Maybe a` | `Some` first element of `l`, or `None` if it is empty |
+| `cat ms` | `List (Maybe a) -> List a` | the values of the `Some`s, in order |
 
 ```
 import core, maybe in
@@ -1178,9 +1214,30 @@ in
 show [
   maybe.fmap (mul 2) (safeDivide 10 5),   -- Some 4
   maybe.fmap (mul 2) (safeDivide 10 0),   -- None
-  maybe.default 0 (safeDivide 10 0)       -- 0
+  maybe.withDefault 0 (safeDivide 10 0)       -- 0
 ]
 ```
+
+---
+
+#### `result` — outcomes with a reason
+
+`type Result a e = Ok a | Err e`: `Ok x` holds a value, `Err e` the reason the
+operation failed. `Maybe` is for plain absence; a `Result` says why
+(`json.parse` returns the offset and the reason). The names follow `maybe`'s and
+overload them by type.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `isOk r`, `isErr r` | `Result a e -> Bool` | which one it is |
+| `fmap f r` | `(a -> b) -> Result a e -> Result b e` | `f` applied to the value; `Err` passes through |
+| `mapErr f r` | `(e -> f) -> Result a e -> Result a f` | `f` applied to the reason; `Ok` passes through |
+| `andThen f r` | `(a -> Result b e) -> Result a e -> Result b e` | chains steps that may each fail; the first `Err` passes through |
+| `withDefault def r` | `a -> Result a e -> a` | the value, or `def` for `Err` |
+| `fold onErr onOk r` | `(e -> b) -> (a -> b) -> Result a e -> b` | one function for each case |
+| `toMaybe r` | `Result a e -> Maybe a` | `Some` value, or `None` (the reason is dropped) |
+| `fromMaybe e m` | `e -> Maybe a -> Result a e` | `Ok` of the value, or `Err e` for `None` |
+| `value! r` | `Result a String -> a` | the value; crashes with the reason for `Err` |
 
 ---
 
@@ -1214,6 +1271,8 @@ This module adds the derived operations.
 | `factorial n` | `Number -> Number` | `n!` for non-negative integer `n` |
 | `digitsBase b n` | `Number -> Number -> List Number` | digits of non-negative integer `n` in base `b`, most significant first (`digitsBase 2 6 = [1; 1; 0]`, `digitsBase 16 255 = [15; 15]`) |
 | `digits n` | `Number -> List Number` | decimal digits of non-negative integer `n` as a list, `digitsBase 10` (`digits 123 = [1; 2; 3]`, `digits 0 = [0]`) |
+| `divMod d n` | `Number -> Number -> [Number, Number]` | `[div d n, mod d n]`, threshold first like `div` |
+| `isqrt n` | `Number -> Number` | the largest integer whose square is at most `n` (exact, where `floor (sqrt n)` can be off by one for large `n`); `0` for `n < 0` |
 
 ---
 
@@ -1227,8 +1286,6 @@ List Number`, which the builtin module declares
 
 | Name | Type | Description |
 |------|------|-------------|
-| `emptyList` | `List a` | the empty list, `[]` |
-| `cons h t` | `a -> List a -> List a` | a new cons cell with head `h` and tail `t` — `List h t` as a function |
 | `singleton x` | `a -> List a` | the one-element list `[x]` |
 | `replicate n x` | `Number -> a -> List a` | a list of `n` copies of `x` |
 | `range a b` | `Number -> Number -> List Number` | `[a; a+1; …; b-1]` — half-open, `b` excluded |
@@ -1240,6 +1297,7 @@ List Number`, which the builtin module declares
 |------|------|-------------|
 | `isEmpty l` | `List a -> Bool` | `True` if `l` is the empty list |
 | `length l` | `List a -> Number` | number of elements |
+| `size l` | `List a -> Number` | `length`, under the name every container shares |
 | `contains e l` | `a -> List a -> Bool` | `True` if `e` occurs in `l` (structural equality) |
 | `lookup key l` | `a -> List [a, b] -> Maybe b` | search an association list `[[k1, v1]; …]`; `Some v` for the first matching key, or `None` |
 
@@ -1336,7 +1394,7 @@ partial ([§11](#partial-functions-the--mark)).
 | `dropWhile p l` | `(a -> Bool) -> List a -> List a` | what remains after that prefix |
 | `span p l` | `(a -> Bool) -> List a -> [List a, List a]` | `[prefix for which p holds, rest]` |
 | `splitAt n l` | `Number -> List a -> [List a, List a]` | `[first n elements, rest]` — `span` by index |
-| `splitEqual n l` | `Number -> List a -> List (List a)` | split `l` into consecutive sublists of length `n` (the last may be shorter) |
+| `chunksOf n l` | `Number -> List a -> List (List a)` | split `l` into consecutive sublists of length `n` (the last may be shorter) |
 | `tails l` | `List a -> List (List a)` | all successive suffixes: `[l; tail l; …; []]` |
 | `inits l` | `List a -> List (List a)` | all successive prefixes: `[[]; …; init l; l]` |
 | `spans l` | `List a -> List [List a, List a]` | `inits` zipped with `tails` — `[prefix, suffix]` at every split point; used to search for substrings |
@@ -1389,8 +1447,20 @@ These work on any list; on strings they are the usual text operations.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `sortWith f l` | `(a -> a -> Bool) -> List a -> List a` | quicksort; `f pivot elem = 1` if `elem` belongs before `pivot` |
-| `sort l` | `List Number -> List Number` | ascending sort using the builtin `lt`; numbers only — for strings use `text.sortStrings` |
+| `sortBy cmp l` | `(a -> a -> Ordering) -> List a -> List a` | ascending under `cmp`, a comparator in the style of `compare`; stable (elements that compare `Equal` keep their order); a bottom-up merge sort, O(n log n) in every case, and lazy: `sortBy cmp l > head` costs O(n) |
+| `sort l` | `List Number -> List Number` | `sortBy compare` on numbers (`text.sort` on strings) |
+| `sortOn key l` | `(a -> Number) -> List a -> List a` | ascending by a numeric key, computed once per element; stable. For a key of another ordered type, `sortBy (on compare key)` |
+| `maximumBy cmp l`, `minimumBy cmp l` | `(a -> a -> Ordering) -> List a -> Maybe a` | the largest / smallest element under `cmp` (the first of equals), or `None` |
+| `maximumBy! cmp l`, `minimumBy! cmp l` | `(a -> a -> Ordering) -> List a -> a` | the same, crashing on `[]` |
+
+```
+import core, list, text in
+show [
+  sortBy (flip compare) [3; 1; 2],                     -- [3; 2; 1]
+  sortOn length ["ccc"; "a"; "bb"] > map length,       -- [1; 2; 3]
+  text.sort ["pear"; "fig"] > map length               -- [3; 4]: "fig" first
+]
+```
 
 **Infinite lists**
 
@@ -1447,75 +1517,70 @@ show [
 
 ---
 
-#### `heap` — purely functional priority queues (leftist heaps)
+#### `heap` — priority queues (leftist heaps)
 
-Provides O(log n) insertion, merging, and popping.
+A heap carries its comparator, in the style of `compare`, and keeps the element
+that comes first under it at the top: `heap.empty compare` is a min-heap of
+numbers, `heap.empty (flip compare)` a max-heap, `heap.empty (on compare
+first)` orders pairs by their first field. Equal elements are not kept in any
+particular order. `insert`, `pop` and `union` are O(log n); `top` is O(1).
 
-`type Heap a = Leaf | Node Number a (Heap a) (Heap a)`: a node holds its rank,
-its value and its two sub-heaps.
-
-**Comparator semantics:** `cmp a b = True` means `a` beats `b` (goes to root).
-- `cmp = lt` → **max-heap** (largest at root): `lt a b = True` when `b < a`, so `a` wins when `a > b`.
-- `cmp = gt` → **min-heap** (smallest at root).
-
-Use `sortAsc` / `sortDesc` for sorting without reasoning about the comparator.
+`type Heap a = Heap (a -> a -> Ordering) (HeapTree a)`, over a leftist tree
+`type HeapTree a = Leaf | Node Number a (HeapTree a) (HeapTree a)`. Go through
+the functions below rather than the constructors.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `emptyHeap` | `Heap a` | the empty heap |
-| `isEmpty h` | `Heap a -> Bool` | `True` if `h` is empty |
-| `singleton x` | `a -> Heap a` | a heap containing only `x` |
-| `merge cmp h1 h2` | `(a -> a -> Bool) -> Heap a -> Heap a -> Heap a` | merge two heaps (O(log n)) |
-| `insert cmp x h` | `(a -> a -> Bool) -> a -> Heap a -> Heap a` | insert `x` into `h` (O(log n)) |
-| `top h` | `Heap a -> Maybe a` | `Some` root element, or `None` if empty |
-| `top! h` | `Heap a -> a` | the root element; crashes on an empty heap |
-| `pop cmp h` | `(a -> a -> Bool) -> Heap a -> Maybe (Heap a)` | `Some` heap without its root (O(log n)), or `None` if empty |
-| `pop! cmp h` | `(a -> a -> Bool) -> Heap a -> Heap a` | the heap without its root; crashes on an empty heap |
-| `fromList cmp l` | `(a -> a -> Bool) -> List a -> Heap a` | build a heap from a list |
-| `toList cmp h` | `(a -> a -> Bool) -> Heap a -> List a` | extract elements in comparator order (largest-first for `lt`, smallest-first for `gt`) |
-| `sortBy cmp l` | `(a -> a -> Bool) -> List a -> List a` | heapsort using the provided comparator |
-| `sortAsc l` | `List Number -> List Number` | sort ascending (smallest first); equivalent to `list.sort` |
-| `sortDesc l` | `List Number -> List Number` | sort descending (largest first) |
+| `empty cmp` | `(a -> a -> Ordering) -> Heap a` | the empty heap ordered by `cmp` |
+| `fromList cmp l` | `(a -> a -> Ordering) -> List a -> Heap a` | the elements of a finite list |
+| `toList h` | `Heap a -> List a` | the elements, first first (O(n log n)) |
+| `isEmpty h`, `size h` | `Heap a -> Bool`, `Heap a -> Number` | inspection (`size` is O(n)) |
+| `insert x h` | `a -> Heap a -> Heap a` | `h` with `x` added |
+| `top h` | `Heap a -> Maybe a` | `Some` first element, or `None` if empty |
+| `pop h` | `Heap a -> Maybe (Heap a)` | `Some` heap without its first element, or `None` |
+| `uncons h` | `Heap a -> Maybe [a, Heap a]` | `top` and `pop` in one step |
+| `top! h`, `pop! h` | `Heap a -> a`, `Heap a -> Heap a` | the same, crashing on an empty heap |
+| `union h1 h2` | `Heap a -> Heap a -> Heap a` | the elements of both, ordered by `h1`'s comparator |
+
+```
+import core, list, maybe, heap in
+let tasks = heap.fromList (on compare first) [[3, "write"]; [1, "plan"]; [2, "test"]] in
+show (heap.toList tasks > map first)                  -- [1; 2; 3]
+```
 
 ---
 
 #### `table` — association lists
 
-A *table* is a list of `[key, value]` pairs: `alias Table k v = List [k, v]`. Keys are compared with `equal` (structural equality). All key-based operations use the **first match**, so prepending a new entry for a key naturally shadows any existing entry — this is the standard association-list model.
-
-Because a table is just a list, all `list` functions work on it directly. This module adds the semantic wrappers.
+A *table* is a list of `[key, value]` pairs in a type of its own,
+`type Table k v = Table (List [k, v])`; `fromList` and `toList` convert. Keys
+are compared with `equal` (structural equality); lookups use the first entry for
+a key, and `set` replaces every entry for its key. Every operation is O(n):
+`hashmap` shares these names, for many keys.
 
 | Name | Type | Description |
 |------|------|-------------|
 | `empty` | `Table k v` | the empty table |
 | `singleton k v` | `k -> v -> Table k v` | single-entry table |
-| `fromList pairs` | `List [k, v] -> Table k v` | treat a list of `[k, v]` pairs as a table (identity; documents intent) |
-| `toList t` | `Table k v -> List [k, v]` | convert a table to a list of `[k, v]` pairs (identity) |
+| `fromList pairs`, `toList t` | `List [k, v] -> Table k v`, `Table k v -> List [k, v]` | conversion; the first pair for a key is the one `get` finds |
+| `isEmpty t`, `size t` | `Table k v -> Bool`, `Table k v -> Number` | inspection |
 | `get k t` | `k -> Table k v -> Maybe v` | `Some v` for the first entry with key `k`, or `None` |
 | `getOr def k t` | `v -> k -> Table k v -> v` | value for key `k`, or `def` if absent |
-| `containsKey k t` | `k -> Table k v -> Bool` | `True` if any entry has key `k` |
-| `containsValue v t` | `v -> Table k v -> Bool` | `True` if any entry has value `v` |
-| `set k v t` | `k -> v -> Table k v -> Table k v` | upsert: remove all entries for `k`, prepend `[k, v]`; O(n) |
-| `remove k t` | `k -> Table k v -> Table k v` | remove all entries for key `k` |
-| `update k f t` | `k -> (v -> v) -> Table k v -> Table k v` | apply `f` to the value for `k` if present; no-op if absent |
-| `updateOr k f def t` | `k -> (v -> v) -> v -> Table k v -> Table k v` | apply `f` if `k` is present; set `k` to `def` if absent |
-| `keys t` | `Table k v -> List k` | list of all keys, in order |
-| `values t` | `Table k v -> List v` | list of all values, in order |
-| `mapValues f t` | `(v -> w) -> Table k v -> Table k w` | apply `f` to each value, leaving keys unchanged |
-| `filterByKey p t` | `(k -> Bool) -> Table k v -> Table k v` | keep only entries where `p k` holds |
-| `filterByValue p t` | `(v -> Bool) -> Table k v -> Table k v` | keep only entries where `p v` holds |
-| `merge t1 t2` | `Table k v -> Table k v -> Table k v` | left-biased union: for duplicate keys, `t1`'s entry is found first |
+| `hasKey k t`, `hasValue v t` | `k -> Table k v -> Bool`, `v -> Table k v -> Bool` | membership |
+| `set k v t` | `k -> v -> Table k v -> Table k v` | `k` bound to `v`, in front, and no other entry for `k` |
+| `remove k t` | `k -> Table k v -> Table k v` | without the entries for `k` |
+| `update k f t` | `k -> (v -> v) -> Table k v -> Table k v` | `f` applied to the value for `k`; no-op if absent |
+| `updateOr k f def t` | `k -> (v -> v) -> v -> Table k v -> Table k v` | `f` applied if `k` is present; `k` set to `def` if absent |
+| `keys t`, `values t` | `Table k v -> List k`, `Table k v -> List v` | in order |
+| `mapValues f t` | `(v -> w) -> Table k v -> Table k w` | `f` applied to every value |
+| `filterByKey p t`, `filterByValue p t` | `(k -> Bool) -> Table k v -> Table k v`, … | the entries whose key (value) satisfies `p` |
+| `union t1 t2` | `Table k v -> Table k v -> Table k v` | the entries of both, `t1`'s first; for a key in both, `t1`'s value |
 
 ```
 import table in
-let t = table.empty
-      > table.set "x" 10
-      > table.set "y" 20
-in
-show [table.get "x" t, table.getOr 0 "z" t]   -- [Some 10, 0]
+let t = table.fromList [["x", 10]; ["y", 20]] > table.set "z" 30 in
+show [table.get "x" t, table.getOr 0 "w" t, table.size t]   -- [Some 10, 0, 3]
 ```
-
-> **Syntax note.** A table literal with a single entry is `[["key", val]]`: the outer brackets hold one element, so they make a list. Several entries are separated by `;`: `[["a", 1]; ["b", 2]]`.
 
 ---
 
@@ -1532,6 +1597,9 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 | `empty` | `HashMap k v` | the empty hashmap |
 | `singleton k v` | `k -> v -> HashMap k v` | single-entry hashmap |
 | `fromList pairs` | `List [k, v] -> HashMap k v` | build a hashmap from a finite list of `[k, v]` pairs; for a repeated key the last pair wins (unlike `table`, where the first does) |
+| `toList m` | `HashMap k v -> List [k, v]` | all `[k, v]` pairs, in hash order |
+| `isEmpty m`, `size m` | `HashMap k v -> Bool`, `HashMap k v -> Number` | inspection (`size` is O(n)) |
+| `hasKey k m` | `k -> HashMap k v -> Bool` | `True` if `k` is present; O(log n) |
 | `get k m` | `k -> HashMap k v -> Maybe v` | `Some v` if `k` is present, `None` otherwise; O(log n) |
 | `getOr def k m` | `v -> k -> HashMap k v -> v` | value for `k`, or `def` if absent; O(log n) |
 | `set k v m` | `k -> v -> HashMap k v -> HashMap k v` | insert or replace the entry for `k`; O(log n) |
@@ -1540,7 +1608,8 @@ Use `hashmap` instead of `table` when the number of entries is large enough that
 | `updateOr k f def m` | `k -> (v -> v) -> v -> HashMap k v -> HashMap k v` | apply `f` if `k` is present; insert `def` if absent; O(log n) |
 | `keys m` | `HashMap k v -> List k` | all keys in hash order |
 | `values m` | `HashMap k v -> List v` | all values in hash order |
-| `keyValues m` | `HashMap k v -> List [k, v]` | all `[k, v]` pairs in hash order |
+| `mapValues f m` | `(v -> w) -> HashMap k v -> HashMap k w` | `f` applied to every value |
+| `union m1 m2` | `HashMap k v -> HashMap k v -> HashMap k v` | the entries of both; for a key in both, `m1`'s value |
 
 ```
 import hashmap in
@@ -1551,16 +1620,13 @@ in
 show [hashmap.get "x" m, hashmap.getOr 0 "z" m]   -- [Some 10, 0]
 ```
 
-**`hashmap` and `table` are not drop-in replacements for one another.** They
-share eleven names with the same meaning (`empty`, `singleton`, `get`, `getOr`,
-`set`, `remove`, `update`, `updateOr`, `keys`, `values`, `fromList`), but:
-
-- The pairs-as-a-list operation is `table.toList` and `hashmap.keyValues`. The
-  names differ because the operations do: a table *is* a list of pairs, so
-  `toList` is the identity, while `keyValues` walks a tree.
-- `containsKey`, `containsValue`, `mapValues`, `filterByKey`, `filterByValue`
-  and `merge` exist only for `table`. On a hashmap, go through `keyValues` and
-  rebuild with `fromList`.
+**`hashmap` and `table` share their interface** (`empty`, `singleton`,
+`fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `hasKey`, `set`,
+`remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), so
+switching one for the other is a change of import. Two differences remain: a
+table keeps its entries in order and finds the *first* pair for a repeated key
+in `fromList`, a hashmap uses hash order and keeps the *last*; and
+`hasValue`, `filterByKey` and `filterByValue` are `table`'s only.
 
 ---
 
@@ -1572,8 +1638,7 @@ cost one `hash` and an expected O(log n) walk. Elements are compared with
 `equal`; any value without a function in it can be an element. `toList` gives
 them in hash order.
 
-`singleton`, `isEmpty` and `remove` are also `list`'s, so the module is best
-used qualified. `set.fromList *> set.toList` is the O(n log n) way to the
+`set.fromList *> set.toList` is the O(n log n) way to the
 distinct elements of a finite list; `list.nub` is lazy and keeps the order, but
 is O(n²).
 
@@ -1608,15 +1673,15 @@ value and the sum of two of them are exactly representable in the float64 a
 Thunky number is, so the results are exact. Every operation takes and returns a
 value in `[0, 2^32)`; use `wrap` to bring anything else into range.
 
-The names are prefixed with `b` because an unqualified import would otherwise
-put `and`, `or` and `not` beside `core`'s logical operations of the same name.
+`and`, `or` and `not` overload `core`'s logical operations by type: on
+numbers they are bitwise, on `Bool`s logical.
 
 | Name | Type | Description |
 |------|------|-------------|
 | `width`, `size`, `maxValue` | `Number` | `32`, `2^32`, `2^32 - 1` |
 | `wrap n` | `Number -> Number` | bring any integer into `[0, 2^32)` by two's-complement wrapping |
-| `bAnd a b`, `bOr a b`, `bXor a b` | `Number -> Number -> Number` | the binary logical operations |
-| `bNot n` | `Number -> Number` | one's complement within 32 bits |
+| `and a b`, `or a b`, `xor a b` | `Number -> Number -> Number` | the bitwise logical operations |
+| `not n` | `Number -> Number` | one's complement within 32 bits |
 | `shiftLeft k n`, `shiftRight k n` | `Number -> Number -> Number` | shift by `k`; left shifts drop bits past bit 31 |
 | `rotateLeft k n`, `rotateRight k n` | `Number -> Number -> Number` | rotate by `k` |
 | `bitAt k n` | `Number -> Number -> Number` | bit `k` (0 is least significant) as `0` or `1` |
@@ -1628,15 +1693,21 @@ put `and`, `or` and `not` beside `core`'s logical operations of the same name.
 
 ```
 import bit in
-show [bit.bXor 12 10, bit.popCount 255, bit.toHex 3735928559]
+show [bit.xor 12 10, bit.popCount 255, bit.toHex 3735928559]
 ```
 
 ---
 
-#### `big` — arbitrary-precision integers and floats
+#### `bigint` and `bigfloat` — arbitrary-precision integers and floats
 
 A Thunky number is a float64: exact for integers to 2^53, and 53 bits of
-significand. This module lifts both limits.
+significand. `bigint` lifts the first limit, `bigfloat` (built on it) the
+second.
+
+The operations have the plain names (`add`, `mul`, `compare`, `toString`, …),
+overloading the builtins and each other by type: `add a b` on two `BigInt`s is
+`bigint.add`. A number literal is a `Number`, so mixing needs a conversion:
+`n > add (bigint.fromNumber 1)`. They read well qualified too, as below.
 
 An **integer** is `type BigInt = BigInt Number (List Number)`: a sign (1 or
 -1) and a magnitude, a little-endian list of 32-bit limbs; zero is
@@ -1646,9 +1717,9 @@ mantissa, exponent and precision, meaning `mantissa * 2^exponent` held to
 consulting a global setting. Results are truncated toward zero.
 
 The non-commutative operations put the operand first and the value last —
-`intSub k n` is `n - k`, `intMod d n` is `n mod d`, `intPow e b` is `b^e` — for
+`bigint.sub k n` is `n - k`, `bigint.mod d n` is `n mod d`, `bigint.pow e b` is `b^e` — for
 the same reason the `sub`, `div`, `mod` and `pow` builtins do: it is the order
-that makes partial application and piping work. `n > intMod m` reduces n; had
+that makes partial application and piping work. `n > bigint.mod m` reduces n; had
 the library used mathematical order it would silently have reduced m by n.
 
 Base 2^32 is the largest that keeps a limb, and the sum of two limbs, exactly
@@ -1664,33 +1735,33 @@ makes the estimate safe rather than hopeful.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `intZero`, `intOne` | `BigInt` | constants |
-| `intFromNumber n`, `intFromString s` | `Number -> BigInt`, `String -> BigInt` | conversion in; exact below 2^53 for a number |
-| `intToString n`, `intToNumber n`, `intDigits n` | `BigInt -> String`, `BigInt -> Number`, `BigInt -> List Number` | conversion out (`intDigits` is decimal, most significant first) |
-| `intAdd a b`, `intMul a b` | `BigInt -> BigInt -> BigInt` | arithmetic |
-| `intSub k n` | `BigInt -> BigInt -> BigInt` | `n - k` |
-| `intMulSmall k n` | `Number -> BigInt -> BigInt` | multiply by a plain number, cheaper than a full multiply |
-| `intDivMod d n`, `intDiv d n`, `intMod d n` | `BigInt -> BigInt -> [BigInt, BigInt]`, `BigInt -> BigInt -> BigInt` | truncating division of `n` by `d` (schoolbook, one pass per limb); the remainder takes the sign of `n` |
-| `intPow e b` | `Number -> BigInt -> BigInt` | `b^e` by squaring, non-negative `e` |
-| `intPowMod m e b` | `BigInt -> Number -> BigInt -> BigInt` | `b^e mod m` for a plain-number `e`, reducing at every step so the operands stay the size of `m` |
-| `intPowModBig m e b` | `BigInt -> BigInt -> BigInt -> BigInt` | the same with `e` an arbitrary-precision integer — a plain `e` cannot exceed 2^53 |
-| `intNegate n`, `intAbs n`, `intSign n`, `intIsZero n` | `BigInt -> BigInt`, `BigInt -> Number`, `BigInt -> Bool` | sign handling |
-| `intCompare a b` | `BigInt -> BigInt -> Number` | `-1`, `0` or `1` as `a` is less than, equal to, or greater than `b` |
-| `intLt t n`, `intLte t n`, `intGt t n`, `intGte t n` | `BigInt -> BigInt -> Bool` | threshold-first predicates, like the builtins |
-| `floatFromNumber p n`, `floatFromInt p n` | `Number -> Number -> BigFloat`, `Number -> BigInt -> BigFloat` | build at precision `p` (bits) |
-| `floatWithPrecision p x` | `Number -> BigFloat -> BigFloat` | the same value carried at another precision |
-| `floatAdd a b`, `floatMul a b` | `BigFloat -> BigFloat -> BigFloat` | arithmetic; the result takes the larger precision |
-| `floatSub k x`, `floatDiv d x` | `BigFloat -> BigFloat -> BigFloat` | `x - k` and `x / d` |
-| `floatNegate x`, `floatIsZero x`, `floatCompare a b` | `BigFloat -> BigFloat`, `BigFloat -> Bool`, `BigFloat -> BigFloat -> Number` | as for integers |
-| `floatLt t x`, `floatLte t x`, `floatGt t x`, `floatGte t x` | `BigFloat -> BigFloat -> Bool` | threshold-first predicates |
-| `floatSqrt x` | `BigFloat -> BigFloat` | Newton's method to the working precision |
-| `floatToString digits x` | `Number -> BigFloat -> String` | decimal rendering with that many places, truncated |
+| `bigint.zero`, `bigint.one` | `BigInt` | constants |
+| `bigint.fromNumber n`, `bigint.fromString s` | `Number -> BigInt`, `String -> BigInt` | conversion in; exact below 2^53 for a number |
+| `bigint.toString n`, `bigint.toNumber n`, `bigint.digits n` | `BigInt -> String`, `BigInt -> Number`, `BigInt -> List Number` | conversion out (`bigint.digits` is decimal, most significant first) |
+| `bigint.add a b`, `bigint.mul a b` | `BigInt -> BigInt -> BigInt` | arithmetic |
+| `bigint.sub k n` | `BigInt -> BigInt -> BigInt` | `n - k` |
+| `bigint.mulSmall k n` | `Number -> BigInt -> BigInt` | multiply by a plain number, cheaper than a full multiply |
+| `bigint.divMod d n`, `bigint.div d n`, `bigint.mod d n` | `BigInt -> BigInt -> [BigInt, BigInt]`, `BigInt -> BigInt -> BigInt` | truncating division of `n` by `d` (schoolbook, one pass per limb); the remainder takes the sign of `n` |
+| `bigint.pow e b` | `Number -> BigInt -> BigInt` | `b^e` by squaring, non-negative `e` |
+| `bigint.powMod m e b` | `BigInt -> Number -> BigInt -> BigInt` | `b^e mod m` for a plain-number `e`, reducing at every step so the operands stay the size of `m` |
+| `bigint.powModBig m e b` | `BigInt -> BigInt -> BigInt -> BigInt` | the same with `e` an arbitrary-precision integer — a plain `e` cannot exceed 2^53 |
+| `bigint.negate n`, `bigint.abs n`, `bigint.sign n`, `bigint.isZero n` | `BigInt -> BigInt`, `BigInt -> Number`, `BigInt -> Bool` | sign handling |
+| `bigint.compare a b` | `BigInt -> BigInt -> Ordering` | how `b` compares to `a`, like `core.compare` |
+| `bigint.lt t n`, `bigint.lte t n`, `bigint.gt t n`, `bigint.gte t n` | `BigInt -> BigInt -> Bool` | threshold-first predicates, like the builtins |
+| `bigfloat.fromNumber p n`, `bigfloat.fromInt p n` | `Number -> Number -> BigFloat`, `Number -> BigInt -> BigFloat` | build at precision `p` (bits) |
+| `bigfloat.withPrecision p x` | `Number -> BigFloat -> BigFloat` | the same value carried at another precision |
+| `bigfloat.add a b`, `bigfloat.mul a b` | `BigFloat -> BigFloat -> BigFloat` | arithmetic; the result takes the larger precision |
+| `bigfloat.sub k x`, `bigfloat.div d x` | `BigFloat -> BigFloat -> BigFloat` | `x - k` and `x / d` |
+| `bigfloat.negate x`, `bigfloat.isZero x`, `bigfloat.compare a b` | `BigFloat -> BigFloat`, `BigFloat -> Bool`, `BigFloat -> BigFloat -> Ordering` | as for integers |
+| `bigfloat.lt t x`, `bigfloat.lte t x`, `bigfloat.gt t x`, `bigfloat.gte t x` | `BigFloat -> BigFloat -> Bool` | threshold-first predicates |
+| `bigfloat.sqrt x` | `BigFloat -> BigFloat` | Newton's method to the working precision |
+| `bigfloat.toString digits x` | `Number -> BigFloat -> String` | decimal rendering with that many places, truncated |
 
 ```
-import big, text in
+import bigint, bigfloat, text in
 [
-  big.intToString (big.intPow 100 (big.intFromNumber 2));
-  big.floatToString 20 (big.floatSqrt (big.floatFromNumber 200 2))
+  bigint.toString (bigint.pow 100 (bigint.fromNumber 2));
+  bigfloat.toString 20 (bigfloat.sqrt (bigfloat.fromNumber 200 2))
 ] > text.writeList
 ```
 
@@ -1724,10 +1795,10 @@ hands the pairs to the `table` module.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `parse text` | `String -> Maybe Json` | `Some value`, or `None` if the document is not valid JSON |
+| `parse text` | `String -> Result Json String` | `Ok value`, or `Err` with the offset and reason of the first error |
+| `parse! text` | `String -> Json` | the document; crashes with `parse`'s reason if it is not valid JSON |
 | `stringify value` | `Json -> String` | compact text |
 | `stringifyPretty indent value` | `Number -> Json -> String` | one member or element per line, indented |
-| `typeOf value` | `Json -> String` | `"null"`, `"bool"`, `"number"`, `"string"`, `"array"` or `"object"` |
 | `isNull value` | `Json -> Bool` | |
 | `get key value` | `String -> Json -> Maybe Json` | an object member, or `None` |
 | `at index value` | `Number -> Json -> Maybe Json` | an array element, or `None` |
@@ -1735,13 +1806,11 @@ hands the pairs to the `table` module.
 | `asNumber`, `asString`, `asBool`, `asArray`, `asObject` | `Json -> Maybe Number`, … | extract, or `None` on a type mismatch |
 | `toTable value` | `Json -> Table String Json` | an object's pairs as a `table` |
 
-`parse` reports failure as `None` without a location: locating an error would
-mean threading a position through every parser, which is deliberately not done
-yet.
-
 ```
-import json, maybe in
-json.parse '{"a":[1,2]}' > maybe.value! > json.stringifyPretty 2 > write
+import core, list, json, result in
+[json.parse '{"a":[1, 2]}' > result.fmap (json.stringifyPretty 2);
+ json.parse '{"a":[1, 2}' > result.fmap json.stringify]
+> map (result.fold id id) > map write > eval
 ```
 
 ---
@@ -1816,30 +1885,25 @@ All functions below take a Unicode code point (an integer, as found in a Thunky 
 | `digitToInt c` | `Number -> Number` | digit character → integer (`char '5'` → `5`) |
 | `intToDigit n` | `Number -> Number` | integer → digit character (`5` → `char '5'`) |
 
-**Parsing**
+**Numbers**
 
 | Name | Type | Description |
 |------|------|-------------|
-| `stringToInt s` | `String -> Number` | parse a decimal integer string (optional leading `'-'`) |
-| `stringToFloat s` | `String -> Number` | parse a decimal float string (optional `'-'` and `'.'`) |
+| `toNumber s` | `String -> Maybe Number` | `Some` number written in `s`, or `None` if `s` is not exactly one decimal number: an optional sign, digits, optionally a fraction (`.` and digits) and an exponent (`e`/`E`, optional sign, digits). Nothing else is accepted, not even surrounding spaces |
+| `toNumber! s` | `String -> Number` | the same, crashing (and quoting `s`) if it is not a number |
 
-`stringToInt` and `stringToFloat` do no validation — non-digit characters produce
-wrong results silently.
+The digits are read as one integer and scaled by a power of ten once, so
+`toNumber "2.0025"` is the same number as the literal `2.0025`.
 
 **Ordering**
 
 | Name | Type | Description |
 |------|------|-------------|
-| `ltString a b` | `String -> String -> Bool` | `True` if `b` sorts strictly before `a` lexicographically (threshold-first, like the numeric `lt`) |
-| `gtString a b` | `String -> String -> Bool` | `True` if `b` sorts strictly after `a` |
-| `sortStrings l` | `List String -> List String` | the strings of `l` in ascending lexicographic order |
+| `compare a b` | `String -> String -> Ordering` | how string `b` compares to `a`, code point by code point; overloads `core.compare` |
+| `sort l` | `List String -> List String` | ascending; overloads `list.sort` |
 
-The builtin comparators are numeric, so `list.sort` cannot order strings; use
-`text.sortStrings` (or `list.sortWith text.ltString`). Comparison is code point
-by code point, so uppercase sorts before lowercase, and a string sorts before
-any string that extends it (`"ab"` before `"abc"`). The `String` suffix is
-descriptive: named `lt`/`gt`/`sort`, they would be overloads of the numeric
-builtins and `list.sort`, resolvable by type but harder to read.
+Comparison is code point by code point, so uppercase sorts before lowercase,
+and a string sorts before any string that extends it (`"ab"` before `"abc"`).
 
 ```
 import text, list in
@@ -1851,7 +1915,7 @@ eval < map write [
 
 ```
 import list, text in
-show [text.stringToInt "123", list.split "," "one,two,three"]
+show [text.toNumber "123", text.toNumber "12x", list.split "," "one,two,three" > length]
 ```
 
 **Output**

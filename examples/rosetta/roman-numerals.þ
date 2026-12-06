@@ -20,7 +20,7 @@ let
 
 	letterValue = c -> table
 		> find ([value, symbol] -> and (eq 1 (length symbol)) (eq c (head! symbol)))
-		> maybe.mapDefault 0 first,
+		> maybe.fold 0 first,
 
 	-- A letter counts negative when a larger one follows it: IX is -1 + 10.
 	decode = roman -> let values = map letterValue roman in

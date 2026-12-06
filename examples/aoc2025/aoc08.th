@@ -31,7 +31,7 @@
 --
 -- That single sweep is half a million pairs, and is where the ~17 seconds go.
 
-import math, text, heap, hashmap in
+import core, list, math, text, heap, hashmap in
 
 let
 	connections = 1000,
@@ -41,7 +41,7 @@ let
 		_ -> crash "a box is three coordinates"
 	},
 
-	boxes = stdin > lines > map (split "," *> map stringToInt *> position),
+	boxes = stdin > lines > map (split "," *> map toNumber! *> position),
 
 	distance = [ax, ay, az] -> [bx, by, bz] ->
 		let dx = sub ax bx, dy = sub ay by, dz = sub az bz in
@@ -50,14 +50,14 @@ let
 	-- a distance no pair can reach, so the heap can start out full: every pair is
 	-- then a single comparison against the worst of the thousand kept, and no
 	-- count of how many are in there has to be carried around
-	beyond = boxes > flatMap ([x, y, z] -> [x; y; z]) > maximum > (m -> succ (mul 3 (mul m m))),
+	beyond = boxes > flatMap ([x, y, z] -> [x; y; z]) > maximum! > (m -> succ (mul 3 (mul m m))),
 
 	-- keep the k smallest seen so far, the largest of them on top
-	keep = kept -> d -> if (lt (top kept) d) (insert lt d (pop lt kept)) kept,
+	keep = kept -> d -> if (lt (top! kept) d) (insert d (pop! kept)) kept,
 
 	-- Prim: an entry is [distance to the tree, the box in the tree, the box out]
 	weight = [d, from, box] -> d,
-	cheapest = entries -> foldl (b -> e -> if (lt (weight b) (weight e)) e b) (head entries) (tail entries),
+	cheapest = entries -> foldl (b -> e -> if (lt (weight b) (weight e)) e b) (head! entries) (tail! entries),
 
 	-- re-cost one box against the box that just joined, dropping that box from
 	-- the entries and handing the distance just measured to the heap
@@ -73,14 +73,15 @@ let
 				> ([rest, ended] -> [List [d, from, box] rest, ended]))
 	},
 
-	seed = [entries, kept] -> box -> distance (head boxes) box > (d ->
-		[List [d, head boxes, box] entries, keep kept d]),
+	seed = [entries, kept] -> box -> distance (head! boxes) box > (d ->
+		[List [d, head! boxes, box] entries, keep kept d]),
 
-	-- `fromList` is exported by both heap and hashmap, and the later import
-	-- wins the unqualified name, so this one says which it means
-	grown = boxes > tail > foldl seed [[], replicate connections beyond > heap.fromList lt] > grow,
+	-- `fromList` is exported by both heap and hashmap; the type would decide,
+	-- but the qualified name says which one at a glance. `flip compare` puts
+	-- the largest on top.
+	grown = boxes > tail! > foldl seed [[], replicate connections beyond > heap.fromList (flip compare)] > grow,
 	edges = first grown,
-	longestConnection = second grown > top,
+	longestConnection = second grown > top!,
 
 	-- Prim never adds a box before the box it hangs from, so walking its edges
 	-- backwards reaches every child before its parent and a subtree is complete
@@ -92,12 +93,12 @@ let
 			[sizes, List size done]),
 
 	circuits = edges > reverse > foldl cut [hashmap.empty, []]
-		> ([sizes, done] -> List (hashmap.getOr 1 (head boxes) sizes) done),
+		> ([sizes, done] -> List (hashmap.getOr 1 (head! boxes) sizes) done),
 
-	heaviest = edges > foldl (b -> e -> if (lt (weight e) (weight b)) e b) (head edges)
+	heaviest = edges > foldl (b -> e -> if (lt (weight e) (weight b)) e b) (head! edges)
 in
 
 show [
-	circuits > sortDesc > take 3 > product;
+	circuits > sortBy (flip compare) > take 3 > product;
 	heaviest > ([d, [ax, ay, az], [bx, by, bz]] -> mul ax bx)
 ]

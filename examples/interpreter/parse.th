@@ -145,7 +145,7 @@ parseExpr = tokens -> if (atKeyword "let" tokens)
 	(parseLet (advance tokens))
 	(parsePatternSide tokens > andThen (left -> rest ->
 		if (atSymbol "->" rest)
-			(toPattern left > mapDefault
+			(toPattern left > fold
 				(Err "the left of -> is not a pattern" (offsetAt tokens))
 				(pattern -> parseExpr (advance rest) > fmapResult (body ->
 					ELambda [[pattern, body]])))
@@ -394,7 +394,7 @@ parseBraceLambda = tokens -> parseCases tokens > andThen (cases ->
 
 parseCases : List Token -> Result (List [Pattern, Expr]),
 parseCases = tokens -> parsePatternSide tokens > andThen (left -> afterLeft ->
-	toPattern left > mapDefault
+	toPattern left > fold
 		(Err "the left of -> is not a pattern" (offsetAt tokens))
 		(pattern -> expect "->" parseExpr afterLeft > andThen (body -> rest ->
 			if (atSymbol "," rest)

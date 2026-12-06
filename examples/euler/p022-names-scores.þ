@@ -11,7 +11,7 @@ let
 		> split ","
 		> map (filter (c -> neq c dquote))
 		> filter (isEmpty *> not)
-		> sortStrings,
+		> sort,
 
 	alphabeticalValue = name -> name > map (c -> succ (sub (char 'A') c)) > sum
 in

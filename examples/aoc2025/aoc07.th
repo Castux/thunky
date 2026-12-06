@@ -20,16 +20,16 @@
 -- manifold: every split turns one timeline into two, so the answer is one plus
 -- the number of timelines that ever arrive at a splitter.
 
-import math, text in
+import core, list, math, text in
 
 let
 	manifold = stdin > lines,
 
 	-- a single timeline, in the column marked S
-	start = head manifold > map (c -> if (eq (char 'S') c) 1 0),
+	start = head! manifold > map (c -> if (eq (char 'S') c) 1 0),
 
-	shiftRight = row -> prepend [0] (init row),
-	shiftLeft  = row -> append [0] (tail row),
+	shiftRight = row -> prepend [0] (init! row),
+	shiftLeft  = row -> append [0] (tail! row),
 	sum3 = a -> b -> c -> add a (add b c),
 
 	step = [beams, splitters, timelines] -> row ->

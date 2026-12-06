@@ -20,7 +20,7 @@ let
 		> split ","
 		> map (filter (isDigit))
 		> filter (isEmpty *> not)
-		> map stringToInt,
+		> map toNumber!,
 
 	bitAt = k -> n -> mod 2 (div (pow k 2) n),
 

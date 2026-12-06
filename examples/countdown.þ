@@ -96,7 +96,7 @@ let
 	-- first use, so later uses read it back rather than rebuilding it.
 	-- The memo is an association list, so the prelude's `lookup` reads it.
 
-	resultsOf = memo -> subset -> lookup subset memo > default [],
+	resultsOf = memo -> subset -> lookup subset memo > withDefault [],
 
 	resultsFor = memo -> {
 		List x Empty -> [Given x],
@@ -115,7 +115,7 @@ let
 
 	memo = subsets numbers
 		> filter (not <* isEmpty)
-		> sortWith (on lt length)
+		> sortOn length
 		> foldl addSubset [],
 
 	-- Solutions ------------------------------------------------------------
@@ -153,7 +153,7 @@ let
 	solutions = solutionNodes
 		> map solutionToString
 		> nub
-		> sortWith (on lt length),
+		> sortOn length,
 
 	header = format 'reaching %s from %s' [ string target; string numbers ],
 	footer = format '%s solution(s)' [ string (length solutions) ],

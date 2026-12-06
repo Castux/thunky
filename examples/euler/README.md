@@ -81,7 +81,7 @@ does not depend on the order of the digits.
 Problem 14 prints progress as it goes: four minutes of silence is not a
 readable program, and `seq` on a `write` is how a pure fold says where it is.
 
-Problems 13, 16, 20, 25, 29 and 48 use the `big` library for arbitrary-precision
+Problems 13, 16, 20, 25, 29 and 48 use the `bigint` library for arbitrary-precision
 arithmetic, and 12 and 21 use `euler.th` — the local module beside them holding
 the number theory these problems keep needing (`primes`, `factorise`,
 `divisorCount`, `divisorSum`, `totient`, …). Both of those exist because of what

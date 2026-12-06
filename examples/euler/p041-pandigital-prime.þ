@@ -6,14 +6,14 @@
 -- sums are 45 and 36 — so the search starts at seven digits, and only 5040
 -- permutations have to be considered at all.
 
-import list, maybe, math, comb, euler in
+import core, list, maybe, math, comb, euler in
 
 let
 	toNumber = foldl (acc -> d -> add d (mul 10 acc)) 0,
 
 	pandigitalsOfLength = n -> comb.permutations (rangeIncl 1 n)
 		> map toNumber
-		> sortWith gt                      -- largest first
+		> sortBy (flip compare)            -- largest first
 in
 	[7; 4]                                 -- the only lengths whose digit sum is not a multiple of 3
 	> flatMap pandigitalsOfLength

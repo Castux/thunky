@@ -22,7 +22,7 @@
 -- The passes are what cost, not the sweep: the last twenty of them remove fewer
 -- than thirty rolls each and still walk the whole grid.
 
-import math, text in
+import core, list, math, text in
 
 let
 	-- a cell is 1 for a roll and 0 for an empty space, so cells can be summed
@@ -30,13 +30,13 @@ let
 
 	-- l lined up with itself shifted one step each way, combined by f, with pad
 	-- standing in for the elements that fall off either end
-	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (init l)) l (append [pad] (tail l)),
+	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (init! l)) l (append [pad] (tail! l)),
 
 	sum3 = a -> b -> c -> add a (add b c),
 
 	-- the 3x3 total around every cell, the cell itself included
 	neighbourhood = rows ->
-		let blank = map (const 0) (head rows) in
+		let blank = map (const 0) (head! rows) in
 		rows > map (blur 0 sum3) > blur blank (zipWith3 sum3),
 
 	-- the rolls a forklift can reach: a roll with fewer than four neighbours
@@ -53,4 +53,4 @@ let
 	})
 in
 
-passes grid > (taken -> show [head taken; sum taken])
+passes grid > (taken -> show [head! taken; sum taken])

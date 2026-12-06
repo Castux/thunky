@@ -116,7 +116,7 @@ let
 		["", Blank]
 	],
 
-	parseCommand = word -> lookup word commands > default (Unknown word),
+	parseCommand = word -> lookup word commands > withDefault (Unknown word),
 
 	-- Rendering -------------------------------------------------------------
 

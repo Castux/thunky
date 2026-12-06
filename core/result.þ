@@ -1,0 +1,48 @@
+-- result.þ: the outcome of an operation whose failure has something to say.
+-- Maybe is for plain absence; a Result carries the reason (json.parse's
+-- message, for instance). The names follow maybe's, overloaded by type.
+import core, list, maybe in
+
+module
+
+-- A Result a e is Ok x, holding a value, or Err e, holding the reason.
+type Result a e = Ok a | Err e,
+
+isOk : Result a e -> Bool,
+isOk = { Ok _ -> True, Err _ -> False },
+
+isErr : Result a e -> Bool,
+isErr = { Ok _ -> False, Err _ -> True },
+
+-- fmap f r: f applied to the value of Ok; Err passes through
+fmap : (a -> b) -> Result a e -> Result b e,
+fmap = f -> { Ok x -> Ok (f x), Err e -> Err e },
+
+-- mapErr f r: f applied to the reason of Err; Ok passes through
+mapErr : (e -> f) -> Result a e -> Result a f,
+mapErr = f -> { Ok x -> Ok x, Err e -> Err (f e) },
+
+-- andThen f r: f applied to the value of Ok, for steps that may each fail;
+-- the first Err passes through
+andThen : (a -> Result b e) -> Result a e -> Result b e,
+andThen = f -> { Ok x -> f x, Err e -> Err e },
+
+-- withDefault def r: the value of Ok, or def for Err
+withDefault : a -> Result a e -> a,
+withDefault = def -> { Ok x -> x, Err _ -> def },
+
+-- fold onErr onOk r: onOk applied to the value, or onErr to the reason
+fold : (e -> b) -> (a -> b) -> Result a e -> b,
+fold = onErr -> onOk -> { Ok x -> onOk x, Err e -> onErr e },
+
+-- toMaybe r: Some value of Ok, None for Err (the reason is dropped)
+toMaybe : Result a e -> Maybe a,
+toMaybe = { Ok x -> Some x, Err _ -> None },
+
+-- fromMaybe e m: Ok of the value in Some, or Err e for None
+fromMaybe : e -> Maybe a -> Result a e,
+fromMaybe = e -> { Some x -> Ok x, None -> Err e },
+
+-- value! r: the value of Ok; crashes with the reason for Err
+value! : Result a String -> a,
+value! = { Ok x -> x, Err e -> crash e }

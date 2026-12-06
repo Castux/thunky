@@ -1,73 +1,87 @@
--- table.þ: association lists — lists of [key, value] pairs.
--- Keys are compared with `equal` (structural equality).
--- All key-based operations use the first match, so prepending a new entry
--- naturally shadows any existing entry for the same key.
+-- table.þ: association lists — tables of [key, value] pairs, in order.
+-- Keys are compared with `equal` (structural equality). Lookups use the first
+-- entry for a key; set replaces every entry for its key. Every operation is
+-- O(n): for many keys, use hashmap, which shares these names.
 import core, list, maybe in
 
 module
 
--- A table is a list of pairs: every list function applies to it.
-alias Table k v = List [k, v],
+-- A Table holds its entries as a list of pairs, most recently set first.
+-- fromList and toList convert.
+type Table k v = Table (List [k, v]),
 
 empty : Table k v,
-empty     = [],                   -- the empty table
+empty = Table [],
+
+-- singleton k v: the table with one entry
 singleton : k -> v -> Table k v,
-singleton = k -> v -> [[k, v]],   -- single-entry table
+singleton = k -> v -> Table [[k, v]],
+
+-- fromList pairs: a table of the pairs, in order (the first for a key is the
+-- one get finds)
 fromList : List [k, v] -> Table k v,
-fromList  = id,                   -- treat a list of [k, v] pairs as a table (documents intent)
+fromList = Table,
+
+-- toList t: the entries of t, in order
 toList : Table k v -> List [k, v],
-toList    = id,                   -- convert a table to a list of [k, v] pairs (identity)
+toList = { Table pairs -> pairs },
+
+isEmpty : Table k v -> Bool,
+isEmpty = { Table pairs -> list.isEmpty pairs },
+
+-- size t: the number of entries
+size : Table k v -> Number,
+size = { Table pairs -> length pairs },
 
 -- get k t: Some v for the first entry with key k, or None
 get : k -> Table k v -> Maybe v,
-get = lookup,
+get = k -> { Table pairs -> lookup k pairs },
 
 -- getOr def k t: value for key k, or def if absent
 getOr : v -> k -> Table k v -> v,
-getOr = def -> k -> t -> default def (get k t),
+getOr = def -> k -> t -> withDefault def (get k t),
 
--- containsKey k t: True if any entry has key k
-containsKey : k -> Table k v -> Bool,
-containsKey = k -> anyMatch (first *> equal k),
+-- hasKey k t: True if an entry has key k
+hasKey : k -> Table k v -> Bool,
+hasKey = k -> { Table pairs -> anyMatch (first *> equal k) pairs },
 
--- containsValue v t: True if any entry has value v
-containsValue : v -> Table k v -> Bool,
-containsValue = v -> anyMatch (second *> equal v),
+-- hasValue v t: True if an entry has value v
+hasValue : v -> Table k v -> Bool,
+hasValue = v -> { Table pairs -> anyMatch (second *> equal v) pairs },
 
--- remove k t: remove all entries for key k
+-- remove k t: t without the entries for key k
 remove : k -> Table k v -> Table k v,
-remove = k -> filter (first *> equal k *> not),
+remove = k -> { Table pairs -> Table (filter (first *> equal k *> not) pairs) },
 
--- set k v t: upsert — remove existing entries for k, then prepend [k, v]; O(n)
+-- set k v t: t with k bound to v, in front, and no other entry for k
 set : k -> v -> Table k v -> Table k v,
-set = k -> v -> remove k *> prepend [[k, v]],
+set = k -> v -> t -> remove k t > { Table pairs -> Table (List [k, v] pairs) },
 
--- update k f t: apply f to the value for k if present; no-op if absent
+-- update k f t: f applied to the value for k; t itself if k is absent
 update : k -> (v -> v) -> Table k v -> Table k v,
-update = k -> f -> map ([k2, v] -> if (equal k2 k) [k2, f v] [k2, v]),
+update = k -> f -> { Table pairs -> Table (map ([k2, v] -> if (equal k2 k) [k2, f v] [k2, v]) pairs) },
 
--- updateOr k f def t: apply f to existing value if k is present, else set k to def
+-- updateOr k f def t: f applied to the value for k, or k set to def if absent
 updateOr : k -> (v -> v) -> v -> Table k v -> Table k v,
 updateOr = k -> f -> def -> t ->
-	if (containsKey k t) (update k f t) (set k def t),
+	if (hasKey k t) (update k f t) (set k def t),
 
+-- keys t, values t: in order
 keys : Table k v -> List k,
-keys   = map first,   -- list of all keys, in order
+keys = { Table pairs -> map first pairs },
 values : Table k v -> List v,
-values = map second,  -- list of all values, in order
+values = { Table pairs -> map second pairs },
 
--- mapValues f t: apply f to each value, leaving keys unchanged
+-- mapValues f t: f applied to every value, keys unchanged
 mapValues : (v -> w) -> Table k v -> Table k w,
-mapValues = f -> map ([k, v] -> [k, f v]),
+mapValues = f -> { Table pairs -> Table (map ([k, v] -> [k, f v]) pairs) },
 
--- filterByKey p t: keep only entries where p k holds
+-- filterByKey p t, filterByValue p t: the entries whose key (value) satisfies p
 filterByKey : (k -> Bool) -> Table k v -> Table k v,
-filterByKey = p -> filter (first *> p),
-
--- filterByValue p t: keep only entries where p v holds
+filterByKey = p -> { Table pairs -> Table (filter (first *> p) pairs) },
 filterByValue : (v -> Bool) -> Table k v -> Table k v,
-filterByValue = p -> filter (second *> p),
+filterByValue = p -> { Table pairs -> Table (filter (second *> p) pairs) },
 
--- merge t1 t2: left-biased union; for duplicate keys, t1's entry is found first by get
-merge : Table k v -> Table k v -> Table k v,
-merge = prepend
+-- union t1 t2: the entries of both, t1's first; for a key in both, t1's value
+union : Table k v -> Table k v -> Table k v,
+union = t1 -> t2 -> toList t1 > foldr ([k, v] -> t -> set k v t) t2

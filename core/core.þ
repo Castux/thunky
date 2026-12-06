@@ -74,4 +74,16 @@ and = a -> b -> if a b False, -- logical AND (short-circuiting)
 or : Bool -> Bool -> Bool,
 or  = a -> b -> if a True b, -- logical OR (short-circuiting)
 not : Bool -> Bool,
-not = { False -> True, True -> False } -- logical NOT
+not = { False -> True, True -> False }, -- logical NOT
+
+-- Ordering
+
+-- The result of a three-way comparison.
+type Ordering = Less | Equal | Greater,
+
+-- compare a b: how b compares to a: Less if b < a, Greater if b > a, Equal
+-- otherwise. Threshold first, like lt: `x > compare 3` reads "x compared to 3".
+-- Ordered types provide their own compare (text.compare, bigint.compare), so
+-- `sortBy compare` and `on compare f` work for any of them, chosen by type.
+compare : Number -> Number -> Ordering,
+compare = a -> b -> if (lt a b) Less < if (gt a b) Greater < Equal

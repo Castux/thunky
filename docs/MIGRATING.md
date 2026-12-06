@@ -60,9 +60,16 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
 - `builtin` (new, imported implicitly): declares `Bool`, `List` and
   `alias String = List Number`.
 - `core`: `true`/`false` are gone; `if : Bool -> a -> a -> a`.
-- `list`: `isList` is gone; predicates return `Bool`; `head`, `tail`, `last`,
-  `init`, `maximum`, `minimum` and `nth` crash with a message on the empty
-  list. `intercalate` is now `join`. The sublist functions moved here from
+- `core`: new `type Ordering = Less | Equal | Greater` and `compare`
+  (threshold first: `compare a b` is how `b` compares to `a`). Every ordered
+  type has an overloaded `compare`.
+- `list`: `isList`, `cons` (use `List`) and `emptyList` (use `[]`) are gone;
+  predicates return `Bool`; `head`, `tail`, `last`, `init`, `nth`, `maximum`,
+  `minimum` return a `Maybe` (the `!` forms crash). `sortWith` is replaced by
+  `sortBy` with an `Ordering` comparator (`sortWith lt` → `sortBy compare`,
+  `sortWith gt` → `sortBy (flip compare)`, `sortWith (on lt f)` → `sortOn f`),
+  a stable merge sort; new `sortOn`, `maximumBy`, `minimumBy`, `size`.
+  `splitEqual` is `chunksOf`. `intercalate` is now `join`. The sublist functions moved here from
   `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub`,
   `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
   `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight` (`text.split` →
@@ -70,19 +77,37 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   one- or two-element list. New: `stripPrefix`.
 - `maybe`: declares `type Maybe a = None | Some a`; `some`, `none` and
   `isMaybe` are gone; `andThen` requires its function to return a `Maybe`.
-- `heap`: `type Heap a = Leaf | Node Number a (Heap a) (Heap a)`.
-- `hashmap`: `type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`.
-- `big`: `type BigInt = BigInt Number (List Number)` and
-  `type BigFloat = BigFloat BigInt Number Number`.
+  `default` is `withDefault`, `mapDefault` is `fold`, `value` is `value!`; new
+  `toList`, `fromList`, `cat`.
+- `result` (new): `type Result a e = Ok a | Err e`.
+- `heap`: carries its comparator, an `Ordering` one: `heap.empty compare` is a
+  min-heap, `heap.empty (flip compare)` a max-heap; `insert x h`, `pop h`,
+  `top h` (both `Maybe`), `uncons h`, `union` (was `merge`). `emptyHeap`,
+  `singleton`, `sortBy`, `sortAsc` and `sortDesc` are gone (use `list.sortBy`).
+- `hashmap`: `type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`;
+  `keyValues` is `toList`, `nub` is gone (`set.fromList *> set.toList`); new
+  `isEmpty`, `size`, `hasKey`, `mapValues`, `union`.
+- `set` (new): hash sets.
+- `big` is split into `bigint` (`type BigInt = BigInt Number (List Number)`)
+  and `bigfloat` (`type BigFloat = BigFloat BigInt Number Number`), with plain
+  names: `big.intAdd` → `bigint.add`, `big.floatSqrt` → `bigfloat.sqrt`;
+  `compare` returns an `Ordering`.
 - `json`: `type Json = JNull | JBool Bool | JNumber Number | JString String |
   JArray (List Json) | JObject (List [String, Json])`; the lowercase
   constructor functions (`jsonNull`, …) are gone; `path` takes a
-  `List Step` with `type Step = Key String | Index Number`.
-- `table`: `alias Table k v = List [k, v]`.
+  `List Step` with `type Step = Key String | Index Number`. `parse` returns a
+  `Result Json String` with the offset and reason of an error; `parse!`
+  crashes with them. `typeOf` is gone.
+- `table`: `type Table k v = Table (List [k, v])`, a type of its own:
+  `table.fromList [[k, v]; …]` builds one. `containsKey`/`containsValue` are
+  `hasKey`/`hasValue`, `merge` is `union`.
 - `text`: `format : String -> List String -> String` (no `%v`: render values
   with `string` first); `render` is gone; `writeList` and `writeTable` take
-  strings.
-- `bit`: `testBit` returns a `Bool`.
+  strings. `stringToInt` and `stringToFloat` are replaced by `toNumber`
+  (a `Maybe`, checking its input) and `toNumber!`; `ltString`, `gtString` and
+  `sortStrings` by `compare` and `sort`.
+- `bit`: `testBit` returns a `Bool`; `bAnd`, `bOr`, `bXor`, `bNot` are `and`,
+  `or`, `xor`, `not` (overloading `core`'s by type).
 
 ## What `show` prints
 

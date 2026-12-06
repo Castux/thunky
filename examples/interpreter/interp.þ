@@ -35,7 +35,7 @@ let
 
 	sectionNamed = wanted -> sections
 		> find ([name, _] -> equal name wanted)
-		> mapDefault "" second,
+		> fold "" second,
 
 	-- Each source's offsets start from an origin of its own (see lex.tokens):
 	-- the program's from 0, the modules' from a multiple of 10^9.

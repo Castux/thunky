@@ -15,7 +15,7 @@ let
 		' "counts": {"builtins": 24, "modules": 12}}'
 	],
 
-	value = json.parse document > maybe.value!,
+	value = json.parse! document,
 
 	-- Recursive descent over an unknown document: add up every number in it.
 	total = { JNumber n -> n,
@@ -23,8 +23,8 @@ let
 		JObject pairs -> pairs > map (second *> total) > sum,
 		_ -> 0 },
 
-	name = json.path [Key "name"] value > andThen json.asString > default "?",
-	third = json.path [Key "modules"; Index 2] value > andThen json.asString > default "?",
+	name = json.path [Key "name"] value > andThen json.asString > withDefault "?",
+	third = json.path [Key "modules"; Index 2] value > andThen json.asString > withDefault "?",
 
 	-- Building a document and printing it.
 	built = JObject [
@@ -43,5 +43,5 @@ in
 		json.stringifyPretty 2 built;
 		"";
 		flatten ["round trip identical: ";
-			string (equal (json.parse (json.stringify value) > maybe.value!) value)]
+			string (equal (json.parse! (json.stringify value)) value)]
 	] > writeList

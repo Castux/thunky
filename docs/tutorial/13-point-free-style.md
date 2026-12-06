@@ -26,13 +26,13 @@ Now here is Gray code encoding, which XORs a number with itself shifted right on
 
 ```
 import list, bit in
-let encode = n -> bit.bXor n (bit.shiftRight 1 n) in
+let encode = n -> bit.xor n (bit.shiftRight 1 n) in
   rangeIncl 0 7 > map encode > show
 ```
 
 Output: `[0; 1; 3; 2; 6; 7; 5; 4]`
 
-No amount of `*>` will remove that `n`. It appears twice, and the two occurrences are on *different branches* — one goes straight into `bXor`, the other detours through `shiftRight` first. Composition is a straight line; this is a fork and a join.
+No amount of `*>` will remove that `n`. It appears twice, and the two occurrences are on *different branches* — one goes straight into `bit.xor`, the other detours through `shiftRight` first. Composition is a straight line; this is a fork and a join.
 
 That shape has a name, and once you can see it you will find it everywhere:
 
@@ -99,7 +99,7 @@ The comment above this line in `examples/streams.þ` reads *"shift left, shift r
 
 ## `ap` — when the combiner is already there
 
-Sometimes the joining function is not a separate thing you supply — it is what the first branch produces. `bit.bXor n` is already "xor with n"; it only needs the second operand.
+Sometimes the joining function is not a separate thing you supply — it is what the first branch produces. `bit.xor n` is already "xor with n"; it only needs the second operand.
 
 ```thunky-static
 ap f g x = f x (g x)
@@ -109,13 +109,13 @@ Gray code, finally point-free:
 
 ```
 import core, list, bit in
-let encode = ap bit.bXor (bit.shiftRight 1) in
+let encode = ap bit.xor (bit.shiftRight 1) in
   rangeIncl 0 7 > map encode > show
 ```
 
 Output: `[0; 1; 3; 2; 6; 7; 5; 4]`
 
-`examples/rosetta/gray-code.þ` opens with the comment *"Encoding is one line: n XOR (n >> 1)"*, and `ap bit.bXor (bit.shiftRight 1)` is that line transcribed.
+`examples/rosetta/gray-code.þ` opens with the comment *"Encoding is one line: n XOR (n >> 1)"*, and `ap bit.xor (bit.shiftRight 1)` is that line transcribed.
 
 The most frequent `ap` in practice is the palindrome test. Compare a thing with its own reverse:
 
@@ -134,8 +134,8 @@ The longhand form, `s -> equal s (reverse s)`, is the kind of lambda that gets r
 ```
 import core, list, bit in
 let
-  encode = ap bit.bXor (bit.shiftRight 1),
-  decode = g -> foldl (acc -> shift -> bit.bXor acc (bit.shiftRight shift acc))
+  encode = ap bit.xor (bit.shiftRight 1),
+  decode = g -> foldl (acc -> shift -> bit.xor acc (bit.shiftRight shift acc))
     g [1; 2; 4; 8; 16]
 in
   rangeIncl 0 1000 > allMatch (ap eq (encode *> decode)) > show
@@ -181,12 +181,12 @@ It is how you build a comparator that sorts by a projection:
 
 ```
 import core, list in
-sortWith (on gt second) [[1, 3]; [2, 9]; [3, 5]] > show
+sortBy (flip (on compare second)) [[1, 3]; [2, 9]; [3, 5]] > show
 ```
 
 Output: `[[2, 9]; [3, 5]; [1, 3]]`
 
-`on gt second` is "compare by the second element, descending" — which is why word-frequency code all over `examples/` ends in `sortWith (on gt second)`.
+`on compare second` is "compare by the second element", and `flip` makes it descending — which is why word-frequency code ends in `sortBy (flip (on compare second))`.
 
 The four combinators divide up cleanly:
 
@@ -268,7 +268,7 @@ Output: `3a2b1c`
 Before replacing a lambda, ask: **does the point-free form name a concept, or does it only avoid naming a variable?**
 
 - `ap equal reverse` names *is a palindrome*. Keep it.
-- `ap bit.bXor (bit.shiftRight 1)` names *xor with itself shifted*. Keep it.
+- `ap bit.xor (bit.shiftRight 1)` names *xor with itself shifted*. Keep it.
 - `fork or (divisibleBy 3) (divisibleBy 5)` names *divisible by 3 or 5*. Keep it.
 - `fork pair id (dup mul)` names nothing. It is `n -> [n, mul n n]` with the helpful part deleted.
 

@@ -37,8 +37,9 @@ value! = {
 	None -> crash "value!: None"
 },
 
-default : a -> Maybe a -> a,
-default = def -> {
+-- withDefault def m: the value in Some x, or def for None
+withDefault : a -> Maybe a -> a,
+withDefault = def -> {
 	None -> def,
 	Some x -> x
 },
@@ -50,17 +51,35 @@ when : Bool -> a -> Maybe a,
 when = cond -> x -> cond > { True -> Some x, False -> None },
 
 -- orElse other m: return m if it is Some, otherwise other. Both are Maybes and
--- so is the result, which is what distinguishes it from `default`: orElse picks
--- the first of two Maybes and stays inside Maybe, where default leaves it.
+-- so is the result, which is what distinguishes it from `withDefault`: orElse
+-- picks the first of two Maybes and stays inside Maybe, where withDefault
+-- leaves it.
 orElse : Maybe a -> Maybe a -> Maybe a,
 orElse = other -> {
 	None -> other,
 	Some x as m -> m
 },
 
--- mapDefault def f m: apply f to the wrapped value, or return def if None.
-mapDefault : a -> (b -> a) -> Maybe b -> a,
-mapDefault = def -> f -> {
+-- fold def f m: f applied to the value in Some x, or def for None. The
+-- general way out of a Maybe: withDefault def is fold def id.
+fold : a -> (b -> a) -> Maybe b -> a,
+fold = def -> f -> {
 	None -> def,
 	Some x -> f x
+},
+
+-- toList m: [x] for Some x, [] for None
+toList : Maybe a -> List a,
+toList = { None -> [], Some x -> [x] },
+
+-- fromList l: Some first element of l, or None if it is empty
+fromList : List a -> Maybe a,
+fromList = { Empty -> None, List x _ -> Some x },
+
+-- cat ms: the values of the Somes in ms, in order
+cat : List (Maybe a) -> List a,
+cat = {
+	Empty -> [],
+	List None rest -> cat rest,
+	List (Some x) rest -> List x (cat rest)
 }

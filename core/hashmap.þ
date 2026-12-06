@@ -16,6 +16,17 @@ empty = Tip,
 singleton : k -> v -> HashMap k v,
 singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
+-- isEmpty m: True if m has no entries
+isEmpty : HashMap k v -> Bool,
+isEmpty = { Tip -> True, Bin _ _ _ _ _ -> False },
+
+-- size m: the number of entries; O(n)
+size : HashMap k v -> Number,
+size = {
+	Tip -> 0,
+	Bin _ _ _ left right -> add 1 (add (size left) (size right))
+},
+
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
 fromList : List [k, v] -> HashMap k v,
 fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
@@ -51,9 +62,13 @@ get = k ->
 		}
 	in rec,
 
+-- hasKey k m: True if m has an entry for key k
+hasKey : k -> HashMap k v -> Bool,
+hasKey = k -> m -> get k m > isSome,
+
 -- getOr def k m: value for key k, or def if absent
 getOr : v -> k -> HashMap k v -> v,
-getOr = def -> k -> m -> default def (get k m),
+getOr = def -> k -> m -> withDefault def (get k m),
 
 -- set k v m: insert or replace the entry for key k
 set : k -> v -> HashMap k v -> HashMap k v,
@@ -136,9 +151,20 @@ values = {
 	Bin _ _ v left right -> prepend (values left) (List v (values right))
 },
 
--- keyValues m: list of all key-value pairs in hash order
-keyValues : HashMap k v -> List [k, v],
-keyValues = {
+-- toList m: the [key, value] pairs, in hash order
+toList : HashMap k v -> List [k, v],
+toList = {
 	Tip -> [],
-	Bin _ k v left right -> prepend (keyValues left) (List [k, v] (keyValues right))
-}
+	Bin _ k v left right -> prepend (toList left) (List [k, v] (toList right))
+},
+
+-- mapValues f m: f applied to every value, keys unchanged
+mapValues : (v -> w) -> HashMap k v -> HashMap k w,
+mapValues = f -> {
+	Tip -> Tip,
+	Bin h k v left right -> Bin h k (f v) (mapValues f left) (mapValues f right)
+},
+
+-- union m1 m2: the entries of both; for a key in both, m1's value
+union : HashMap k v -> HashMap k v -> HashMap k v,
+union = m1 -> m2 -> toList m1 > foldlStrict (m -> [k, v] -> set k v m) m2

@@ -5,15 +5,15 @@
 --   thunky examples/euler/p013-large-sum.þ < examples/euler/data/p013-numbers.txt
 --
 -- A 50-digit number does not fit in a float64, so this is `big`: parse each
--- line as an arbitrary-precision integer, fold with intAdd, print, take ten.
+-- line as an arbitrary-precision integer, fold with bigint.add, print, take ten.
 
-import core, list, math, text, big in
+import core, list, math, text, bigint in
 
 	stdin
 	> split [lf]
 	> filter (isEmpty *> not)
-	> map big.intFromString
-	> foldl big.intAdd big.intZero
-	> big.intToString
+	> map bigint.fromString
+	> foldl bigint.add bigint.zero
+	> bigint.toString
 	> take 10
 	> write

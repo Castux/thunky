@@ -1,8 +1,8 @@
 # Proposal: the standard library under static types
 
-Status: **partly implemented; the rest is a recommendation.** Each section
-states what is decided, what is done, and, for what is open, the recommended
-choice first with its alternatives.
+Status: **implemented, except privacy (§2), which is open.** Each section
+states what was decided; the summary notes where the implementation departs
+from the section's text and why.
 
 The v2 port kept the v1 library's shape and only changed what typing forced.
 Two later language changes reshape the rest of this review:
@@ -35,12 +35,33 @@ qualification or signature.
 | `hashmap` | keep the unbalanced hash-keyed tree (measured: random-BST shape) | decided |
 | code generation | later; implementation/IMPROVEMENTS.md §11 | TODO |
 | §2 privacy | **recommended: an export list** | open |
-| §3 one container interface | accepted | to do |
-| §4 `Ordering` and one sort | accepted | to do |
-| §5 heap | accepted: keep, carrying its comparator | to do |
-| §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | to do |
-| §7 parsing | accepted: `toNumber` returns a `Maybe`, `toNumber!` checks and crashes | to do |
-| §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | to do |
+| §3 one container interface | accepted | done |
+| §4 `Ordering` and one sort | accepted | done |
+| §5 heap | accepted: keep, carrying its comparator | done |
+| §6 big split, bit names | accepted: `bigint`, `bigfloat`, plain names | done |
+| §7 parsing | accepted: `toNumber` returns a `Maybe`, `toNumber!` checks and crashes | done |
+| §8 smaller changes | accepted, with the `maybe` renames (`withDefault`, `fold`) | done |
+| §10 conventions | | done: LANGUAGE.md §16 |
+
+Departures from the text below, made while implementing:
+
+- **No `comparing`** (§4): `on compare f` does the same for a key of *any*
+  ordered type, since `compare` is overloaded; `comparing` could only have taken
+  a numeric key. `sortOn` covers the numeric case without repeating the key.
+- **No `map` for `maybe`, `result` or `set`** (§3): `map` is the most common
+  name in point-free code, and every module overloading it would make more
+  definitions ambiguous without a signature. `maybe` and `result` keep `fmap`;
+  sets go through `toList`/`fromList`.
+- **`heap`** (§5): `top` and `pop` return a `Maybe` and `top!`/`pop!` crash,
+  per §9; `uncons` gives both at once, which is what every consumer needs; no
+  `singleton` (a heap needs its comparator).
+- **`json.parse`** (§7) returns `Result Json String`, the message naming the
+  offset and reason of the first error, and `parse!` crashes with it: the
+  parser now threads failures as `Err [reason, rest]`.
+- **`table.union`** keeps one entry per key of the first table (its value); a table's
+  `size` counts its entries.
+- **`bigint`/`bigfloat`** keep their limb helpers public (`magAdd`, …) until
+  privacy (§2) is settled.
 | §9 marking partial functions | accepted (9a); builtin run-time errors not tracked | done: the check, `unreachable`, the library renamed |
 
 ---
@@ -113,7 +134,7 @@ Alternatives:
 
 ---
 
-## 3. One container interface (accepted)
+## 3. One container interface (done)
 
 With overloading, the same names can serve every container, unqualified, as
 long as their types differ (they do: the container type appears in each).
@@ -153,7 +174,7 @@ binding's types leave the container open.
 
 ---
 
-## 4. `Ordering` and one sort (accepted)
+## 4. `Ordering` and one sort (done)
 
 **Recommended: adopt `Ordering`, and one stable sort over it.**
 
@@ -186,7 +207,7 @@ big integers then keep their own `lt`-style functions.
 
 ---
 
-## 5. Heap (accepted)
+## 5. Heap (done)
 
 **Recommended: keep it, carrying its comparator.** It is the library's only
 ordered container, and Dijkstra, Huffman, the priority-queue example and an
@@ -211,7 +232,7 @@ need one.
 
 ---
 
-## 6. `big` and `bit` (accepted)
+## 6. `big` and `bit` (done)
 
 **Recommended: split `big` into `bigint` and `bigfloat`, with plain names**,
 overloaded with the builtins and with each other:
@@ -240,7 +261,7 @@ any more, but nothing justifies the prefixes either.
 
 ---
 
-## 7. Parsing numbers (accepted)
+## 7. Parsing numbers (done)
 
 `stringToInt "12x"` silently returns a wrong number. **Recommended**, following
 the totality decision:
@@ -260,7 +281,7 @@ has something to say; `Maybe` stays for plain absence.
 
 ---
 
-## 8. Smaller changes (accepted)
+## 8. Smaller changes (done)
 
 Recommended, each independent:
 

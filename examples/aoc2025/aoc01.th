@@ -11,12 +11,12 @@
 -- endpoints are multiples, part 2 counts the multiples inside. Wrapping is left
 -- to a single `floorMod` where part 1 tests an endpoint.
 
-import text, math in
+import core, list, text, math in
 
 let
 	toOffset = {
 		List direction steps -> steps
-			> stringToInt
+			> toNumber!
 			> if (eq direction (char 'L')) negate id,
 		Empty -> crash "an empty line is not a turn"
 	},
@@ -38,5 +38,5 @@ in
 
 show [
 	positions > count (floorMod 100 *> eq 0);
-	zipWith crossings positions (tail positions) > sum
+	zipWith crossings positions (tail! positions) > sum
 ]

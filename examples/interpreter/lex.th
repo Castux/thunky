@@ -80,7 +80,7 @@ scanNumber = rest -> offset ->
 		},
 		digits = prepend whole fraction
 	in
-		List (Token (LNumber (stringToFloat digits)) offset)
+		List (Token (LNumber (text.toNumber digits > withDefault 0)) offset)
 			(scan (drop (length digits) rest) (add offset (length digits))),
 
 scanWord : String -> Number -> List Token,

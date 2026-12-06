@@ -19,28 +19,28 @@
 -- problems nor the order of their operands matters, and the puzzle's
 -- right-to-left reading needs no reversing to come out the same.
 
-import math, text in
+import core, list, math, text in
 
 let
 	grid = stdin > lines,
 
 	-- pad first: a line that lost its trailing spaces would otherwise cut every
 	-- column after it short, and `transpose` stops at the shortest row
-	width = grid > map length > maximum,
+	width = grid > map length > maximum!,
 	sheet = grid > map (padRight width space) > transpose,
 
 	blank = allMatch (eq space),
 	problems = sheet > splitWith blank > filter (isEmpty *> not),
 
 	-- a problem without its operator row, one string per column
-	digits = map init,
+	digits = map init!,
 
 	-- spaces are alignment, and a strip with no digit at all is not an operand
-	operands = map (filter isDigit) *> filter (isEmpty *> not) *> map stringToInt,
+	operands = map (filter isDigit) *> filter (isEmpty *> not) *> map toNumber!,
 
 	answer = readAs -> problem ->
 		problem > digits > readAs > operands
-			> if (problem > map last > filter (neq space) > head > eq (char '+')) sum product,
+			> if (problem > map last! > filter (neq space) > head! > eq (char '+')) sum product,
 
 	total = readAs -> problems > map (answer readAs) > sum
 in

@@ -25,7 +25,7 @@
 -- Columns are the same problem with the coordinates swapped, so `runs` is run
 -- twice, once over the loop and once over its mirror image.
 
-import math, text in
+import core, list, maybe, math, text in
 
 let
 	-- a two-element list as a pair
@@ -34,25 +34,25 @@ let
 		_ -> crash "expected two numbers"
 	},
 
-	corners = stdin > lines > map (split "," *> map stringToInt *> pairUp),
+	corners = stdin > lines > map (split "," *> map toNumber! *> pairUp),
 
 	runs = points ->
 		let
 			-- each corner joined to the next, the last one back to the first
-			verticals = zip points (append [head points] (tail points))
+			verticals = zip points (append [head! points] (tail! points))
 				> mapFilter ([[ax, ay], [bx, by]] ->
 					if (eq ax bx) (Some [ax, min ay by, max ay by]) None),
 
 			-- where the line y = row enters and leaves the loop, in order
 			spans = row -> verticals
 				> mapFilter ([x, ylo, yhi] -> if (and (lt row ylo) (lt yhi row)) (Some x) None)
-				> sort > splitEqual 2 > map pairUp,
+				> sort > chunksOf 2 > map pairUp,
 
 			-- the stretch of that line containing x, if the line is inside there
 			spanAt = row -> x -> spans row > find ([a, b] -> and (lte x a) (lte b x)),
 
 			through = [x, y] -> [add 0.5 y; sub 0.5 y] > mapFilter (row -> spanAt row x)
-				> (found -> [found > map first > minimum, found > map second > maximum])
+				> (found -> [found > map first > minimum!, found > map second > maximum!])
 		in
 			points > map through,
 

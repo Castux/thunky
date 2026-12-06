@@ -71,7 +71,7 @@ let
 	soup = iterate hash (hash seed)
 		> map (n -> if (lt density (mod 100 n)) 1 0)
 		> take (mul width height)
-		> splitEqual width,
+		> chunksOf width,
 
 	-- One generation --------------------------------------------------------
 

@@ -52,7 +52,7 @@ let
 							-- The entry is either already known, or is the one this
 							-- step is about to create: previous plus its own head.
 							entry = hashmap.get code dict
-								> default (append [head! previous] previous),
+								> withDefault (append [head! previous] previous),
 							grown = hashmap.set nextCode (append [head! entry] previous) dict
 						in
 							List entry (rec grown (succ nextCode) entry more)

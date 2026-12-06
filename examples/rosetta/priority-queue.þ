@@ -6,10 +6,10 @@
 -- that `cmp a b = True` means a reaches the root — so `on gt first` compares the
 -- priorities and lets the *smaller* one win, giving a min-queue.
 
-import core, list, text, heap in
+import core, list, maybe, text, heap in
 
 let
-	byPriority = on gt first,
+	byPriority = on compare first,
 
 	tasks = [
 		[3, "Clear drains"];
@@ -22,7 +22,7 @@ let
 	queue = heap.fromList byPriority tasks,
 
 	-- Draining the queue is unfold-shaped: pop until empty.
-	drain = h -> if (heap.isEmpty h) [] (List (heap.top! h) (drain (heap.pop! byPriority h))),
+	drain = h -> heap.uncons h > { None -> [], Some [task, rest] -> List task (drain rest) },
 
 	render = [priority, name] -> format "%s  %s" [string priority; name]
 in

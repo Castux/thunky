@@ -1,0 +1,157 @@
+-- bigfloat.þ: arbitrary-precision floats, on bigint.
+--
+-- A **float** is `BigFloat mantissa exponent precision`, meaning
+-- `mantissa * 2^exponent`, where mantissa is a BigInt and precision is the
+-- number of significand bits kept: every operation rounds its result back to
+-- that many bits (truncating toward zero). Precision travels with the value,
+-- so a computation inherits it rather than consulting a global setting.
+--
+-- The operations have the plain names, overloading the builtins', bigint's and
+-- other modules' by type; inside this module, bigint's are called qualified.
+
+import core, list, math, text, bigint in
+
+module
+
+type BigFloat = BigFloat BigInt Number Number,
+
+-- BigFloat mantissa exponent precision means mantissa * 2^exponent, with the
+-- mantissa held to `precision` significand bits.
+
+mantissa : BigFloat -> BigInt,
+mantissa  = { BigFloat m _ _ -> m },
+exponent : BigFloat -> Number,
+exponent  = { BigFloat _ e _ -> e },
+precision : BigFloat -> Number,
+precision = { BigFloat _ _ p -> p },
+
+-- round: bring a value back to its precision by dropping low bits of the
+-- mantissa and raising the exponent to match. Truncation toward zero.
+round : BigFloat -> BigFloat,
+round = { BigFloat m e p as f ->
+	let excess = builtin.sub p (bigint.magBitLength (bigint.magnitude m)) in
+		if (builtin.lt 1 excess)
+			f
+			(let shifted = first (bigint.divMod (bigint.pow excess (bigint.fromNumber 2)) m) in
+				BigFloat shifted (builtin.add e excess) p)
+},
+
+fromInt : Number -> BigInt -> BigFloat,
+fromInt = precision -> n -> round (BigFloat n 0 precision),
+
+-- fromNumber: a plain number keeps its fraction. Doubling is exact in
+-- binary, so scaling up until the value is integral loses nothing, and the
+-- count of doublings is the exponent. A float64 carries at most 52 fractional
+-- bits, so this terminates well before the mantissa could overflow.
+fromNumber : Number -> Number -> BigFloat,
+fromNumber = precision -> n ->
+	let rec = value -> exponent -> if (isInteger value)
+		(round (BigFloat (bigint.fromNumber value) exponent precision))
+		(rec (builtin.mul 2 value) (pred exponent))
+	in
+		rec n 0,
+
+-- withPrecision: the same value carried at a different precision.
+withPrecision : Number -> BigFloat -> BigFloat,
+withPrecision = precision -> BigFloat m e _ -> round (BigFloat m e precision),
+
+-- Align two floats on the lower exponent, so their mantissas can be combined.
+align : BigFloat -> BigFloat -> [BigInt, BigInt, Number],
+align = a -> b ->
+	let
+		ea = exponent a, eb = exponent b,
+		low = min ea eb,
+		lift = value -> exponent -> bigint.mul (mantissa value)
+			(bigint.pow (builtin.sub low exponent) (bigint.fromNumber 2))
+	in
+		[lift a ea, lift b eb, low],
+
+add : BigFloat -> BigFloat -> BigFloat,
+add = a -> b -> align a b > ([ma, mb, e] ->
+	round (BigFloat (bigint.add ma mb) e (max (precision a) (precision b)))),
+
+-- sub k x: x - k, and div d x: x / d, ordered like their integer
+-- counterparts and like the builtins.
+sub : BigFloat -> BigFloat -> BigFloat,
+sub = k -> x -> add x (negate k),
+
+negate : BigFloat -> BigFloat,
+negate = BigFloat m e p -> BigFloat (bigint.negate m) e p,
+
+mul : BigFloat -> BigFloat -> BigFloat,
+mul = a -> b -> round (BigFloat
+	(bigint.mul (mantissa a) (mantissa b))
+	(builtin.add (exponent a) (exponent b))
+	(max (precision a) (precision b))),
+
+-- div: shift the numerator up by enough bits that the quotient lands with
+-- the requested precision, then divide the mantissas.
+div : BigFloat -> BigFloat -> BigFloat,
+div = d -> a ->
+	let
+		b     = d,
+		p     = max (precision a) (precision b),
+		shift = builtin.add p (builtin.add 2 (builtin.sub (bigint.magBitLength (bigint.magnitude (mantissa a)))
+			(bigint.magBitLength (bigint.magnitude (mantissa b))))),
+		lifted = bigint.mul (mantissa a) (bigint.pow (max 0 shift) (bigint.fromNumber 2))
+	in
+		round (BigFloat
+			(first (bigint.divMod (mantissa b) lifted))
+			(builtin.sub (max 0 shift) (builtin.sub (exponent b) (exponent a)))
+			p),
+
+order : BigFloat -> BigFloat -> Number,
+order = a -> b -> align a b > ([ma, mb, e] -> bigint.order ma mb),
+
+isZero : BigFloat -> Bool,
+isZero = BigFloat m _ _ -> bigint.isZero m,
+
+-- The same threshold-first predicates for floats.
+lt : BigFloat -> BigFloat -> Bool,
+lt  = threshold -> value -> eq (math.negate 1) (order value threshold),
+lte : BigFloat -> BigFloat -> Bool,
+lte = threshold -> value -> neq 1 (order value threshold),
+gt : BigFloat -> BigFloat -> Bool,
+gt  = threshold -> value -> eq 1 (order value threshold),
+gte : BigFloat -> BigFloat -> Bool,
+gte = threshold -> value -> neq (math.negate 1) (order value threshold),
+
+-- toString digits: a decimal rendering with that many places after the
+-- point, truncated. The value is scaled by 10^digits as an exact integer first,
+-- so the printed digits are the true ones rather than a repeated conversion.
+toString : Number -> BigFloat -> String,
+toString = digits -> BigFloat m e _ ->
+	let
+		scaled  = bigint.mul m (bigint.pow digits (bigint.fromNumber 10)),
+		shifted = if (builtin.lt 0 e)
+			(first (bigint.divMod (bigint.pow (math.negate e) (bigint.fromNumber 2)) scaled))
+			(bigint.mul scaled (bigint.pow e (bigint.fromNumber 2))),
+		negative = eq (math.negate 1) (bigint.sign shifted),
+		text     = bigint.toString (bigint.abs shifted),
+		padded   = padLeft (succ digits) (char '0') text,
+		point    = builtin.sub digits (length padded)
+	in
+		flatten [
+			if negative "-" "";
+			take point padded;
+			".";
+			drop point padded
+		],
+
+-- sqrt: Newton's method, x' = (x + v/x)/2, run until the step stops
+-- changing the value at the working precision.
+sqrt : BigFloat -> BigFloat,
+sqrt = value ->
+	let
+		p    = precision value,
+		two  = fromNumber p 2,
+		-- div is divisor-first: `div x value` is value / x.
+		step = x -> div two (add x (div x value)),
+		rec   = x -> let next = step x in
+			if (eq 0 (order next x)) x (rec next)
+	in
+		if (isZero value) value (rec (withPrecision p value)),
+
+-- compare a b: how b compares to a (threshold first, like core.compare)
+compare : BigFloat -> BigFloat -> Ordering,
+compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }

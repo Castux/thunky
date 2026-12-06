@@ -13,13 +13,13 @@ let
 
 	-- One bit: shift right, and xor the polynomial back in when the bit that
 	-- fell off was set.
-	stepBit = crc -> if (eq 1 (bit.bAnd 1 crc))
-		(bit.bXor polynomial (bit.shiftRight 1 crc))
+	stepBit = crc -> if (eq 1 (bit.and 1 crc))
+		(bit.xor polynomial (bit.shiftRight 1 crc))
 		(bit.shiftRight 1 crc),
 
-	stepByte = crc -> byte -> times 8 stepBit (bit.bXor crc byte),
+	stepByte = crc -> byte -> times 8 stepBit (bit.xor crc byte),
 
-	crc32 = bytes -> bit.bNot (foldl stepByte 4294967295 bytes),
+	crc32 = bytes -> bit.not (foldl stepByte 4294967295 bytes),
 
 	cases = [
 		["The quick brown fox jumps over the lazy dog", "414fa339"];

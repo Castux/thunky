@@ -199,7 +199,7 @@ Nearly every error a beginner hits is one of these.
 | `type mismatch in list element` | values of different types in one list | use a tuple `[a, b]` |
 | `expected: Maybe …, found: List …` | `[x]` written for an optional value | `Some x` (and `None` for `[]`) |
 | `expected: Number, found: List Number` in `eq` | `eq` is arithmetic | use `equal` |
-| `… of sort`, `found: List (List Number)` | `sort` compares numbers | use `text.sortStrings` |
+| `no sort fits here` on a list of strings | `list.sort` compares numbers | import `text`, whose `sort` (and `compare`) is for strings |
 | `… is applied to too many arguments` | two expressions juxtaposed | combine them into one |
 | `this match does not cover every value` | a missing case | add it, or end with `crash` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
@@ -258,11 +258,11 @@ show (eq "ab" "ab")
 
 ### Sorting text
 
-`sort` orders numbers with `lt`, so a list of strings is the wrong type for it (see above). Use `text.sortStrings`, which compares code point by code point:
+`list.sort` orders numbers, so a list of strings is the wrong type for it (see above). Use `text.sort`, which compares code point by code point:
 
 ```
 import list, text in
-  ["b"; "a"] > text.sortStrings > list.join " " > write
+  ["b"; "a"] > text.sort > list.join " " > write
 ```
 
 Output: `a b`
@@ -464,7 +464,7 @@ When a program is wrong rather than merely broken, work in this order.
 - The analyzer reports every unresolved name; the type checker reports every type error and missed case, with what it expected and what it found.
 - A runtime error is a `crash` (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
 - `while reducing: a → b → c` is the reduction trace: the named bindings that were being forced. Naming intermediates with `let` makes it informative.
-- The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `sort` instead of `text.sortStrings`, two expressions juxtaposed, a missing case, and a missing `import`.
+- The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `list.sort` on strings, two expressions juxtaposed, a missing case, and a missing `import`.
 - A `let` binding whose right-hand side mentions its own name hangs with no diagnostic at all.
 - `peek` prints bounded output and returns its argument, so it can be spliced anywhere without changing the result; `--dump-types` shows what the checker inferred.
 
@@ -641,14 +641,14 @@ prog.th:2:38: type mismatch in argument 1 of sort
 Type checker found 2 errors
 ```
 
-`eq` and `sort` work on numbers; strings need `equal` and `text.sortStrings`:
+`eq` and `list.sort` work on numbers; strings need `equal` and `text.sort`:
 
 ```
 import list, text in
 let fruits = ["pear"; "fig"; "apple"] in
   eval [
     show (equal "fig" (head! fruits)),
-    write (fruits > text.sortStrings > list.join ", ")
+    write (fruits > text.sort > list.join ", ")
   ]
 ```
 

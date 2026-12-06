@@ -27,7 +27,7 @@ let
 		1 > sub tmp > add (mul 1.645 (sqrt tmp)) > pow 3 > mul dfs,
 
 	report = [
-		counts > keyValues > sortWith (on lt first) > string;
+		counts > toList > sortOn first > string;
 		prepend "chi^2: " (string chiSquare);
 		prepend "threshold for 5% significance: ~" (string approxThreshold)
 	]

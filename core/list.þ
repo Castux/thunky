@@ -7,15 +7,15 @@ module
 
 -- Construction and inspection
 
-cons : a -> List a -> List a,
-cons      = h -> t -> List h t, -- construct a new list cell: List h t
-emptyList : List a,
-emptyList = [],                 -- the empty list
 singleton : a -> List a,
 singleton = x -> [x],           -- a one-element list
 
 isEmpty : List a -> Bool,
 isEmpty = { Empty -> True, List _ _ -> False }, -- True if the list is empty
+
+-- size l: the number of elements; the container name for length
+size : List a -> Number,
+size = l -> length l,
 
 -- length l: number of elements in list l.
 -- Left as a direct recursion rather than `foldlStrict (n -> _ -> succ n) 0`:
@@ -112,9 +112,9 @@ uncons = {
 -- hand — `headOr 0 x` says what `if (isEmpty x) 0 (head x)` says, but states the
 -- requirement once instead of twice.
 headOr : a -> List a -> a,
-headOr = def -> head *> default def,
+headOr = def -> head *> withDefault def,
 lastOr : a -> List a -> a,
-lastOr = def -> last *> default def,
+lastOr = def -> last *> withDefault def,
 
 -- tails l: all successive suffixes of a list
 tails : List a -> List (List a),
@@ -153,7 +153,7 @@ append = flip prepend,
 -- a cons cell that costs nothing to build, so forcing it at each step (with
 -- foldlStrict) only adds a `seq` per element — measured 15% slower over 200k.
 reverse : List a -> List a,
-reverse = foldl (flip cons) [],
+reverse = foldl (t -> h -> List h t) [],
 
 -- intersperse sep l: place sep between every element in list l
 intersperse : a -> List a -> List a,
@@ -459,9 +459,10 @@ span = f -> {
 splitAt : Number -> List a -> [List a, List a],
 splitAt = n -> l -> [take n l, drop n l],
 
--- splitEqual n l: split l into sublists of length n
-splitEqual : Number -> List a -> List (List a),
-splitEqual = n ->
+-- chunksOf n l: l cut into consecutive sublists of length n (the last may be
+-- shorter)
+chunksOf : Number -> List a -> List (List a),
+chunksOf = n ->
 	iterate (drop n) *> map (take n) *> takeWhile (not <* isEmpty),
 
 -- all successive splits of the list in two parts
@@ -569,21 +570,21 @@ splitWith : (a -> Bool) -> List a -> List (List a),
 splitWith = f -> l ->
 	splitOneWith f l >
 	fmap ([left, _, rest] -> List left (splitWith f rest)) >
-	default [l],
+	withDefault [l],
 
 -- replaceOneWith f repl l: replace the first run satisfying f with repl run
 replaceOneWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
 replaceOneWith = f -> repl -> l ->
 	splitOneWith f l >
 	fmap ([left, run, right] -> flatten [left; repl run; right]) >
-	default l,
+	withDefault l,
 
 -- replaceAllWith f repl l: replace every run satisfying f with repl run
 replaceAllWith : (a -> Bool) -> (List a -> List a) -> List a -> List a,
 replaceAllWith = f -> repl -> l ->
 	splitOneWith f l >
 	fmap ([left, run, right] -> flatten [left; repl run; replaceAllWith f repl right]) >
-	default l,
+	withDefault l,
 
 -- padLeft n fill l: l preceded by enough fill to make it at least n long
 padLeft : Number -> a -> List a -> List a,
@@ -662,7 +663,7 @@ nth! = n -> l -> drop n l > {
 
 -- nthOr def n l: the element at index n, or def if the list is shorter.
 nthOr : a -> Number -> List a -> a,
-nthOr = def -> n -> nth n *> default def,
+nthOr = def -> n -> nth n *> withDefault def,
 
 -- nub l: remove duplicates, keeping only the first occurrence of each value.
 -- O(n^2) comparisons with equal, but lazy and order-preserving; hashmap.nub is
@@ -702,7 +703,7 @@ transpose : List (List a) -> List (List a),
 transpose = {
 	Empty -> [],
 	rows -> rows > map uncons > allOrNone
-		> mapDefault [] (cells -> List (map first cells) (transpose (map second cells)))
+		> fold [] (cells -> List (map first cells) (transpose (map second cells)))
 },
 
 -- Sorting
@@ -714,17 +715,75 @@ partition = p ->
 	( x -> [ts,fs] -> if (p x) [List x ts, fs] [ts, List x fs] )
 	[[],[]],
 
--- sortWith f l: quicksort; f pivot elem is True if elem belongs before pivot
-sortWith : (a -> a -> Bool) -> List a -> List a,
-sortWith = f -> {
-	Empty -> [],
-	List x xs -> partition (f x) xs > {
-		[low,high] -> prepend (sortWith f low) (List x (sortWith f high))
-	}
+-- sortBy cmp l: l in ascending order under cmp, a comparator in the style of
+-- compare (cmp a b is how b compares to a). Stable: elements that compare
+-- Equal keep their order. A bottom-up merge sort, O(n log n) in every case;
+-- lazy, so `sortBy cmp l > head` costs O(n).
+sortBy : (a -> a -> Ordering) -> List a -> List a,
+sortBy = cmp ->
+	let
+		-- Of two heads, the right one goes first only if it is strictly less:
+		-- that is what keeps the sort stable.
+		merge = xs -> ys -> xs > {
+			Empty -> ys,
+			List x xt -> ys > {
+				Empty -> xs,
+				List y yt -> cmp x y > {
+					Less -> List y (merge xs yt),
+					_    -> List x (merge xt ys)
+				}
+			}
+		},
+		mergePairs = {
+			List a (List b rest) -> List (merge a b) (mergePairs rest),
+			short -> short
+		},
+		mergeAll = {
+			Empty -> [],
+			List a Empty -> a,
+			runs -> mergeAll (mergePairs runs)
+		}
+	in
+		map singleton *> mergeAll,
+
+-- sort l: numbers in ascending order (text.sort for strings)
+sort : List Number -> List Number,
+sort = sortBy compare,
+
+-- sortOn key l: l in ascending order of key, computing each key once. Stable.
+-- For a key of another ordered type, sortBy (on compare key).
+sortOn : (a -> Number) -> List a -> List a,
+sortOn = key -> map (x -> [key x, x]) *> sortBy (on compare first) *> map second,
+
+-- maximumBy cmp l: Some largest element under cmp (the first of equals), or
+-- None for the empty list
+maximumBy : (a -> a -> Ordering) -> List a -> Maybe a,
+maximumBy = cmp -> {
+	Empty -> None,
+	List h t -> Some (foldlStrict (best -> x -> cmp best x > { Greater -> x, _ -> best }) h t)
 },
 
-sort : List Number -> List Number,
-sort = sortWith lt, -- sort in ascending order using lt
+-- maximumBy! cmp l: the largest element of a non-empty list under cmp
+maximumBy! : (a -> a -> Ordering) -> List a -> a,
+maximumBy! = cmp -> l -> maximumBy cmp l > {
+	Some x -> x,
+	None -> crash "maximumBy!: empty list"
+},
+
+-- minimumBy cmp l: Some smallest element under cmp (the first of equals), or
+-- None for the empty list
+minimumBy : (a -> a -> Ordering) -> List a -> Maybe a,
+minimumBy = cmp -> {
+	Empty -> None,
+	List h t -> Some (foldlStrict (best -> x -> cmp best x > { Less -> x, _ -> best }) h t)
+},
+
+-- minimumBy! cmp l: the smallest element of a non-empty list under cmp
+minimumBy! : (a -> a -> Ordering) -> List a -> a,
+minimumBy! = cmp -> l -> minimumBy cmp l > {
+	Some x -> x,
+	None -> crash "minimumBy!: empty list"
+},
 
 -- Infinite lists
 

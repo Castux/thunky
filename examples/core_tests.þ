@@ -1,4 +1,4 @@
-import core, math, list, comb, text, heap, maybe, table, hashmap, set, bit, big, json in
+import core, math, list, comb, text, heap, maybe, table, hashmap, set, bit, bigint, bigfloat, json, result in
 
 let
 	assert = name -> expr -> expected ->
@@ -119,7 +119,7 @@ runTests [
 
 
 	-- list.mf
-	assert "list.cons-empty" (list.cons 1 []) [1;];
+	assert "list.size" (list.size [1; 2; 3]) 3;
 	assert "list.length-empty" (list.length []) 0;
 	assert "list.length" (list.length [1; 2; 3]) 3;
 	assert "list.head-single" (list.head! [1;]) 1;
@@ -222,7 +222,15 @@ runTests [
 	assert "list.partition" (list.partition (gt 3) [1; 2; 3; 4; 5]) [[4; 5], [1; 2; 3]];
 	assert "list.sort-empty" (list.sort []) [];
 	assert "list.sort" (list.sort [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
-	assert "list.sortWith-desc" (list.sortWith gt [3; 1; 4; 1; 5]) [5; 4; 3; 1; 1];
+	assert "list.sortBy-desc" (list.sortBy (flip compare) [3; 1; 4; 1; 5]) [5; 4; 3; 1; 1];
+	assert "list.sortBy-stable" (list.sortBy (on compare first) [[2, "a"]; [1, "b"]; [2, "c"]; [1, "d"]])
+		[[1, "b"]; [1, "d"]; [2, "a"]; [2, "c"]];
+	assert "list.sortBy-sorted" (list.sortBy compare (range 0 2000) > take 3) [0; 1; 2];
+	assert "list.sortOn" (list.sortOn length ["ccc"; "a"; "bb"]) ["a"; "bb"; "ccc"];
+	assert "list.maximumBy" (list.maximumBy (on compare length) ["bb"; "a"; "cc"]) (Some "bb");
+	assert "list.minimumBy" (list.minimumBy (on compare length) ["bb"; "a"; "c"]) (Some "a");
+	assert "list.maximumBy-empty" (list.maximumBy compare ([] : List Number)) None;
+	assert "core.compare" [compare 3 1, compare 3 3, compare 3 5] [Less, Equal, Greater];
 	assert "list.times" (list.times 3 (mul 2) 1) 8;
 	assert "list.times-zero" (list.times 0 (mul 2) 5) 5;
 	assert "list.replace-first" (list.replace 2 9 [1; 2; 3; 2]) [1; 9; 3; 2];
@@ -340,15 +348,18 @@ runTests [
 	assert "text.toLower" (text.toLower (text.char "A")) (text.char "a");
 	assert "text.stringToUpper" (text.stringToUpper "hello") "HELLO";
 	assert "text.stringToLower" (text.stringToLower "HELLO") "hello";
-	assert "text.stringToInt" (text.stringToInt "42") 42;
-	assert "text.stringToInt-neg" (text.stringToInt "-17") (math.negate 17);
-	assert "text.stringToInt-empty" (text.stringToInt "") 0;
-	assert "text.stringToFloat" (text.stringToFloat "3.14") 3.14;
-	assert "text.stringToFloat-neg" (text.stringToFloat "-2.5") (math.negate 2.5);
-	assert "text.stringToFloat-empty" (text.stringToFloat "") 0;
-	assert "text.stringToFloat-trail" (text.stringToFloat "2.2500") 2.25;
-	assert "text.stringToFloat-prefixint" (text.stringToFloat "2.0025") 2.0025;
-	assert "text.stringToFloat-prefixfrac" (text.stringToFloat "002.25") 2.25;
+	assert "text.toNumber" (text.toNumber "42") (Some 42);
+	assert "text.toNumber-neg" (text.toNumber "-17") (Some (math.negate 17));
+	assert "text.toNumber-plus" (text.toNumber "+5") (Some 5);
+	assert "text.toNumber-empty" (text.toNumber "") None;
+	assert "text.toNumber-junk" [text.toNumber "12x", text.toNumber " 1", text.toNumber "1.", text.toNumber "-"] [None, None, None, None];
+	assert "text.toNumber-float" (text.toNumber "3.14") (Some 3.14);
+	assert "text.toNumber-float-neg" (text.toNumber "-2.5") (Some (math.negate 2.5));
+	assert "text.toNumber-trail" (text.toNumber "2.2500") (Some 2.25);
+	assert "text.toNumber-exact" (text.toNumber "2.0025") (Some 2.0025);
+	assert "text.toNumber-leading-zeros" (text.toNumber "002.25") (Some 2.25);
+	assert "text.toNumber-exponent" [text.toNumber "6.02e23", text.toNumber "15E-1", text.toNumber "1e+2"] [Some (mul (pow 21 10) 602), Some 1.5, Some 100];
+	assert "text.toNumber!" (text.toNumber! "-0.5") (math.negate 0.5);
 	assert "list.startsWith-True" (list.startsWith "abc" "abcdef") True;
 	assert "list.startsWith-False" (list.startsWith "def" "abcdef") False;
 	assert "list.stripPrefix" (list.stripPrefix "ab" "abcd") (Some "cd");
@@ -382,60 +393,54 @@ runTests [
 	assert "list.replaceAllWith" (list.replaceAllWith text.isSpace (length *> string) "hello    world   foo") "hello4world3foo";
 	assert "list.replaceAllWith-none" (list.replaceAllWith text.isSpace (x -> "X") "hello") "hello";
 
-	assert "text.ltString-before" (text.ltString "b" "a") True;
-	assert "text.ltString-after" (text.ltString "a" "b") False;
-	assert "text.ltString-prefix" (text.ltString "abc" "ab") True;
-	assert "text.ltString-extends" (text.ltString "ab" "abc") False;
-	assert "text.ltString-equal" (text.ltString "aa" "aa") False;
-	assert "text.ltString-empty-b" (text.ltString "a" "") True;
-	assert "text.ltString-empty-a" (text.ltString "" "a") False;
-	assert "text.ltString-both-empty" (text.ltString "" "") False;
-	assert "text.gtString" (text.gtString "a" "b") True;
-	assert "text.sortStrings" (text.sortStrings ["pear"; "apple"; "fig"; "apple pie"; ""])
+	assert "text.compare" [text.compare "b" "a", text.compare "a" "b", text.compare "aa" "aa"] [Less, Greater, Equal];
+	assert "text.compare-prefix" [text.compare "abc" "ab", text.compare "ab" "abc"] [Less, Greater];
+	assert "text.compare-empty" [text.compare "a" "", text.compare "" "a", text.compare "" ""] [Less, Greater, Equal];
+	assert "text.sort" (text.sort ["pear"; "apple"; "fig"; "apple pie"; ""])
 		[""; "apple"; "apple pie"; "fig"; "pear"];
-	assert "text.sortStrings-empty" (text.sortStrings []) [];
-	assert "text.sortStrings-case" (text.sortStrings ["fig"; "Fig"]) ["Fig"; "fig"];
+	assert "text.sort-empty" (text.sort []) [];
+	assert "text.sort-case" (text.sort ["fig"; "Fig"]) ["Fig"; "fig"];
+	assert "sortBy-strings" (sortBy compare ["b"; "a"]) ["a"; "b"];
 
 	-- heap.mf
-	assert "heap.emptyHeap" (heap.isEmpty heap.emptyHeap) True;
-	assert "heap.singleton" (heap.isEmpty (heap.singleton 5)) False;
-	assert "heap.top" (heap.singleton 10 > heap.insert gt 5 > heap.top!) 5;
-	assert "heap.pop" (heap.singleton 10 > heap.insert gt 5 > heap.pop! gt > heap.top!) 10;
-	assert "heap.merge" (heap.singleton 5 > heap.merge gt (heap.singleton 3) > heap.top!) 3;
-	assert "heap.toList-min" (heap.toList gt (heap.fromList gt [3; 1; 4; 1; 5])) [1; 1; 3; 4; 5];
-	assert "heap.toList-max" (heap.toList lt (heap.fromList lt [3; 1; 4; 1; 5])) [5; 4; 3; 1; 1];
-	assert "heap.sortBy" (heap.sortBy gt [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
-	assert "heap.sortAsc" (heap.sortAsc [3; 1; 4; 1; 5]) [1; 1; 3; 4; 5];
-	assert "heap.sortDesc" (heap.sortDesc [3; 1; 4; 1; 5]) [5; 4; 3; 1; 1];
-	assert "heap.topSafe-some" (heap.top (heap.singleton 5)) (Some 5);
-	assert "heap.topSafe-none" (heap.top heap.emptyHeap) None;
+	assert "heap.empty" (heap.isEmpty (heap.empty compare : Heap Number)) True;
+	assert "heap.insert" (heap.isEmpty (heap.empty compare > heap.insert 5)) False;
+	assert "heap.top!" (heap.empty compare > heap.insert 10 > heap.insert 5 > heap.top!) 5;
+	assert "heap.pop!" (heap.empty compare > heap.insert 10 > heap.insert 5 > heap.pop! > heap.top!) 10;
+	assert "heap.union" (heap.union (heap.fromList compare [5]) (heap.fromList compare [3]) > heap.top!) 3;
+	assert "heap.toList-min" (heap.toList (heap.fromList compare [3; 1; 4; 1; 5])) [1; 1; 3; 4; 5];
+	assert "heap.toList-max" (heap.toList (heap.fromList (flip compare) [3; 1; 4; 1; 5])) [5; 4; 3; 1; 1];
+	assert "heap.size" (heap.size (heap.fromList compare [3; 1; 4])) 3;
+	assert "heap.top-some" (heap.top (heap.fromList compare [5])) (Some 5);
+	assert "heap.top-none" (heap.top (heap.empty compare : Heap Number)) None;
+	assert "heap.uncons" (heap.uncons (heap.fromList compare [2; 1]) > maybe.fmap ([x, h] -> [x, heap.toList h])) (Some [1, [2]]);
 
 	-- table.mf
-	assert "table.empty" (equal table.empty []) True;
-	assert "table.singleton" (table.singleton "a" 1) [["a", 1];];
-	assert "table.get-found" (table.get "b" [["a", 1]; ["b", 2]; ["c", 3]]) (Some 2);
-	assert "table.get-missing" (table.get "z" [["a", 1]; ["b", 2]]) None;
-	assert "table.getOr-found" (table.getOr 0 "b" [["a", 1]; ["b", 2]]) 2;
-	assert "table.getOr-missing" (table.getOr 0 "z" [["a", 1];]) 0;
-	assert "table.containsKey-True" (table.containsKey "a" [["a", 1]; ["b", 2]]) True;
-	assert "table.containsKey-False" (table.containsKey "z" [["a", 1]; ["b", 2]]) False;
-	assert "table.containsValue-True" (table.containsValue 2 [["a", 1]; ["b", 2]]) True;
-	assert "table.containsValue-False" (table.containsValue 9 [["a", 1]; ["b", 2]]) False;
-	assert "table.set-insert" (table.set "c" 3 [["a", 1]; ["b", 2]]) [["c", 3]; ["a", 1]; ["b", 2]];
-	assert "table.set-update" (table.set "a" 9 [["a", 1]; ["b", 2]]) [["a", 9]; ["b", 2]];
-	assert "table.remove-present" (table.remove "a" [["a", 1]; ["b", 2]]) [["b", 2];];
-	assert "table.remove-missing" (table.remove "z" [["a", 1]; ["b", 2]]) [["a", 1]; ["b", 2]];
-	assert "table.update-present" (table.update "a" (add 1) [["a", 5]; ["b", 2]]) [["a", 6]; ["b", 2]];
-	assert "table.update-missing" (table.update "z" (add 1) [["a", 5];]) [["a", 5];];
-	assert "table.updateOr-present" (table.updateOr "a" (add 1) 0 [["a", 5]; ["b", 2]]) [["a", 6]; ["b", 2]];
-	assert "table.updateOr-missing" (table.updateOr "z" (add 1) 0 [["a", 5];]) [["z", 0]; ["a", 5]];
-	assert "table.keys" (table.keys [["a", 1]; ["b", 2]]) ["a"; "b"];
-	assert "table.values" (table.values [["a", 1]; ["b", 2]]) [1; 2];
-	assert "table.mapValues" (table.mapValues (add 10) [["a", 1]; ["b", 2]]) [["a", 11]; ["b", 12]];
-	assert "table.filterByKey" (table.filterByKey (equal "a") [["a", 1]; ["b", 2]]) [["a", 1];];
-	assert "table.filterByValue" (table.filterByValue (gt 1) [["a", 1]; ["b", 2]]) [["b", 2];];
-	assert "table.merge-left-biased" (table.get "a" (table.merge [["a", 9];] [["a", 1]; ["b", 2]])) (Some 9);
-	assert "table.merge-right-kept" (table.get "b" (table.merge [["a", 9];] [["a", 1]; ["b", 2]])) (Some 2);
+	assert "table.empty" (table.isEmpty table.empty) True;
+	assert "table.singleton" (table.singleton "a" 1) (table.fromList [["a", 1];]);
+	assert "table.get-found" (table.get "b" (table.fromList [["a", 1]; ["b", 2]; ["c", 3]])) (Some 2);
+	assert "table.get-missing" (table.get "z" (table.fromList [["a", 1]; ["b", 2]])) None;
+	assert "table.getOr-found" (table.getOr 0 "b" (table.fromList [["a", 1]; ["b", 2]])) 2;
+	assert "table.getOr-missing" (table.getOr 0 "z" (table.fromList [["a", 1];])) 0;
+	assert "table.hasKey-True" (table.hasKey "a" (table.fromList [["a", 1]; ["b", 2]])) True;
+	assert "table.hasKey-False" (table.hasKey "z" (table.fromList [["a", 1]; ["b", 2]])) False;
+	assert "table.hasValue-True" (table.hasValue 2 (table.fromList [["a", 1]; ["b", 2]])) True;
+	assert "table.hasValue-False" (table.hasValue 9 (table.fromList [["a", 1]; ["b", 2]])) False;
+	assert "table.set-insert" (table.set "c" 3 (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["c", 3]; ["a", 1]; ["b", 2]]);
+	assert "table.set-update" (table.set "a" 9 (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["a", 9]; ["b", 2]]);
+	assert "table.remove-present" (table.remove "a" (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["b", 2];]);
+	assert "table.remove-missing" (table.remove "z" (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["a", 1]; ["b", 2]]);
+	assert "table.update-present" (table.update "a" (add 1) (table.fromList [["a", 5]; ["b", 2]])) (table.fromList [["a", 6]; ["b", 2]]);
+	assert "table.update-missing" (table.update "z" (add 1) (table.fromList [["a", 5];])) (table.fromList [["a", 5];]);
+	assert "table.updateOr-present" (table.updateOr "a" (add 1) 0 (table.fromList [["a", 5]; ["b", 2]])) (table.fromList [["a", 6]; ["b", 2]]);
+	assert "table.updateOr-missing" (table.updateOr "z" (add 1) 0 (table.fromList [["a", 5];])) (table.fromList [["z", 0]; ["a", 5]]);
+	assert "table.keys" (table.keys (table.fromList [["a", 1]; ["b", 2]])) ["a"; "b"];
+	assert "table.values" (table.values (table.fromList [["a", 1]; ["b", 2]])) [1; 2];
+	assert "table.mapValues" (table.mapValues (add 10) (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["a", 11]; ["b", 12]]);
+	assert "table.filterByKey" (table.filterByKey (equal "a") (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["a", 1];]);
+	assert "table.filterByValue" (table.filterByValue (gt 1) (table.fromList [["a", 1]; ["b", 2]])) (table.fromList [["b", 2];]);
+	assert "table.merge-left-biased" (table.get "a" (table.union (table.fromList [["a", 9];]) (table.fromList [["a", 1]; ["b", 2]]))) (Some 9);
+	assert "table.merge-right-kept" (table.get "b" (table.union (table.fromList [["a", 9];]) (table.fromList [["a", 1]; ["b", 2]]))) (Some 2);
 
 	-- maybe.mf
 	assert "None" None None;
@@ -452,11 +457,11 @@ runTests [
 	assert "maybe.andThen-extract" (maybe.andThen (add 1 *> Some) (Some 5)) (Some 6);
 	assert "maybe.orElse-some" (maybe.orElse (Some 0) (Some 5)) (Some 5);
 	assert "maybe.orElse-none" (maybe.orElse (Some 0) None) (Some 0);
-	assert "maybe.mapDefault-some" (maybe.mapDefault 0 (add 1) (Some 5)) 6;
-	assert "maybe.mapDefault-none" (maybe.mapDefault 0 (add 1) None) 0;
+	assert "maybe.fold-some" (maybe.fold 0 (add 1) (Some 5)) 6;
+	assert "maybe.fold-none" (maybe.fold 0 (add 1) None) 0;
 	assert "maybe.value" (maybe.value! (Some 42)) 42;
-	assert "maybe.default-some" (maybe.default 0 (Some 42)) 42;
-	assert "maybe.default-none" (maybe.default 0 None) 0;
+	assert "maybe.withDefault-some" (maybe.withDefault 0 (Some 42)) 42;
+	assert "maybe.withDefault-none" (maybe.withDefault 0 None) 0;
 
 	-- hashmap.mf
 	assert "hashmap.empty" (equal hashmap.empty Tip) True;
@@ -484,18 +489,18 @@ runTests [
 		([[1, "a"]; [2, "b"]; [1, "c"]] > hashmap.fromList > hashmap.get 1) (Some "c");
 	assert "hashmap.fromList-empty" (hashmap.fromList []) hashmap.empty;
 	assert "hashmap.fromList-single" (hashmap.fromList [["2","blah"];]) (hashmap.singleton "2" "blah");
-	assert "hashmap.keyValues"
-		(hashmap.singleton "a" 1 > set "b" 2 > hashmap.keyValues > sortWith (on lt second))
+	assert "hashmap.toList"
+		(hashmap.singleton "a" 1 > hashmap.set "b" 2 > hashmap.toList > sortOn second)
 		[["a", 1]; ["b", 2]];
-	assert "hashmap.keyValues-single" (hashmap.singleton "a" 1 > hashmap.keyValues) [["a",1];];
-	assert "hashmap.keyValues-empty" (hashmap.keyValues hashmap.empty) [];
+	assert "hashmap.toList-single" (hashmap.singleton "a" 1 > hashmap.toList) [["a",1];];
+	assert "hashmap.toList-empty" (hashmap.toList hashmap.empty) [];
 
 	-- bit.þ
-	assert "bit.bAnd" (bit.bAnd 12 10) 8;
-	assert "bit.bOr" (bit.bOr 12 10) 14;
-	assert "bit.bXor" (bit.bXor 12 10) 6;
-	assert "bit.bXor-wide" (bit.bXor 3735928559 4294967295) 559038736;
-	assert "bit.bNot" (bit.bNot 0) 4294967295;
+	assert "bit.and" (bit.and 12 10) 8;
+	assert "bit.or" (bit.or 12 10) 14;
+	assert "bit.xor" (bit.xor 12 10) 6;
+	assert "bit.xor-wide" (bit.xor 3735928559 4294967295) 559038736;
+	assert "bit.not" (bit.not 0) 4294967295;
 	assert "bit.shiftLeft" (bit.shiftLeft 4 1) 16;
 	assert "bit.shiftLeft-wraps" (bit.shiftLeft 1 2147483648) 0;
 	assert "bit.shiftRight" (bit.shiftRight 4 4096) 256;
@@ -510,61 +515,61 @@ runTests [
 	assert "bit.wrap-negative" (bit.wrap (negate 1)) 4294967295;
 
 	-- big.þ
-	assert "big.intToString-zero" (big.intToString (big.intFromNumber 0)) "0";
-	assert "big.intToString-negative" (big.intToString (big.intFromNumber (negate 42))) "-42";
-	assert "big.intFromString" (big.intToString (big.intFromString "987654321098765432109876543210"))
+	assert "bigint.toString-zero" (bigint.toString (bigint.fromNumber 0)) "0";
+	assert "bigint.toString-negative" (bigint.toString (bigint.fromNumber (negate 42))) "-42";
+	assert "bigint.fromString" (bigint.toString (bigint.fromString "987654321098765432109876543210"))
 		"987654321098765432109876543210";
-	assert "big.intAdd" (big.intToString (big.intAdd (big.intFromNumber 999999999999) (big.intFromNumber 1)))
+	assert "bigint.add" (bigint.toString (bigint.add (bigint.fromNumber 999999999999) (bigint.fromNumber 1)))
 		"1000000000000";
-	assert "big.intAdd-signs" (big.intToString (big.intAdd (big.intFromNumber 5) (big.intFromNumber (negate 8)))) "-3";
-	assert "big.intSub-to-zero" (big.intToString (big.intSub (big.intFromNumber 7) (big.intFromNumber 7))) "0";
-	assert "big.intMul" (big.intToString (big.intMul (big.intFromNumber 123456789) (big.intFromNumber 987654321)))
+	assert "bigint.add-signs" (bigint.toString (bigint.add (bigint.fromNumber 5) (bigint.fromNumber (negate 8)))) "-3";
+	assert "bigint.sub-to-zero" (bigint.toString (bigint.sub (bigint.fromNumber 7) (bigint.fromNumber 7))) "0";
+	assert "bigint.mul" (bigint.toString (bigint.mul (bigint.fromNumber 123456789) (bigint.fromNumber 987654321)))
 		"121932631112635269";
-	assert "big.intPow" (big.intToString (big.intPow 64 (big.intFromNumber 2))) "18446744073709551616";
-	assert "big.intDiv" (big.intToString (big.intDiv (big.intFromNumber 3) (big.intFromNumber 1000000007))) "333333335";
-	assert "big.intMod" (big.intToString (big.intMod (big.intFromNumber 3) (big.intFromNumber 1000000007))) "2";
-	assert "big.intCompare" (big.intCompare (big.intFromNumber 5) (big.intFromNumber 9)) (negate 1);
-	assert "big.intDigits-sum" (big.intDigits (big.intPow 100 (big.intFromNumber 2)) > sum) 115;
-	assert "big.floatDiv" (big.floatToString 20 (big.floatFromNumber 200 1 > big.floatDiv (big.floatFromNumber 200 3)))
+	assert "bigint.pow" (bigint.toString (bigint.pow 64 (bigint.fromNumber 2))) "18446744073709551616";
+	assert "bigint.div" (bigint.toString (bigint.div (bigint.fromNumber 3) (bigint.fromNumber 1000000007))) "333333335";
+	assert "bigint.mod" (bigint.toString (bigint.mod (bigint.fromNumber 3) (bigint.fromNumber 1000000007))) "2";
+	assert "bigint.compare" (bigint.compare (bigint.fromNumber 5) (bigint.fromNumber 9)) Greater;
+	assert "bigint.digits-sum" (bigint.digits (bigint.pow 100 (bigint.fromNumber 2)) > sum) 115;
+	assert "bigfloat.div" (bigfloat.toString 20 (bigfloat.fromNumber 200 1 > bigfloat.div (bigfloat.fromNumber 200 3)))
 		"0.33333333333333333333";
-	assert "big.floatAdd" (big.floatToString 5 (big.floatAdd (big.floatFromNumber 100 1.5) (big.floatFromNumber 100 2.25)))
+	assert "bigfloat.add" (bigfloat.toString 5 (bigfloat.add (bigfloat.fromNumber 100 1.5) (bigfloat.fromNumber 100 2.25)))
 		"3.75000";
-	assert "big.floatMul" (big.floatToString 5 (big.floatMul (big.floatFromNumber 100 1.5) (big.floatFromNumber 100 4)))
+	assert "bigfloat.mul" (bigfloat.toString 5 (bigfloat.mul (bigfloat.fromNumber 100 1.5) (bigfloat.fromNumber 100 4)))
 		"6.00000";
-	assert "big.floatSqrt" (big.floatToString 20 (big.floatSqrt (big.floatFromNumber 200 2)))
+	assert "bigfloat.sqrt" (bigfloat.toString 20 (bigfloat.sqrt (bigfloat.fromNumber 200 2)))
 		"1.41421356237309504880";
 
 	-- json.þ
-	assert "json.parse-number" (json.parse "42" > maybe.value! > json.asNumber) (Some 42);
-	assert "json.parse-negative" (json.parse "-1.5" > maybe.value! > json.asNumber) (Some (0 > sub 1.5));
-	assert "json.parse-exponent" (json.parse "1.2e3" > maybe.value! > json.asNumber) (Some 1200);
-	assert "json.parse-string" (json.parse '"hi"' > maybe.value! > json.asString) (Some "hi");
-	assert "json.parse-true" (json.parse "true" > maybe.value! > json.asBool) (Some True);
-	assert "json.parse-null" (json.parse "null" > maybe.value! > json.isNull) True;
-	assert "json.parse-array" (json.parse "[1,2,3]" > maybe.value! > json.stringify) "[1,2,3]";
-	assert "json.parse-empty-array" (json.parse "[]" > maybe.value! > json.stringify) "[]";
-	assert "json.parse-object" (json.parse '{"a":1,"b":[2,3]}' > maybe.value! > json.stringify) '{"a":1,"b":[2,3]}';
-	assert "json.parse-whitespace" (json.parse ' { "a" : 1 } ' > maybe.value! > json.stringify) '{"a":1}';
-	assert "json.parse-escape" (json.parse '"q\"b"' > maybe.value! > json.asString > maybe.value!)
+	assert "json.parse-number" (json.parse! "42" > json.asNumber) (Some 42);
+	assert "json.parse-negative" (json.parse! "-1.5" > json.asNumber) (Some (0 > sub 1.5));
+	assert "json.parse-exponent" (json.parse! "1.2e3" > json.asNumber) (Some 1200);
+	assert "json.parse-string" (json.parse! '"hi"' > json.asString) (Some "hi");
+	assert "json.parse-true" (json.parse! "true" > json.asBool) (Some True);
+	assert "json.parse-null" (json.parse! "null" > json.isNull) True;
+	assert "json.parse-array" (json.parse! "[1,2,3]" > json.stringify) "[1,2,3]";
+	assert "json.parse-empty-array" (json.parse! "[]" > json.stringify) "[]";
+	assert "json.parse-object" (json.parse! '{"a":1,"b":[2,3]}' > json.stringify) '{"a":1,"b":[2,3]}';
+	assert "json.parse-whitespace" (json.parse! ' { "a" : 1 } ' > json.stringify) '{"a":1}';
+	assert "json.parse-escape" (json.parse! '"q\"b"' > json.asString > maybe.value!)
 		(flatten ["q"; [dquote]; "b"]);
 	-- The \uXXXX path: parseHex4, four hex digits and a code point.
 	-- Single-quoted strings are raw, so the escape is written straight into the
 	-- source; the literal case below is the one that needs no escape at all.
-	assert "json.parse-unicode-literal" (json.parse '"A"' > maybe.value! > json.asString) (Some "A");
-	assert "json.parse-unicode-escape" (json.parse '"\u0041"' > maybe.value! > json.asString) (Some "A");
-	assert "json.parse-unicode-mixed" (json.parse '"a\u0041b"' > maybe.value! > json.asString) (Some "aAb");
-	assert "json.parse-unicode-latin1" (json.parse '"\u00e9"' > maybe.value! > json.asString) (Some "é");
-	assert "json.parse-unicode-bad-digit" (json.parse '"\uZZZZ"') None;
-	assert "json.parse-unicode-truncated" (json.parse '"\u00"') None;
-	assert "json.parse-invalid" (json.parse "{oops}") None;
-	assert "json.parse-trailing" (json.parse "1 2") None;
-	assert "json.get" (json.parse '{"a":7}' > maybe.value! > json.get "a" > maybe.andThen json.asNumber) (Some 7);
-	assert "json.get-missing" (json.parse '{"a":7}' > maybe.value! > json.get "z") None;
-	assert "json.at" (json.parse "[4,5,6]" > maybe.value! > json.at 2 > maybe.andThen json.asNumber) (Some 6);
-	assert "json.path" (json.parse '{"a":{"b":[9,8]}}' > maybe.value!
+	assert "json.parse-unicode-literal" (json.parse! '"A"' > json.asString) (Some "A");
+	assert "json.parse-unicode-escape" (json.parse! '"\u0041"' > json.asString) (Some "A");
+	assert "json.parse-unicode-mixed" (json.parse! '"a\u0041b"' > json.asString) (Some "aAb");
+	assert "json.parse-unicode-latin1" (json.parse! '"\u00e9"' > json.asString) (Some "é");
+	assert "json.parse-unicode-bad-digit" (json.parse '"\uZZZZ"' > isErr) True;
+	assert "json.parse-unicode-truncated" (json.parse '"\u00"' > isErr) True;
+	assert "json.parse-invalid" (json.parse "{oops}" > isErr) True;
+	assert "json.parse-trailing" (json.parse "1 2" > isErr) True;
+	assert "json.get" (json.parse! '{"a":7}' > json.get "a" > maybe.andThen json.asNumber) (Some 7);
+	assert "json.get-missing" (json.parse! '{"a":7}' > json.get "z") None;
+	assert "json.at" (json.parse! "[4,5,6]" > json.at 2 > maybe.andThen json.asNumber) (Some 6);
+	assert "json.path" (json.parse! '{"a":{"b":[9,8]}}'
 		> json.path [Key "a"; Key "b"; Index 1] > maybe.andThen json.asNumber) (Some 8);
-	assert "json.roundtrip" (let d = json.parse '{"a":[1,{"b":null}],"c":"x"}' > maybe.value! in
-		equal (json.parse (json.stringify d) > maybe.value!) d) True;
+	assert "json.roundtrip" (let d = json.parse! '{"a":[1,{"b":null}],"c":"x"}' in
+		equal (json.parse! (json.stringify d)) d) True;
 	assert "json.stringify-escape" (json.stringify (json.JString (flatten ["a"; [lf]; "b"])))
 		(flatten [[dquote]; "a"; [backslash]; "n"; "b"; [dquote]]);
 
@@ -617,39 +622,38 @@ runTests [
 	assert "text.writeTable-empty" (text.writeTable []) [];
 
 	-- big.þ division: checked by the identity a = q*b + r, 0 <= r < b
-	assert "big.intDiv-large" (big.intToString (big.intDiv
-		(big.intFromString "987654321098765432") (big.intFromString "123456789012345678901234567890")))
+	assert "bigint.div-large" (bigint.toString (bigint.div
+		(bigint.fromString "987654321098765432") (bigint.fromString "123456789012345678901234567890")))
 		"124999998860";
-	assert "big.intMod-large" (big.intToString (big.intMod
-		(big.intFromString "987654321098765432") (big.intFromString "123456789012345678901234567890")))
+	assert "bigint.mod-large" (bigint.toString (bigint.mod
+		(bigint.fromString "987654321098765432") (bigint.fromString "123456789012345678901234567890")))
 		"925925953827160370";
 	assert "big.divMod-identity" (let
-			a = big.intFromString "99999999999999999999999999999999999999",
-			b = big.intFromString "100000000000000000001",
-			q = big.intDiv b a,
-			r = big.intMod b a
+			a = bigint.fromString "99999999999999999999999999999999999999",
+			b = bigint.fromString "100000000000000000001",
+			q = bigint.div b a,
+			r = bigint.mod b a
 		in
-			and (equal (big.intAdd (big.intMul q b) r) a) (eq (negate 1) (big.intCompare r b))) True;
-	assert "big.intDiv-equal" (big.intToString (big.intDiv
-		(big.intFromString "999999999999999999999") (big.intFromString "999999999999999999999"))) "1";
-	assert "big.intDiv-smaller" (big.intToString (big.intDiv
-		(big.intFromString "1000000000000000000000") (big.intFromNumber 5))) "0";
-	assert "big.intPowMod" (big.intToString (big.intPowMod (big.intFromNumber 1000) 10 (big.intFromNumber 2))) "24";
-	assert "big.intPowModBig" (big.intToString (big.intPowModBig
-		(big.intFromString "42624019009292739230206733555419")
-		(big.intFromString "29914924063527903464199429327425")
-		(big.intFromString "629679949333213980003493676590"))) "23203489504326753";
-	assert "big.intLt" (big.intFromNumber 5 > big.intLt (big.intFromNumber 9)) True;
-	assert "big.intGte" (big.intFromNumber 9 > big.intGte (big.intFromNumber 9)) True;
-	assert "big.pipe-mod" (big.intToString (big.intFromNumber 100 > big.intMod (big.intFromNumber 7))) "2";
-	assert "big.pipe-sub" (big.intToString (big.intFromNumber 100 > big.intSub (big.intFromNumber 30))) "70";
-	assert "big.pipe-pow" (big.intToString (big.intFromNumber 2 > big.intPow 10)) "1024";
+			and (equal (bigint.add (bigint.mul q b) r) a) (equal Less (bigint.compare b r))) True;
+	assert "bigint.div-equal" (bigint.toString (bigint.div
+		(bigint.fromString "999999999999999999999") (bigint.fromString "999999999999999999999"))) "1";
+	assert "bigint.div-smaller" (bigint.toString (bigint.div
+		(bigint.fromString "1000000000000000000000") (bigint.fromNumber 5))) "0";
+	assert "bigint.powMod" (bigint.toString (bigint.powMod (bigint.fromNumber 1000) 10 (bigint.fromNumber 2))) "24";
+	assert "bigint.powModBig" (bigint.toString (bigint.powModBig
+		(bigint.fromString "42624019009292739230206733555419")
+		(bigint.fromString "29914924063527903464199429327425")
+		(bigint.fromString "629679949333213980003493676590"))) "23203489504326753";
+	assert "bigint.lt" (bigint.fromNumber 5 > bigint.lt (bigint.fromNumber 9)) True;
+	assert "bigint.gte" (bigint.fromNumber 9 > bigint.gte (bigint.fromNumber 9)) True;
+	assert "big.pipe-mod" (bigint.toString (bigint.fromNumber 100 > bigint.mod (bigint.fromNumber 7))) "2";
+	assert "big.pipe-sub" (bigint.toString (bigint.fromNumber 100 > bigint.sub (bigint.fromNumber 30))) "70";
+	assert "big.pipe-pow" (bigint.toString (bigint.fromNumber 2 > bigint.pow 10)) "1024";
 
 	-- Bindings documented in LANGUAGE.md that had no assertion until an API audit
 	-- went looking. All of them worked; none of them were covered.
 
 	-- list ------------------------------------------------------------------
-	assert "list.emptyList" list.emptyList [];
 	assert "list.findIndex-found" (list.findIndex (eq 5) [1; 2; 5; 7]) (Some 2);
 	assert "list.findIndex-missing" (list.findIndex (eq 9) [1; 2]) None;
 	assert "list.andList-True" (list.andList [True; True; True]) True;
@@ -661,8 +665,8 @@ runTests [
 	assert "list.splitAt" (list.splitAt 2 [1; 2; 3; 4]) [[1; 2], [3; 4]];
 	assert "list.splitAt-zero" (list.splitAt 0 [1; 2]) [[], [1; 2]];
 	assert "list.splitAt-past-end" (list.splitAt 9 [1; 2]) [[1; 2], []];
-	assert "list.splitEqual" (list.splitEqual 2 [1; 2; 3; 4; 5]) [[1; 2]; [3; 4]; [5;]];
-	assert "list.splitEqual-exact" (list.splitEqual 2 [1; 2; 3; 4]) [[1; 2]; [3; 4]];
+	assert "list.chunksOf" (list.chunksOf 2 [1; 2; 3; 4; 5]) [[1; 2]; [3; 4]; [5;]];
+	assert "list.chunksOf-exact" (list.chunksOf 2 [1; 2; 3; 4]) [[1; 2]; [3; 4]];
 	assert "list.spans-count" (length (list.spans [1; 2; 3])) 4;
 	assert "list.spans-first" (headOr [[], []] (list.spans [1; 2])) [[], [1; 2]];
 	assert "list.spans-last" (lastOr [[], []] (list.spans [1; 2])) [[1; 2], []];
@@ -678,8 +682,8 @@ runTests [
 	assert "comb.subsetsWithRest-shape" (headOr [[], []] (comb.subsetsWithRest 1 [1; 2])) [[1], [2]];
 
 	-- heap ------------------------------------------------------------------
-	assert "heap.popSafe-empty" (heap.pop lt heap.emptyHeap) None;
-	assert "heap.popSafe-some" (heap.pop lt (heap.singleton 5) > maybe.value! > heap.toList lt) [];
+	assert "heap.pop-empty" (heap.pop (heap.empty compare : Heap Number)) None;
+	assert "heap.pop-some" (heap.pop (heap.fromList compare [5]) > maybe.value! > heap.toList) [];
 
 	-- table -----------------------------------------------------------------
 	assert "table.fromList" (table.fromList [[1, 10]; [2, 20]] > table.get 2) (Some 20);
@@ -745,63 +749,66 @@ runTests [
 	assert "text.backslash" text.backslash 92;
 
 	-- json ------------------------------------------------------------------
-	assert "json.typeOf-number" (json.parse "5" > maybe.value! > json.typeOf) "number";
-	assert "json.typeOf-object" (json.parse "{}" > maybe.value! > json.typeOf) "object";
+	assert "json.parse-ok" (json.parse "[1, true]") (Ok (JArray [JNumber 1; JBool True]));
+	assert "json.parse-err" (json.parse "[1, tru]") (Err "invalid JSON at offset 4: expected true");
+	assert "json.parse-trailing" (json.parse "1 2") (Err "invalid JSON at offset 2: text after the document");
+	assert "json.parse-unterminated" (json.parse '"ab') (Err "invalid JSON at offset 3: unterminated string");
+	assert "json.parse!" (json.parse! "null") JNull;
 	assert "json.JNull" (json.stringify JNull) "null";
 	assert "json.JBool-true" (json.stringify (JBool True)) "true";
 	assert "json.JBool-false" (json.stringify (JBool False)) "false";
 	assert "json.JNumber" (json.stringify (JNumber 42)) "42";
 	assert "json.JArray" (json.stringify (JArray [JNumber 1; JNumber 2])) "[1,2]";
 	assert "json.JObject" (json.stringify (JObject [["a", JNumber 1]])) '{"a":1}';
-	assert "json.asNumber" (json.parse "7" > maybe.value! > json.asNumber) (Some 7);
+	assert "json.asNumber" (json.parse! "7" > json.asNumber) (Some 7);
 	assert "json.asArray-count"
-		(json.parse "[1,2,3]" > maybe.value! > json.asArray > maybe.value! > length) 3;
-	assert "json.asArray-wrong-type" (json.parse "7" > maybe.value! > json.asArray) None;
+		(json.parse! "[1,2,3]" > json.asArray > maybe.value! > length) 3;
+	assert "json.asArray-wrong-type" (json.parse! "7" > json.asArray) None;
 	assert "json.asObject-count"
-		(json.parse '{"a":1}' > maybe.value! > json.asObject > maybe.value! > length) 1;
+		(json.parse! '{"a":1}' > json.asObject > maybe.value! > length) 1;
 	assert "json.toTable"
-		(json.parse '{"a":1}' > maybe.value! > json.toTable > table.get "a" > maybe.value! > json.asNumber)
+		(json.parse! '{"a":1}' > json.toTable > table.get "a" > maybe.value! > json.asNumber)
 		(Some 1);
 	assert "json.stringifyPretty"
-		(json.parse "[1,2]" > maybe.value! > json.stringifyPretty 2)
+		(json.parse! "[1,2]" > json.stringifyPretty 2)
 		(text.unlines ["["; "  1,"; "  2"; "]"] > text.trim);
 
 	-- big: integers ---------------------------------------------------------
-	assert "big.intZero" (big.intToString big.intZero) "0";
-	assert "big.intOne" (big.intToString big.intOne) "1";
-	assert "big.intToNumber" (big.intToNumber (big.intFromNumber 12345)) 12345;
-	assert "big.intNegate" (big.intToString (big.intNegate (big.intFromNumber 7))) "-7";
-	assert "big.intAbs" (big.intToString (big.intAbs (big.intFromNumber 7 > big.intNegate))) "7";
-	assert "big.intSign-pos" (big.intSign (big.intFromNumber 7)) 1;
-	assert "big.intSign-neg" (big.intSign (big.intFromNumber 7 > big.intNegate)) (math.negate 1);
-	assert "big.intSign-zero" (big.intSign big.intZero) 0;
-	assert "big.intIsZero-True" (big.intIsZero big.intZero) True;
-	assert "big.intIsZero-False" (big.intIsZero big.intOne) False;
-	assert "big.intMulSmall" (big.intToString (big.intMulSmall 3 (big.intFromNumber 14))) "42";
-	assert "big.intDivMod" (big.intDivMod (big.intFromNumber 7) (big.intFromNumber 30)
-		> (x -> [big.intToString (first x), big.intToString (second x)])) ["4", "2"];
-	assert "big.intGt" (big.intFromNumber 9 > big.intGt (big.intFromNumber 5)) True;
-	assert "big.intLte" (big.intFromNumber 5 > big.intLte (big.intFromNumber 5)) True;
+	assert "bigint.zero" (bigint.toString bigint.zero) "0";
+	assert "bigint.one" (bigint.toString bigint.one) "1";
+	assert "bigint.toNumber" (bigint.toNumber (bigint.fromNumber 12345)) 12345;
+	assert "bigint.negate" (bigint.toString (bigint.negate (bigint.fromNumber 7))) "-7";
+	assert "bigint.abs" (bigint.toString (bigint.abs (bigint.fromNumber 7 > bigint.negate))) "7";
+	assert "bigint.sign-pos" (bigint.sign (bigint.fromNumber 7)) 1;
+	assert "bigint.sign-neg" (bigint.sign (bigint.fromNumber 7 > bigint.negate)) (math.negate 1);
+	assert "bigint.sign-zero" (bigint.sign bigint.zero) 0;
+	assert "bigint.isZero-True" (bigint.isZero bigint.zero) True;
+	assert "bigint.isZero-False" (bigint.isZero bigint.one) False;
+	assert "bigint.mulSmall" (bigint.toString (bigint.mulSmall 3 (bigint.fromNumber 14))) "42";
+	assert "bigint.divMod" (bigint.divMod (bigint.fromNumber 7) (bigint.fromNumber 30)
+		> (x -> [bigint.toString (first x), bigint.toString (second x)])) ["4", "2"];
+	assert "bigint.gt" (bigint.fromNumber 9 > bigint.gt (bigint.fromNumber 5)) True;
+	assert "bigint.lte" (bigint.fromNumber 5 > bigint.lte (bigint.fromNumber 5)) True;
 
 	-- big: floats -----------------------------------------------------------
-	assert "big.floatFromInt"
-		(big.floatToString 2 (big.floatFromInt 64 (big.intFromNumber 3))) "3.00";
-	assert "big.floatWithPrecision"
-		(big.floatToString 2 (big.floatWithPrecision 128 (big.floatFromNumber 64 2.5))) "2.50";
-	assert "big.floatSub"
-		(big.floatToString 2 (big.floatSub (big.floatFromNumber 64 1.5) (big.floatFromNumber 64 4))) "2.50";
-	assert "big.floatNegate"
-		(big.floatToString 2 (big.floatNegate (big.floatFromNumber 64 2.5))) "-2.50";
-	assert "big.floatIsZero-True" (big.floatIsZero (big.floatFromNumber 64 0)) True;
-	assert "big.floatIsZero-False" (big.floatIsZero (big.floatFromNumber 64 1)) False;
-	assert "big.floatCompare-lt"
-		(big.floatCompare (big.floatFromNumber 64 1) (big.floatFromNumber 64 2)) (math.negate 1);
-	assert "big.floatCompare-eq"
-		(big.floatCompare (big.floatFromNumber 64 2) (big.floatFromNumber 64 2)) 0;
-	assert "big.floatLt" (big.floatFromNumber 64 1 > big.floatLt (big.floatFromNumber 64 2)) True;
-	assert "big.floatLte" (big.floatFromNumber 64 2 > big.floatLte (big.floatFromNumber 64 2)) True;
-	assert "big.floatGt" (big.floatFromNumber 64 3 > big.floatGt (big.floatFromNumber 64 2)) True;
-	assert "big.floatGte" (big.floatFromNumber 64 2 > big.floatGte (big.floatFromNumber 64 2)) True;
+	assert "bigfloat.fromInt"
+		(bigfloat.toString 2 (bigfloat.fromInt 64 (bigint.fromNumber 3))) "3.00";
+	assert "bigfloat.withPrecision"
+		(bigfloat.toString 2 (bigfloat.withPrecision 128 (bigfloat.fromNumber 64 2.5))) "2.50";
+	assert "bigfloat.sub"
+		(bigfloat.toString 2 (bigfloat.sub (bigfloat.fromNumber 64 1.5) (bigfloat.fromNumber 64 4))) "2.50";
+	assert "bigfloat.negate"
+		(bigfloat.toString 2 (bigfloat.negate (bigfloat.fromNumber 64 2.5))) "-2.50";
+	assert "bigfloat.isZero-True" (bigfloat.isZero (bigfloat.fromNumber 64 0)) True;
+	assert "bigfloat.isZero-False" (bigfloat.isZero (bigfloat.fromNumber 64 1)) False;
+	assert "bigfloat.compare-lt"
+		(bigfloat.compare (bigfloat.fromNumber 64 1) (bigfloat.fromNumber 64 2)) Greater;
+	assert "bigfloat.compare-eq"
+		(bigfloat.compare (bigfloat.fromNumber 64 2) (bigfloat.fromNumber 64 2)) Equal;
+	assert "bigfloat.lt" (bigfloat.fromNumber 64 1 > bigfloat.lt (bigfloat.fromNumber 64 2)) True;
+	assert "bigfloat.lte" (bigfloat.fromNumber 64 2 > bigfloat.lte (bigfloat.fromNumber 64 2)) True;
+	assert "bigfloat.gt" (bigfloat.fromNumber 64 3 > bigfloat.gt (bigfloat.fromNumber 64 2)) True;
+	assert "bigfloat.gte" (bigfloat.fromNumber 64 2 > bigfloat.gte (bigfloat.fromNumber 64 2)) True;
 
 	-- core's boolean constants, used as conditions -----------------------------
 	assert "True" (if True 1 0) 1;

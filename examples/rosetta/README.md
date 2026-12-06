@@ -32,7 +32,7 @@ thunky examples/rosetta/fizzbuzz.þ
 | Man or boy test | `man-or-boy-test.þ` | Knuth's test; needs an explicit store, since it is *about* mutating an enclosing scope |
 | Y combinator | `y-combinator.þ` | `x x` needs a recursive type (`Self a`) to type-check; laziness keeps it from diverging |
 | Word wrap | `word-wrap.þ` | `text.words`, so the input's own breaks do not survive |
-| RSA code | `rsa-code.þ` | `big.intPowModBig`: a private exponent is far past 2^53 |
+| RSA code | `rsa-code.þ` | `bigint.powModBig`: a private exponent is far past 2^53 |
 | Tree traversal | `binary-tree-traversal.þ` | a declared `Tree` type; three depth-first orders as one lambda each; level order needs a queue |
 | Priority queue | `priority-queue.þ` | the `heap` module; the comparator is the only thing to get right |
 | Mandelbrot set | `mandelbrot.þ` | floats, and complex numbers as two numbers side by side |

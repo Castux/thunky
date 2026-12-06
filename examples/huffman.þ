@@ -37,23 +37,20 @@ let
 	counts = sample > sort > groupBy equal
 		> mapFilter (run -> head run > maybe.fmap (c -> [c, length run])),
 
-	byWeight = on gt first,           -- min-heap on the weight of a [weight, tree] pair
+	byWeight = on compare first,      -- lightest first: a min-heap on the weight of a [weight, tree] pair
 
 	-- Construction ----------------------------------------------------------
 
 	initial = counts > map ([c, n] -> [n, Letter c]) > heap.fromList byWeight,
 
-	build = h ->
-		let rest = heap.pop! byWeight h in rest > {
-			Leaf -> heap.top! h > second,           -- one subtree left: it is the tree
-			_    -> let
-					a     = heap.top! h,
-					b     = heap.top! rest,
-					rest2 = heap.pop! byWeight rest,
-					node  = [add (first a) (first b), Branch (second a) (second b)]
-				in
-					build (heap.insert byWeight node rest2)
-		},
+	build = h -> heap.uncons h > {
+		None -> crash "an empty sample has no code",
+		Some [a, rest] -> heap.uncons rest > {
+			None -> second a,                       -- one subtree left: it is the tree
+			Some [b, rest2] ->
+				build (heap.insert [add (first a) (first b), Branch (second a) (second b)] rest2)
+		}
+	},
 
 	-- Marked: build assumes a non-empty heap, and a non-empty sample is what makes
 	-- that true — which is an assumption about the input, not a fact about the type.
@@ -74,7 +71,9 @@ let
 
 	-- Encoding and decoding -------------------------------------------------
 
-	encoded = sample > flatMap (c -> table.getOr "" c codes),
+	codeTable = table.fromList codes,
+
+	encoded = sample > flatMap (c -> table.getOr "" c codeTable),
 
 	-- Decoding walks the tree bit by bit; reaching a leaf emits its character
 	-- and restarts from the root. The result is lazy: `take 10 (decode bits)`
@@ -106,7 +105,7 @@ let
 	packed  = encoded
 		> append (replicate padding (char '0'))
 		> map digitToInt
-		> splitEqual 8
+		> chunksOf 8
 		> map (foldl (acc -> bit -> add bit (mul 2 acc)) 0),
 
 	-- Reporting -------------------------------------------------------------
@@ -114,12 +113,11 @@ let
 	charLabel = c -> if (eq c text.space) "' '" [c],
 
 	byLengthThenChar = [c1, code1] -> [c2, code2] ->
-		let n1 = length code1, n2 = length code2 in
-			if (neq n1 n2) (lt n1 n2) (lt c1 c2),
+		compare (length code1) (length code2) > { Equal -> compare c1 c2, order -> order },
 
 	codeRow = [c, code] -> flatten [
 		list.padRight 5 text.space (charLabel c);
-		list.padLeft 4 text.space (string (table.getOr 0 c counts));
+		list.padLeft 4 text.space (string (table.getOr 0 c (table.fromList counts)));
 		"  ";
 		code
 	],
@@ -133,7 +131,7 @@ let
 		["sample:"; sample];
 		[text.format "%s characters, %s distinct" [string (length sample); string (length counts)]];
 		[""; "char count  code"];
-		codes > sortWith byLengthThenChar > map codeRow;
+		codes > sortBy byLengthThenChar > map codeRow;
 		[""; text.format "encoded: %s … (%s bits)" [take 64 encoded; string codedBits]];
 		[text.format "packed:  %s … (%s bytes)" [string (take 8 packed); string (length packed)]];
 		[text.format "%s bits at 8 per character -> %s bits, %s per character"

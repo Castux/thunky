@@ -22,16 +22,13 @@
 --
 -- ## Parsing
 --
--- Every parser has the shape `text -> Maybe [value, rest]`: consume a prefix,
--- return the value and what is left, or None. They compose with `andThen`, and
--- the grammar below reads as the JSON spec does.
---
--- A None says only that the document is not valid, not where or why. Locating
--- an error would mean threading a position through every parser, which is a
--- real cost in a language with no mutable state — worth doing if this library
--- becomes load-bearing, and deliberately not done yet.
+-- Every parser has the shape `text -> Result [value, rest] [reason, rest]`:
+-- consume a prefix and return the value and what is left, or fail with a reason
+-- and the text where it failed. They compose with `andThen`, and the grammar
+-- below reads as the JSON spec does. `parse` turns the failing text back into
+-- an offset: the length of the input minus the length of what was left.
 
-import core, list, maybe, math, text, table in
+import core, list, maybe, math, text, table, result in
 
 module
 
@@ -41,18 +38,10 @@ type Json = JNull | JBool Bool | JNumber Number | JString String
 -- A Step of a path: an object key or an array index.
 type Step = Key String | Index Number,
 
--- --- inspection -----------------------------------------------------------
+-- A parser's outcome: the value and the rest, or the reason and where.
+alias Parsed a = Result [a, String] [String, String],
 
--- typeOf value: one of "null", "bool", "number", "string", "array", "object".
-typeOf : Json -> String,
-typeOf = {
-	JNull     -> "null",
-	JBool _   -> "bool",
-	JNumber _ -> "number",
-	JString _ -> "string",
-	JArray _  -> "array",
-	JObject _ -> "object"
-},
+-- --- inspection -----------------------------------------------------------
 
 isNull : Json -> Bool,
 isNull = { JNull -> True, _ -> False },
@@ -90,24 +79,40 @@ asObject : Json -> Maybe (List [String, Json]),
 asObject = { JObject pairs -> Some pairs, _ -> None },
 
 -- toTable value: an object's pairs as a `table`, for the get/set/update family.
-toTable : Json -> List [String, Json],
+toTable : Json -> Table String Json,
 toTable = { JObject pairs -> table.fromList pairs, _ -> table.empty },
 
 -- --- parsing --------------------------------------------------------------
 
--- parse text: Some value if the whole of text is one JSON document, else None.
-parse : String -> Maybe Json,
-parse = parseValue *> andThen ([value, rest] ->
-	if (isEmpty (skipSpace rest)) (Some value) None),
+-- parse text: Ok value if the whole of text is one JSON document, or Err
+-- with the reason and the offset of the first error.
+parse : String -> Result Json String,
+parse = text -> parseValue text
+	> andThen ([value, rest] -> skipSpace rest > {
+		Empty -> Ok [value, []],
+		trailing -> Err ["text after the document", trailing]
+	})
+	> fold
+		([reason, at] -> Err (flatten ["invalid JSON at offset "; string (sub (length at) (length text)); ": "; reason]))
+		([value, _] -> Ok value),
+
+-- parse! text: the JSON document in text; crashes with parse's reason if it is
+-- not one.
+parse! : String -> Json,
+parse! = parse *> value!,
+
+-- failure reason at: a parser's failure.
+failure : String -> String -> Parsed a,
+failure = reason -> at -> Err [reason, at],
 
 -- skipSpace text: drop leading JSON whitespace.
 skipSpace : String -> String,
 skipSpace = dropWhile isSpace,
 
 -- parseValue text: the value at the head of text, and what follows it.
-parseValue : String -> Maybe [Json, String],
+parseValue : String -> Parsed Json,
 parseValue = skipSpace *> {
-	Empty -> None,
+	Empty -> failure "a value was expected, the text ended" [],
 	List c rest as all ->
 		if (eq c (char '{'))   (parseObjectBody (skipSpace rest))
 		< if (eq c (char '[')) (parseArrayBody (skipSpace rest))
@@ -118,50 +123,45 @@ parseValue = skipSpace *> {
 		< parseNumber all
 },
 
-parseLiteral : List a -> b -> List a -> Maybe [b, List a],
-parseLiteral = word -> value -> text -> if (startsWith word text)
-	(Some [value, drop (length word) text])
-	None,
+parseLiteral : String -> Json -> String -> Parsed Json,
+parseLiteral = word -> value -> text -> stripPrefix word text > {
+	Some rest -> Ok [value, rest],
+	None -> failure (prepend "expected " word) text
+},
 
--- Numbers: the JSON grammar's int/frac/exp, scanned as one span and then
--- converted. `stringToFloat` handles the sign and the fraction; the exponent is
--- applied here.
+-- Numbers: the JSON grammar's int/frac/exp, scanned as one span and converted
+-- by text.toNumber, which accepts exactly that grammar (and a leading `+`,
+-- which the span rules out).
 isNumberChar : Number -> Bool,
 isNumberChar = c -> or (isDigit c) (contains c "+-.eE"),
 
--- parseNumber text, toNumber digits: a JSON number and its conversion.
-parseNumber : String -> Maybe [Json, String],
-parseNumber = span isNumberChar *> ([digits, rest] ->
-	if (isEmpty digits) None (Some [JNumber (toNumber digits), rest])),
-
-toNumber : String -> Number,
-toNumber = map (c -> if (eq c (char 'E')) (char 'e') c)
-	*> split "e"
-	*> {
-		List mantissa Empty                     -> stringToFloat mantissa,
-		List mantissa (List exponent Empty)     -> mul (stringToFloat mantissa)
-			(pow (stringToFloat (dropWhile (eq (char '+')) exponent)) 10),
-		_                                       -> 0
-	},
+parseNumber : String -> Parsed Json,
+parseNumber = text -> span isNumberChar text > ([digits, rest] ->
+	if (startsWith "+" digits) (failure "a value was expected" text) (toNumber digits > {
+		Some n -> Ok [JNumber n, rest],
+		None -> failure "a value was expected" text
+	})),
 
 -- parseStringBody text: the rest of a string, called with the opening quote
 -- already consumed. parseEscape text: one escape sequence and the rest.
-parseStringBody : String -> Maybe [String, String],
+parseStringBody : String -> Parsed String,
 parseStringBody = {
-	Empty -> None,                                      -- unterminated
+	Empty -> failure "unterminated string" [],
 	List c rest ->
-		if (eq c dquote)      (Some [[], rest])
+		if (eq c dquote)      (Ok [[], rest])
 		< if (eq c backslash) (parseEscape rest)
 		< (parseStringBody rest > fmap ([chars, r] -> [List c chars, r]))
 },
 
-parseEscape : String -> Maybe [String, String],
+parseEscape : String -> Parsed String,
 parseEscape = {
-	Empty -> None,
-	List e rest -> if (eq e (char 'u'))
+	Empty -> failure "unterminated string" [],
+	List e rest as all -> if (eq e (char 'u'))
 		(parseHex4 rest)
-		(escapeChar e > andThen (ch ->
-			parseStringBody rest > fmap ([chars, r] -> [List ch chars, r])))
+		(escapeChar e > {
+			Some ch -> parseStringBody rest > fmap ([chars, r] -> [List ch chars, r]),
+			None -> failure "invalid escape" all
+		})
 },
 
 escapeChar : Number -> Maybe Number,
@@ -183,70 +183,67 @@ hexValue = c ->
 	< if (and (lte c (char 'A')) (lte (char 'F') c)) (Some (add 10 (sub (char 'A') c)))
 	< None,
 
-parseHex4 : String -> Maybe [String, String],
-parseHex4 = text -> if (lt 4 (length text)) None
+parseHex4 : String -> Parsed String,
+parseHex4 = text ->
 	-- allOrNone states the all-or-nothing requirement once, where testing with
-	-- anyMatch isNone and then unwrapping with maybe.value would state it twice
-	-- and leave only the test checkable.
-	(take 4 text
-		> map hexValue
-		> allOrNone
-		> fmap (foldl (acc -> d -> add d (mul 16 acc)) 0)
-		> andThen (code -> parseStringBody (drop 4 text)
-			> fmap ([chars, r] -> [List code chars, r]))),
+	-- anyMatch isNone and then unwrapping would state it twice and leave only
+	-- the test checkable.
+	if (lt 4 (length text)) (failure "four hexadecimal digits expected" text) (take 4 text > map hexValue > allOrNone > {
+		None -> failure "four hexadecimal digits expected" text,
+		Some ds -> parseStringBody (drop 4 text)
+			> fmap ([chars, r] -> [List (foldl (acc -> d -> add d (mul 16 acc)) 0 ds) chars, r])
+	}),
 
 -- parseArrayBody text, parseObjectBody text: called with the opening bracket
 -- consumed and whitespace skipped, so an immediate closing bracket is the empty
 -- case. parseElements text and parseMembers text carry the comma-separated
 -- runs, and parseMember text is one "key": value pair.
-parseArrayBody : String -> Maybe [Json, String],
+parseArrayBody : String -> Parsed Json,
 parseArrayBody = {
 	List c rest as all -> if (eq c (char ']'))
-		(Some [JArray [], rest])
+		(Ok [JArray [], rest])
 		(parseElements all > fmap ([items, r] -> [JArray items, r])),
-	Empty -> None
+	Empty -> failure "unterminated array" []
 },
 
-parseElements : String -> Maybe [List Json, String],
+parseElements : String -> Parsed (List Json),
 parseElements = text -> parseValue text > andThen ([value, rest] ->
 	skipSpace rest > {
-		List c more ->
+		List c more as here ->
 			if (eq c (char ','))   (parseElements more > fmap ([items, r] -> [List value items, r]))
-			< if (eq c (char ']')) (Some [[value], more])
-			< None,
-		Empty -> None
+			< if (eq c (char ']')) (Ok [[value], more])
+			< failure "expected , or ]" here,
+		Empty -> failure "unterminated array" []
 	}),
 
-parseObjectBody : String -> Maybe [Json, String],
+parseObjectBody : String -> Parsed Json,
 parseObjectBody = {
 	List c rest as all -> if (eq c (char '}'))
-		(Some [JObject [], rest])
+		(Ok [JObject [], rest])
 		(parseMembers all > fmap ([pairs, r] -> [JObject pairs, r])),
-	Empty -> None
+	Empty -> failure "unterminated object" []
 },
 
-parseMembers : String -> Maybe [List [String, Json], String],
+parseMembers : String -> Parsed (List [String, Json]),
 parseMembers = text -> parseMember (skipSpace text) > andThen ([pair, rest] ->
 	skipSpace rest > {
-		List c more ->
+		List c more as here ->
 			if (eq c (char ','))   (parseMembers more > fmap ([pairs, r] -> [List pair pairs, r]))
-			< if (eq c (char '}')) (Some [[pair], more])
-			< None,
-		Empty -> None
+			< if (eq c (char '}')) (Ok [[pair], more])
+			< failure "expected , or }" here,
+		Empty -> failure "unterminated object" []
 	}),
 
-parseMember : String -> Maybe [[String, Json], String],
+parseMember : String -> Parsed [String, Json],
 parseMember = {
-	List c rest -> if (eq c dquote)
+	List c rest as all -> if (eq c dquote)
 		(parseStringBody rest > andThen ([key, afterKey] ->
 			skipSpace afterKey > {
-				List colon afterColon -> if (eq colon (char ':'))
-					(parseValue afterColon > fmap ([value, r] -> [[key, value], r]))
-					None,
-				Empty -> None
+				List 58 afterColon -> parseValue afterColon > fmap ([value, r] -> [[key, value], r]),
+				other -> failure "expected :" other
 			}))
-		None,
-	Empty -> None
+		(failure "a key (a string) was expected" all),
+	Empty -> failure "unterminated object" []
 },
 
 -- --- printing -------------------------------------------------------------

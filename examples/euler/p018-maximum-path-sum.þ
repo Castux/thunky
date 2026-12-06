@@ -15,7 +15,7 @@ import core, list, math, text in
 let
 	rows = stdin
 		> split [lf]
-		> map (line -> line > split " " > filter (isEmpty *> not) > map stringToInt)
+		> map (line -> line > split " " > filter (isEmpty *> not) > map toNumber!)
 		> filter (isEmpty *> not),
 
 	collapse = row -> below ->

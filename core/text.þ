@@ -142,67 +142,70 @@ stringToLower = map toLower, -- convert a whole string to lowercase
 stringToUpper : String -> String,
 stringToUpper = map toUpper, -- convert a whole string to uppercase
 
--- stringToInt s: parse a decimal integer string (optional leading '-') as a number.
--- No validation; non-digit characters produce wrong results.
+-- Numbers
 
-parsePositive : String -> Number,
-parsePositive = foldl (acc -> c -> add (mul 10 acc) (digitToInt c)) 0,
-
-stringToInt : String -> Number,
-stringToInt = {
-	Empty -> 0,
-	List c rest as s -> if (eq c < char '-') (negate (parsePositive rest)) (parsePositive s)
-},
-
--- stringToFloat s: parse a decimal float string (optional leading '-', optional '.').
--- No validation; non-digit/non-dot characters produce wrong results.
-stringToFloat : String -> Number,
-stringToFloat = s ->
+-- toNumber s: Some number written in s, or None if s is not exactly one
+-- decimal number: an optional sign, digits, optionally a fraction (`.` and
+-- digits) and an exponent (`e` or `E`, an optional sign, digits): "42",
+-- "-0.5", "6.02e23". Nothing else is accepted, not even surrounding spaces
+-- (trim them first). The digits are read as one integer and scaled by a power
+-- of ten once, so "2.0025" is the same number as the literal 2.0025.
+toNumber : String -> Maybe Number,
+toNumber = s ->
 	let
-		zero         = char '0',
-		neg          = char '-',
-		dot          = char '.',
-		parseFrac    = s -> parsePositive s > times (length s) (fdiv 10),
-		parseUnsigned = span (c -> neq c dot) *> {
-				[intPart, Empty]       -> parsePositive intPart,
-				[intPart, List _ frac] -> add (parsePositive intPart) (parseFrac frac)
-			}
-	in
-		s > {
-			Empty -> 0,
-			List c rest -> if (eq c neg)
-				(negate < parseUnsigned rest)
-				(parseUnsigned s)
+		-- 45 is '-', 43 '+'.
+		sign = { List 45 rest -> [negate, rest], List 43 rest -> [id, rest], other -> [id, other] },
+		natural = foldl (acc -> c -> add (mul 10 acc) (digitToInt c)) 0,
+		-- An exponent: nothing at all, or e/E (101, 69), a sign and digits that
+		-- end the string.
+		exponent = {
+			Empty -> Some 0,
+			List c rest -> if (or (eq 101 c) (eq 69 c))
+				(sign rest > ([f, t] -> span isDigit t > {
+					[Empty, _] -> None,
+					[ds, Empty] -> Some (f (natural ds)),
+					_ -> None
+				}))
+				None
 		},
+		scale = m -> e -> if (lt 0 e) (fdiv (pow (negate e) 10) m) (mul (pow e 10) m),
+		-- 46 is '.'.
+		unsigned = t -> span isDigit t > {
+			[Empty, _] -> None,
+			[whole, List 46 afterDot] -> span isDigit afterDot > {
+				[Empty, _] -> None,
+				[frac, rest] -> exponent rest > fmap (e ->
+					scale (natural (prepend whole frac)) (sub (length frac) e))
+			},
+			[whole, rest] -> exponent rest > fmap (scale (natural whole))
+		}
+	in
+		sign s > ([f, t] -> unsigned t > fmap f),
 
--- Lexicographic comparison
---
--- The builtin comparators only handle numbers, so ordering strings needs
--- these. They keep the threshold-first convention: `ltString a b` reads "does b
--- sort before a", so `sortStrings` is `sortWith ltString`, mirroring `list.sort`.
---
--- The String suffix keeps these apart from the numeric builtins and list.sort:
--- under the same names they would be overloads, resolvable by type but harder
--- to read.
-
--- ltString a b: True when b sorts strictly before a, comparing code point by
--- code point. A string sorts before any string that extends it, so "ab" < "abc".
-ltString : String -> String -> Bool,
-ltString = a -> b -> [a, b] > {
-	[Empty, _]               -> False, -- a exhausted: b equals a or extends it, so b is not before a
-	[_, Empty]               -> True,  -- b exhausted first: b is a proper prefix of a, so b is before a
-	[List ha ta, List hb tb] -> if (eq ha hb)
-		(ltString ta tb)             -- same code point: compare the rest
-		(lte ha hb)                  -- they differ, so hb <= ha means hb < ha
+-- toNumber! s: the number written in s; crashes, quoting s, if it is not one
+toNumber! : String -> Number,
+toNumber! = s -> toNumber s > {
+	Some n -> n,
+	None -> crash (prepend "toNumber!: not a number: " s)
 },
 
--- gtString a b: True when b sorts strictly after a.
-gtString : String -> String -> Bool,
-gtString = a -> b -> ltString b a,
+-- Ordering
 
--- sortStrings l: the strings of l in ascending lexicographic order.
-sortStrings : List String -> List String,
-sortStrings = sortWith ltString,
+-- compare a b: how string b compares to string a, code point by code point;
+-- a string that another extends comes first ("ab" before "abc"). Threshold
+-- first, like core.compare, which it overloads: `sortBy compare` sorts strings
+-- or numbers, by type.
+compare : String -> String -> Ordering,
+compare = a -> b -> [a, b] > {
+	[Empty, Empty]           -> Equal,
+	[Empty, _]               -> Greater,
+	[_, Empty]               -> Less,
+	[List ha ta, List hb tb] -> if (eq ha hb) (compare ta tb) (core.compare ha hb)
+},
+
+-- sort l: strings in ascending order (list.sort for numbers)
+sort : List String -> List String,
+sort = sortBy compare,
 
 -- Output ---------------------------------------------------------------------
 --

@@ -206,14 +206,14 @@ import maybe in
 show [
   maybe.fmap (mul 2) (Some 5),   -- Some 10  (applied inside)
   maybe.fmap (mul 2) None,       -- None     (propagated)
-  maybe.default 0 (Some 42),     -- 42       (extract or default)
-  maybe.default 0 None           -- 0
+  maybe.withDefault 0 (Some 42),     -- 42       (extract or default)
+  maybe.withDefault 0 None           -- 0
 ]
 ```
 
 `fmap f m` — applies `f` to the value inside `Some`, propagates `None`.
 
-`default def m` — extracts the value from `Some`, or returns `def` if `None`.
+`withDefault def m` — extracts the value from `Some`, or returns `def` if `None`. `fold def f m` applies `f` to the value, or returns `def`.
 
 ### Chaining: `andThen`
 
@@ -481,8 +481,17 @@ show [
 ```
 import list, text in
 show [
-  text.stringToInt "123",                 -- 123
-  text.stringToFloat "3.14",              -- 3.14
+  text.toNumber "123",                    -- Some 123
+  text.toNumber "-3.14e2",                -- Some (-314)
+  text.toNumber "12x"                     -- None: not a number
+]
+```
+
+`text.toNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.toNumber!` is the same without the `Maybe`, for input you trust: it crashes on anything that is not a number, quoting it.
+
+```
+import list, text in
+show [
   list.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
   list.startsWith "he" "hello"            -- True
 ]
@@ -528,7 +537,7 @@ in
     table.get "ada" t,           -- Some 449
     table.getOr 0 "dan" t,       -- 0
     table.values t,              -- [461; 312; 449]
-    table.containsKey "bob" t    -- True
+    table.hasKey "bob" t    -- True
   ]
 ```
 
@@ -542,7 +551,7 @@ let t = table.fromList [["x", 10]; ["y", 20]] in
   show (table.update "x" (mul 3) t)
 ```
 
-Output: `[["x", 30]; ["y", 20]]`
+Output: `Table [["x", 30]; ["y", 20]]`
 
 `update k f t` applies `f` to the value for key `k` if present; no-op if absent.
 
@@ -587,7 +596,9 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 | `updateOr k f def m` | apply `f` if present; insert `def` if absent |
 | `keys m` | all keys in hash order |
 | `values m` | all values in hash order |
-| `keyValues m` | all `[k, v]` pairs in hash order |
+| `toList m` | all `[k, v]` pairs in hash order |
+| `isEmpty m`, `size m`, `hasKey k m` | inspection |
+| `mapValues f m`, `union m1 m2` | as for `table`: the two modules share their interface |
 
 ### Counting with `updateOr`
 
@@ -600,7 +611,7 @@ let
   tally  = list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
   words  = list.split " " "the cat sat on the mat the cat sat"
 in
-  words > tally > hashmap.keyValues > show
+  words > tally > hashmap.toList > show
 ```
 
 `updateOr w (add 1) 1 m` means: if `w` is already in the map, add 1 to its count; otherwise insert it with count 1. `foldr` threads the map through each word from right to left.
@@ -665,34 +676,30 @@ These operations can produce exponentially many results, so use `take` if you on
 
 ## `heap` — priority queues
 
-A leftist heap provides O(log n) insertion, merge, and pop.
+A leftist heap provides O(log n) insertion and removal of the first element. A heap carries its comparator, in the style of `compare`, and keeps the element that comes first under it at the top:
 
 ```
-import heap in
+import core, heap in
 
 let
-  h = [5; 2; 8; 1; 9; 3] > heap.fromList gt    -- min-heap (gt comparator)
+  h = heap.fromList compare [5; 2; 8; 1; 9; 3]       -- smallest first
 in
   show [
-    heap.top! h,                    -- 1 (minimum)
-    heap.toList gt h,              -- [1; 2; 3; 5; 8; 9]
-    heap.sortAsc [5; 2; 8; 1; 9]  -- [1; 2; 5; 8; 9]
+    heap.top h,                                      -- Some 1
+    heap.toList h,                                   -- [1; 2; 3; 5; 8; 9]
+    heap.fromList (flip compare) [5; 2; 8] > heap.toList   -- [8; 5; 2]: largest first
   ]
 ```
 
-A heap is a `Heap a`, declared as `Leaf | Node rank value left right`. Comparator semantics: `cmp a b = True` means `a` beats `b` (goes to root).
-- `lt` → max-heap (largest at root)
-- `gt` → min-heap (smallest at root)
-
-Use `sortAsc` / `sortDesc` when you just want a sorted list without thinking about comparators.
+`heap.empty (on compare first)` orders pairs by their first field, which is how a priority queue of `[priority, task]` pairs is built. `heap.uncons h` gives `Some [first, rest]` — `top` and `pop` in one step — or `None` for an empty heap. To sort a list, `list.sortBy` is simpler; a heap is for when elements arrive and leave over time.
 
 ---
 
-## `bit`, `big`, `json` — the three specialist modules
+## `bit`, `bigint`/`bigfloat`, `json` — the specialist modules
 
 The remaining three modules solve one problem each, and are worth knowing exist
 even before you need them. All three are written in Thunky, with no builtin
-added for any of them — which is the point: `bit` and `big` in particular are
+added for any of them — which is the point: `bit`, `bigint` and `bigfloat` in particular are
 built entirely out of the ordinary float64 arithmetic of Chapter 2.
 
 **`bit`** — bitwise operations on 32-bit integers, for hashing, checksums, and
@@ -702,26 +709,27 @@ that introduction.
 ```
 import bit, text in
 [
-  string (bit.bAnd 12 10);      -- 8, from 1100 & 1010
-  string (bit.bXor 12 10);      -- 6
+  string (bit.and 12 10);      -- 8, from 1100 & 1010
+  string (bit.xor 12 10);      -- 6
   string (bit.shiftLeft 3 1);   -- 8; threshold-first, so this shifts 1 by 3
   string (bit.popCount 255);    -- 8
   bit.toHex 48879               -- 0000beef
 ] > text.writeList
 ```
 
-**`big`** — arbitrary-precision integers and floats, for when 2⁵³ is not enough.
-Values have their own types, `BigInt` and `BigFloat`, so they cannot be mixed
-up with plain numbers: build them with `intFromNumber` / `intFromString`, combine
-them with `intAdd` and friends, and read them back with `intToString`.
+**`bigint` and `bigfloat`** — arbitrary-precision integers and floats, for when
+2⁵³ is not enough. Values have their own types, `BigInt` and `BigFloat`, so they
+cannot be mixed up with plain numbers: build them with `bigint.fromNumber` /
+`bigint.fromString`, combine them with `add`, `mul` and friends — the same names
+as for numbers, chosen by type — and read them back with `toString`.
 
 ```
-import big in
-big.intPow 100 (big.intFromNumber 2) > big.intToString > write
+import bigint, bigfloat in
+bigint.pow 100 (bigint.fromNumber 2) > bigint.toString > write
 ```
 
-That is 2¹⁰⁰ exactly, all thirty-one digits of it. `big` also carries floats at
-a chosen precision — `floatSqrt`, `floatDiv`, `floatToString` — which is how the
+That is 2¹⁰⁰ exactly, all thirty-one digits of it. `bigfloat` carries floats at
+a chosen precision — `bigfloat.sqrt`, `bigfloat.div`, `bigfloat.toString` — which is how the
 Project Euler solutions that need a thousand digits of a square root get them.
 
 **`json`** — a parser and printer. A parsed value is a `Json`, a declared type
@@ -729,12 +737,14 @@ with one constructor per JSON type — `JNumber n`, `JObject pairs`, and so on �
 so a JSON document is ordinary Thunky data you can pattern-match on, and a match
 that forgets a case does not compile. `get`, `at` and `path` reach into it
 without matching by hand; a `path` is a list of steps, `Key "name"` or
-`Index 1`. Both `parse` and the accessors return `Maybe` values, since either
-can fail, which is why `maybe.value` appears twice here.
+`Index 1`. `parse` returns a `Result`: the document, or the offset and the reason
+of the first error; `parse!` is the same for input you trust. The accessors
+return `Maybe` values, since a key may be missing, which is why `maybe.value!`
+appears twice here.
 
 ```
 import maybe, json, text in
-let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > maybe.value! in
+let doc = json.parse! '{"name": "Ada", "scores": [7, 9, 8]}' in
 [
   json.path [Key "name"] doc > maybe.value! > json.stringify;              -- "Ada"
   json.path [Key "scores"; Index 1] doc > maybe.value! > json.stringify    -- 9
@@ -753,19 +763,20 @@ The full interface of all three is in
 
 | Module | What it provides |
 |--------|-----------------|
-| `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix` |
-| `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, rounding |
-| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `default`, `value`, `orElse`, `when` |
+| `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix`, `Ordering`, `compare` |
+| `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, `divMod`, `isqrt`, rounding |
+| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `withDefault`, `fold`, `value!`, `orElse`, `when` |
+| `result` | Outcomes with a reason: `Ok`, `Err`, `fmap`, `andThen`, `withDefault`, `fold`, `toMaybe` |
 | `list` | Complete list library: construction, higher-order, folding, slicing, sorting, infinite lists |
-| `text` | Strings: `char`, constants, formatting, classification, parsing |
-| `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `merge` |
-| `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `keyValues` |
+| `text` | Strings: `char`, constants, formatting, classification, `toNumber`, `compare`, `sort` |
+| `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `union` |
+| `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `toList` |
 | `set` | Hash sets (O(log n)): `fromList`, `toList`, `member`, `insert`, `remove`, `union`, `intersection`, `difference` |
 | `comb` | `choose`, `pairs`, `permutations`, `cross`, `subsets` |
-| `heap` | Priority queues: `insert`, `top`, `pop`, `sortAsc`, `sortDesc` |
-| `bit` | 32-bit bitwise operations: `bAnd`, `bOr`, `bXor`, `shiftLeft`, `popCount`, `toHex` |
-| `big` | Arbitrary precision: `intFromString`, `intAdd`, `intPow`, `intToString`, `floatSqrt` |
-| `json` | `parse`, `stringify`, `get`, `at`, `path` over the `Json` type |
+| `heap` | Priority queues carrying their comparator: `empty`, `insert`, `top`, `pop`, `uncons`, `toList` |
+| `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |
+| `bigint`, `bigfloat` | Arbitrary precision: `fromString`, `add`, `pow`, `compare`, `toString`, `sqrt` |
+| `json` | `parse` (a `Result`), `stringify`, `get`, `at`, `path` over the `Json` type |
 
 ---
 
@@ -794,7 +805,7 @@ Output: `[Some 20; None; Some 30; None]`
 
 ### Exercise 12.2 — Word frequency
 
-Using `list.split`, `list.sortWith`, and `table`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
+Using `list.split`, `list.sortBy`, and `table`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
 
 <details>
 <summary>Solution</summary>
@@ -807,12 +818,12 @@ let
   count = list.foldr (w -> t -> table.updateOr w (add 1) 1 t) table.empty words,
   pairs = table.keys count > list.map (w -> [w, table.getOr 0 w count])
 in
-  show (list.sortWith (core.on gt core.second) pairs)
+  show (list.sortBy (core.flip (core.on core.compare core.second)) pairs)
 ```
 
 Output: something like `[["the", 3]; ["cat", 2]; ["sat", 2]; ["on", 1]; ["mat", 1]]`
 
-Note: `core.on gt second` compares pairs by their second element (the count), descending.
+Note: `on compare second` compares pairs by their second element (the count); `flip` makes the order descending.
 
 </details>
 
@@ -820,9 +831,9 @@ Note: `core.on gt second` compares pairs by their second element (the count), de
 
 ### Exercise 12.3 — Parse and filter in one pass
 
-The string `"12,,7,abc,30,4x,0"` is a comma-separated field list in which some fields are not numbers: one is empty, one is letters, one is a number with a letter stuck to it. Split it, and in a single pass keep only the fields that are entirely digits, converted to numbers. Then sum them.
+The string `"12,,7,abc,30,4x,0"` is a comma-separated field list in which some fields are not numbers: one is empty, one is letters, one is a number with a letter stuck to it. Split it, and in a single pass keep only the fields that are numbers, converted. Then sum them.
 
-Write a `toNumber` that returns a `Maybe` — `Some` for a valid field, `None` otherwise — and let `list.mapFilter` do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `Maybe` is what makes "no value" distinct from "the value zero".
+`text.toNumber` returns a `Maybe` — `Some` for a valid field, `None` otherwise — so `list.mapFilter` can do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `Maybe` is what makes "no value" distinct from "the value zero".
 
 <details>
 <summary>Solution</summary>
@@ -830,16 +841,14 @@ Write a `toNumber` that returns a `Maybe` — `Some` for a valid field, `None` o
 ```
 import core, list, maybe, text in
 let
-  toNumber = s ->
-    maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) (text.stringToInt s),
   fields = list.split "," "12,,7,abc,30,4x,0"
 in
-  show [fields > mapFilter toNumber, fields > mapFilter toNumber > sum]
+  show [fields > mapFilter text.toNumber, fields > mapFilter text.toNumber > sum]
 ```
 
 Output: `[[12; 7; 30; 0], 49]`
 
-A field is valid when it is non-empty (`gt 0 (length s)`, i.e. `length s > 0`) *and* every character is a digit. `maybe.when` wraps the conversion in `Some` when that holds and gives `None` otherwise; laziness means `stringToInt` never runs on an invalid field.
+`mapFilter f` keeps the values of the `Some`s that `f` returns, in one pass. Written by hand, the test would be "non-empty and every character a digit" — `maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) …` — but `toNumber` already refuses everything that is not a number, including the empty field.
 
 </details>
 
@@ -849,20 +858,20 @@ A field is valid when it is non-empty (`gt 0 (length s)`, i.e. `length s > 0`) *
 
 Write `topK k xs` returning the `k` largest elements of `xs` in descending order, using `heap` rather than `list.sort`. Test it with `topK 3 [5; 17; 2; 99; 4; 42; 8]`.
 
-Remember the comparator convention: `cmp a b = True` means `a` wins the root, so `lt` builds a *max*-heap.
+Remember the comparator convention: the element that comes first under the comparator is at the top, so `flip compare` builds a *max*-heap.
 
 <details>
 <summary>Solution</summary>
 
 ```
-import list, heap in
-let topK = k -> xs -> xs > heap.fromList lt > (h -> take k (heap.toList lt h)) in
+import core, list, heap in
+let topK = k -> xs -> xs > heap.fromList (flip compare) > heap.toList > take k in
   show (topK 3 [5; 17; 2; 99; 4; 42; 8])
 ```
 
 Output: `[99; 42; 17]`
 
-`heap.toList` is lazy — each `Node` becomes `List value (toList cmp (merge cmp left right))`, one cons cell per pop — so `take k` performs exactly `k` pops and the remaining `n - k` elements are never ordered at all. With `lt` as the comparator the root is the largest element, so the pops come out descending and no reversal is needed.
+`heap.toList` is lazy — one cons cell per pop — so `take k` performs exactly `k` pops and the remaining `n - k` elements are never ordered at all. With `flip compare` as the comparator the top is the largest element, so the pops come out descending and no reversal is needed.
 
 </details>
 
@@ -953,8 +962,8 @@ let
   sentence = "the cat sat on the mat the cat sat on the mat and the cat",
   words    = sentence > list.split " ",
   counts   = words > list.foldr (w -> m -> hashmap.updateOr w (add 1) 1 m) hashmap.empty,
-  pairs    = counts > hashmap.keyValues,
-  top5     = pairs > list.sortWith (core.on gt core.second) > list.take 5
+  pairs    = counts > hashmap.toList,
+  top5     = pairs > list.sortBy (core.flip (core.on core.compare core.second)) > list.take 5
 in
   top5 > show
 ```

@@ -48,7 +48,12 @@ The builtin comparators (`lt`, `lte`, `gt`, `gte`) are **threshold-first**: the 
 The whole standard library is built around this convention:
 - `filter (lt 10) xs` — keep elements less than 10
 - `takeWhile (gt 0) xs` — take while positive
-- `sortWith lt xs` — ascending sort (elements less than pivot go before it)
-- `heap.merge lt` — max-heap (larger value wins, i.e., `lt threshold value = True` when `value > threshold`)
+- `compare a b` (`core`, type `Ordering = Less | Equal | Greater`) is how `b` compares to `a`
 
-**`heap` specifically:** `cmp a b = True` means `a` beats `b` (goes to root). With `cmp = lt`: `lt a b = True` when `b < a`, so `a` wins when `a > b` — that's a **max-heap**. With `cmp = gt`: **min-heap**. Use `heap.sortAsc` / `heap.sortDesc` to avoid thinking about this.
+Three-way comparators have `compare`'s shape, and every ordered type provides an overloaded `compare` (`core` for numbers, `text`, `bigint`, `bigfloat`):
+- `sortBy compare xs` — ascending (stable merge sort); `sortBy (flip compare)` descending; `sortBy (on compare f)` by key; `sortOn f` for a numeric key
+- `heap.empty compare` — min-heap (the element that comes first is on top); `heap.empty (flip compare)` max-heap; the heap carries its comparator, so `insert x h`, `pop h`, `uncons h`
+
+## Containers
+
+`list`, `set`, `hashmap`, `table` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. `table` is a declared type (`table.fromList [[k, v]; …]`), not a bare list of pairs.

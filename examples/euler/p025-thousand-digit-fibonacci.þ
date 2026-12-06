@@ -3,19 +3,19 @@
 -- Answer: 4782
 --
 -- "Has 1000 digits" is tested as ">= 10^999" rather than by rendering the
--- number: intCompare walks limbs and stops early, while intToString would
+-- number: bigint.compare walks limbs and stops early, while bigint.toString would
 -- convert all 4782 terms to decimal.
 --
 -- The search carries the pair (F(n), F(n+1)) rather than indexing a named
 -- stream, so only two terms are ever live.
 
-import core, math, big in
+import core, math, bigint in
 
 let
-	limit = big.intPow 999 (big.intFromNumber 10),
+	limit = bigint.pow 999 (bigint.fromNumber 10),
 
-	search = index -> a -> b -> if (gte 0 (big.intCompare a limit))
+	search = index -> a -> b -> if (bigint.gte limit a)
 		index
-		(search (succ index) b (big.intAdd a b))
+		(search (succ index) b (bigint.add a b))
 in
-	search 1 big.intOne big.intOne > show
+	search 1 bigint.one bigint.one > show

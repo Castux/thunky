@@ -95,7 +95,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack)
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack)
 in
   show (foldl step [] (list.split " " "3 4 + 2 *"))
 ```
@@ -119,7 +119,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head!
 in show [rpn "3 4 +", rpn "3 4 + 2 *", rpn "10 2 -", rpn "20 4 /"]
 ```
@@ -143,7 +143,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack)
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack)
 in
   show (scanl step [] (list.split " " "3 4 + 2 *"))
 ```
@@ -156,7 +156,7 @@ Empty stack, push 3, push 4, add, push 2, multiply. Because `scanl` is lazy it c
 
 ## A tokeniser that survives real input
 
-Here is the bite promised in step 2. `list.split " "` splits on *every* separator occurrence, so a double space produces an empty token, an empty token classifies as a number, and `text.stringToInt ""` is `0`. The calculator silently pushes a phantom zero:
+Here is the bite promised in step 2. `list.split " "` splits on *every* separator occurrence, so a double space produces an empty token, and an empty token classifies as a number. `text.toNumber!` refuses it — the empty string is not a number — so the calculator stops:
 
 ```
 import core, list, maybe, text in
@@ -167,14 +167,14 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head!
-in show [allMatch text.isDigit "", text.stringToInt "", rpn "3  4 +"]
+in show [allMatch text.isDigit "", text.toNumber "", list.split " " "3  4 +"]
 ```
 
-Output: `[True, 0, 4]`
+Output: `[True, None, [[51]; []; [52]; [43]]]` — and `rpn "3  4 +"` stops with `toNumber!: not a number: ` (the empty token).
 
-`3  4 +` should be `7`; it is `4`, because the stack was `[4; 0; 3]` and `+` added the top two. No error, no warning — the wrong answer, which is the worst kind of bug.
+An error at least, not a wrong answer: a parser that read `""` as `0` would have pushed a phantom zero and answered `4`. But `3  4 +` is a reasonable thing to type.
 
 The fix is a tokeniser that splits on *runs* of whitespace and drops empties. `list.splitWith` takes a predicate rather than a literal separator, so it handles tabs too:
 
@@ -187,7 +187,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
   tokens = s -> s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)),
   rpn    = s -> s > tokens > foldl step [] > head!
 in show [rpn "3  4 +", rpn "  10 2 -  ", rpn "3 4 + 2 *"]
@@ -263,7 +263,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
   rpn   = s -> s > list.split " " > foldl step [] > head!,
   lines = stdin > list.split [text.lf] > filter (l -> gt 0 (length l))
 in
@@ -311,7 +311,7 @@ apply! = tok -> {
 
 step! : Stack -> String -> Stack,
 step! = stack -> tok ->
-  if (isNumber tok) (List (text.stringToInt tok) stack) (apply! tok stack),
+  if (isNumber tok) (List (text.toNumber! tok) stack) (apply! tok stack),
 
 evalLine! : String -> Number,
 evalLine! = line -> line > list.split " " > foldl step! [] > head!
@@ -419,7 +419,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head!
 in
   show [rpn "2 10 ^", rpn "17 5 %", rpn "3 4 + 2 ^", rpn "2 3 ^ 5 %"]
@@ -454,7 +454,7 @@ let
     _ -> crash "stack underflow"
   },
   step = stack -> tok ->
-    if (isNumber tok) (List (text.stringToInt tok) stack) (apply tok stack),
+    if (isNumber tok) (List (text.toNumber! tok) stack) (apply tok stack),
 
   valid = toks ->
     let depths = scanl (d -> tok -> if (isNumber tok) (add 1 d) (sub 1 d)) 0 toks in
@@ -497,7 +497,7 @@ let
   rows = ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"],
 
   parse = row -> list.split "," row > {
-    List r (List a Empty) -> [r, text.stringToInt a],
+    List r (List a Empty) -> [r, text.toNumber! a],
     _ -> crash (prepend "bad record: " row)
   },
 
@@ -510,7 +510,7 @@ let
     list.padLeft 5 text.space (string t)
   ],
 
-  report = totals > hashmap.keyValues > sortWith (on gt second) > map line
+  report = totals > hashmap.toList > sortBy (flip (on compare second)) > map line
 in
   report > map write > eval
 ```
@@ -543,7 +543,7 @@ import core, list, text, hashmap in
 let
   words  = stdin > list.splitWith text.isSpace > filter (w -> gt 0 (length w)),
   counts = words > foldlStrict (m -> w -> eval (hashmap.updateOr w (add 1) 1 m)) hashmap.empty,
-  report = counts > hashmap.keyValues > sortWith (on gt second) > take 3
+  report = counts > hashmap.toList > sortBy (flip (on compare second)) > take 3
              > map ([w, n] -> flatten [w; ": "; string n])
 in report > map write > eval
 ```

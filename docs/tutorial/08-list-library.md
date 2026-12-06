@@ -15,7 +15,7 @@ After `import list in`, the list functions are in scope both unqualified (`map`)
 ```
 import list in
 show [
-  list.cons 1 [2; 3],       -- [1; 2; 3]
+  List 1 [2; 3],            -- [1; 2; 3]: the constructor is a function too
   list.singleton 42,         -- [42]
   list.replicate 3 0         -- [0; 0; 0]
 ]
@@ -133,14 +133,14 @@ show [
 ### Sorting
 
 ```
-import list in
+import core, list in
 show [
   [3; 1; 4; 1; 5; 9] > list.sort,           -- [1; 1; 3; 4; 5; 9]
-  [3; 1; 4; 1; 5; 9] > list.sortWith gt     -- [9; 5; 4; 3; 1; 1]
+  [3; 1; 4; 1; 5; 9] > list.sortBy (flip compare)     -- [9; 5; 4; 3; 1; 1]
 ]
 ```
 
-`sortWith gt` sorts descending.
+`sortBy` takes a comparator in the style of `compare` (`compare a b` is how `b` compares to `a`); `flip compare` sorts descending. The sort is stable: equal elements keep their order.
 
 ### Concatenation and grouping
 
@@ -186,7 +186,7 @@ import list, text in
 "the cat sat on the mat the cat sat"
   > list.split " "
   > list.nub
-  > text.sortStrings    -- list.sort only compares numbers
+  > text.sort           -- list.sort only compares numbers
   > text.unwords
   > write
 ```
@@ -198,7 +198,7 @@ Output: `cat mat on sat the`
 ```
 import core, list, math in
 [3; math.negate 8; 1; math.negate 4; 7; math.negate 2; 9; 5]
-  > list.sortWith (on gt math.abs)
+  > list.sortBy (flip (on compare math.abs))
   > list.take 5
   > show
 ```
@@ -214,10 +214,10 @@ An association list is a list of `[key, value]` pairs. `list.lookup` searches it
 ```
 import list, maybe in
 let phonebook = [["Alice", "555-1234"]; ["Bob", "555-5678"]] in
-  phonebook > list.lookup "Bob" > default "unknown" > write    -- 555-5678
+  phonebook > list.lookup "Bob" > withDefault "unknown" > write    -- 555-5678
 ```
 
-`lookup` returns a `Maybe`, here `Some "555-5678"`; `default` unwraps it, with a fallback for `None`. The pairs are tuples, so keys and values may have different types: `phonebook : List [String, String]`. The `table` module (Chapter 12) adds higher-level operations.
+`lookup` returns a `Maybe`, here `Some "555-5678"`; `withDefault` unwraps it, with a fallback for `None`. The pairs are tuples, so keys and values may have different types: `phonebook : List [String, String]`. The `table` module (Chapter 12) adds higher-level operations.
 
 ---
 
