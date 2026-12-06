@@ -7,10 +7,14 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+## [2.0.0-rc1] — 2026-12-06
+
 Thunky 2: static types. A major version: most v1 programs need mechanical
 changes, listed in [docs/MIGRATING.md](docs/MIGRATING.md). Where v1 syntax
 changes meaning, a v1 program fails to type-check rather than misbehaving.
-The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
+The type system's design is recorded in
+[docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md); questions still open are in
+[docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md).
 
 ### Added
 
@@ -23,118 +27,103 @@ The design is recorded in [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md).
 - **Type declarations**: `type Shape = Circle Number | Rect Number Number`
   declares a nominal algebraic type with curried, positional, lazy constructors;
   `alias String = List Number` declares a synonym. Both may appear in any `let`
-  or module, and a module's types and constructors are importable, unqualified
-  or as `module.Name`.
+  or module, and a module's types and constructors are importable.
 - **Signatures** `name : Type` in any binding list, checked with rigid type
   variables; holes `_` for partial signatures; polymorphic recursion through a
-  signature; a signature's variables scope over its binding's body, so local
-  helpers can be annotated. Annotations `(e : T)` on any expression.
+  signature; a signature's variables scope over its binding's body. Annotations
+  `(e : T)` on any expression.
 - **Exhaustiveness and redundancy checking** (Maranget's algorithm): a match
   that misses a case, naming it, or that has an unreachable case, is a
   compile-time error. Deliberate failures use the new builtin
   `crash : String -> a`.
-- **Patterns**: constructor patterns nested to any depth, `p as x`, and `_` as a
-  true wildcard that binds nothing.
-- `--dump-types` prints every binding's type as signature lines; the
-  playground's "Show types" does the same.
 - **The `!` mark for partial functions**: a module binding that can reach
   `crash` must be named with a trailing `!`, and a `!` name must be able to;
-  the compiler checks both. New builtin `unreachable`, a crash that does not
-  propagate the mark, for cases a coverage check cannot rule out.
-- **Breaking:** the library's accessors are total under their plain names and
-  partial under `!` names: `head`, `tail`, `last`, `init`, `nth`, `maximum`,
-  `minimum` return a `Maybe` (`head!`, … crash); `maybe.value` is
-  `maybe.value!`; `heap.top`/`pop` return a `Maybe` (`top!`, `pop!` crash). The
-  `…Safe` names are gone.
-- **Overloading by type across imports**: imports and the builtin module do
-  not shadow one another; a name defined by several is resolved by the type of
-  each use, at the end of its binding group (signatures decide), and an
-  undecided use at the top level is an "ambiguous" error that lists the
-  candidates. Constructors too. A unit's own declarations still shadow
-  imports. `builtin.add` names a builtin explicitly.
-- **List and string literal patterns** (`[]`, `[x]`, `[a; b]`, `"abc"`), sugar
-  for the builtin list constructors.
-- A **builtin module**, `core/builtin.þ`, the one implicit import: it declares
+  the compiler checks both. The builtin `unreachable` crashes without marking
+  its caller, for cases a coverage check cannot rule out.
+- **Overloading by type across imports**: imports and the builtin module do not
+  shadow one another; a name, or a constructor, defined by several is resolved
+  by the type of each use, at the end of its binding group (so signatures
+  decide), and an undecided use at the top level is an "ambiguous" error that
+  lists the candidates. A unit's own declarations still shadow imports.
+  `builtin.add` names a builtin explicitly.
+- **Patterns**: constructor patterns nested to any depth, `p as x`, `_` as a
+  true wildcard that binds nothing, and list and string literal patterns
+  (`[]`, `[x]`, `[a; b]`, `"abc"`), sugar for the list constructors.
+- **The builtin module**, `core/builtin.þ`, the one implicit import: it declares
   `Bool`, `List` and `String`, and the builtins' types as bodiless signatures.
-  `core`, `list` and `maybe` are still imported explicitly.
-- `tests/cases` goldens for inference, type errors, exhaustiveness and
-  algebraic types; the harnesses read an optional `<name>.flags`.
-- A `set` module: hash sets over `hashmap` (`empty`, `singleton`, `fromList`,
-  `toList`, `isEmpty`, `size`, `member`, `insert`, `remove`, `union`,
-  `intersection`, `difference`, `isSubset`). `set.fromList *> set.toList` is
-  the O(n log n) way to the distinct elements of a finite list; `list.nub`,
-  which is lazy and order-preserving, is O(n²), and the reference now says so.
+- **Library**: `core`'s `type Ordering = Less | Equal | Greater` and
+  `compare`, overloaded by every ordered type (`text`, `bigint`, `bigfloat`);
+  new modules `result` (`type Result a e = Ok a | Err e`) and `set` (hash
+  sets); `list.sortBy` (a stable merge sort), `sortOn`, `maximumBy`,
+  `minimumBy`, `stripPrefix`; `text.toNumber` and `toNumber!`, which check their
+  input; `maybe.toList`, `fromList`, `cat`; `math.divMod`, `isqrt`, `maxInt`.
+- [docs/STDLIB.md](docs/STDLIB.md), the standard library reference, out of the
+  language reference; on the site, a page per module and a sidebar whose groups
+  fold.
+- `--dump-types` prints every binding's type as signature lines; the
+  playground's "Show types" does the same.
+- `tests/cases` goldens for inference, type errors, exhaustiveness, algebraic
+  types, overloading and the `!` mark; the harnesses read an optional
+  `<name>.flags`.
 
 ### Changed
 
-- **Breaking:** the standard library is reorganised around overloading by type:
-  - `core`: `type Ordering = Less | Equal | Greater` and `compare`; every
-    ordered type has an overloaded `compare` (`text`, `bigint`, `bigfloat`).
-  - `list`: one stable merge sort, `sortBy` over an `Ordering` comparator
-    (`sortWith` is gone; the old quicksort was O(n²) on sorted input), plus
-    `sortOn`, `maximumBy`, `minimumBy`, `size`; `splitEqual` is `chunksOf`;
-    `cons` and `emptyList` are gone.
-  - Containers share one interface (`empty`, `fromList`, `toList`, `isEmpty`,
-    `size`, `get`, `hasKey`, `set`, `insert`, `remove`, `update`, `union`, …):
-    `table` becomes a declared type, `hashmap.keyValues` is `toList`, and
-    `hashmap` gains `isEmpty`, `size`, `hasKey`, `mapValues`, `union`;
-    element membership is `has` (`list.contains` and `set.member` renamed).
-  - `heap` carries its comparator (`heap.empty compare` is a min-heap);
-    `insert x h`, `top`/`pop` returning `Maybe`, `uncons`, `union`; its sorts
-    are gone.
-  - `big` is split into `bigint` and `bigfloat` with plain names (`bigint.add`,
-    `bigfloat.sqrt`); `bit` drops its `b` prefixes (`bit.and`).
-  - `text.toNumber` (a `Maybe`, checking its input) and `toNumber!` replace
-    `stringToInt` and `stringToFloat`, which silently misread bad input;
-    `text.compare` and `text.sort` replace `ltString`, `gtString` and
-    `sortStrings`.
-  - `maybe`: `withDefault` (was `default`), `fold` (was `mapDefault`),
-    `toList`, `fromList`, `cat`. New module `result`: `type Result a e = Ok a |
-    Err e`. `json.parse` returns a `Result` with the offset and reason of an
-    error (`parse!` crashes with them); `json.typeOf` is gone.
-  - `math`: `divMod`, `isqrt`, `maxInt` (2^53).
-  - `list.containsSub` is `hasSub`.
-
-- **Breaking:** `Bool` is a type, `type Bool = False | True`, declared in
-  the builtin module; comparisons return it and `if` takes it. `true` and `false` are gone.
-  `True` and `False` are constructors at run time too, and print as such.
-- **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`,
-  declared in the builtin module, with `alias String = List Number`. Lists are matched only
-  through `Empty` and `List h t`, or with list and string literal patterns
-  (sugar for them: `[a; b]`, `"abc"`); `[h, t]` is a pair, not a list cell.
+- **Breaking:** `Bool` is a type, `type Bool = False | True`; comparisons return
+  it and `if` takes it. `true` and `false` are gone; `True` and `False` print as
+  such.
+- **Breaking:** `List` is a type, `type List a = Empty | List a (List a)`, with
+  `alias String = List Number`. Lists are taken apart through `Empty` and
+  `List h t` or literal patterns; `[h, t]` is a pair, not a list cell.
 - **Breaking:** `[x]` is a one-element list; tuples have at least two fields.
   `[]` is the empty list.
-- **Breaking:** `type Maybe a = None | Some a`, declared in `maybe`;
-  `maybe.some`, `maybe.none` and `maybe.isMaybe` are gone, and `andThen` needs a
-  function returning a `Maybe`.
-- **Breaking:** library modules use declared types: `heap` (`Leaf`, `Node`),
-  `hashmap` (`Tip`, `Bin`), `big` (`BigInt`, `BigFloat`), `json` (`Json`, and
-  `path` takes a list of `Step`); `table` declares `alias Table k v`. Every
-  public library binding has a signature, and the reference tables show it.
-- **Breaking:** `text.format` takes a list of strings (`%v` is gone; render
-  values with `string`); `text.render` is gone; `text.writeList` and
-  `text.writeTable` take strings. `list.isList` is gone. `bit.testBit` returns a
-  `Bool`.
-- **Breaking:** the sublist functions that work on any list moved from `text`
-  to `list`: `join` (replacing `list.intercalate`), `split`, `splitOne`,
-  `startsWith`, `endsWith`, `containsSub`, `replaceSub`, `replaceAllSub`,
-  `splitWith`, `splitOneWith`, `replaceOneWith`, `replaceAllWith`, `padLeft`,
-  `padRight`. `splitOne` returns `Maybe [before, after]`. New:
-  `list.stripPrefix`.
+- **Breaking:** `type Maybe a = None | Some a`, in `maybe`; `maybe.some`,
+  `maybe.none` and `maybe.isMaybe` are gone, and `andThen` needs a function
+  returning a `Maybe`.
 - **Breaking:** `type`, `alias` and `as` are keywords; an identifier with an
   uppercase initial names a type or a constructor.
-- The partial library functions (`head`, `tail`, `last`, `init`, `maximum`,
-  `minimum`, `nth`, `maybe.value`, `heap.top`, `heap.pop`, …) end in a `crash`
-  case with a message, instead of failing to match.
+- **Breaking:** the standard library is reorganised around types, overloading
+  and the `!` mark. Every public binding has a signature.
+  - Accessors are total under their plain names and partial under `!` names:
+    `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `heap.top`,
+    `heap.pop` return a `Maybe` (`head!`, … crash with a message); `maybe.value`
+    is `value!`. The `…Safe` names are gone; the `…Or` forms stay.
+  - Containers share one interface (`empty`, `singleton`, `fromList`, `toList`,
+    `isEmpty`, `size`, `has`, `get`, `getOr`, `hasKey`, `set`, `insert`,
+    `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`):
+    `table` is a declared type (`table.fromList`), `hashmap.keyValues` is
+    `toList`, `list.contains` is `has`.
+  - One sort: `list.sortBy` over an `Ordering` comparator replaces `sortWith`
+    (whose quicksort was O(n²) on sorted input), `heap.sortBy`/`sortAsc`/
+    `sortDesc` and `text.sortStrings`/`ltString`/`gtString` (now `text.sort`
+    and `text.compare`).
+  - `heap` carries its comparator: `heap.empty compare` is a min-heap,
+    `heap.empty (flip compare)` a max-heap; `insert x h`, `uncons h`, `union`.
+  - `big` is split into `bigint` and `bigfloat` with plain names
+    (`bigint.add`, `bigfloat.sqrt`); `compare` returns an `Ordering`. `bit`
+    drops its `b` prefixes (`bit.and`).
+  - `text.stringToInt` and `stringToFloat`, which silently misread bad input,
+    are replaced by `toNumber` and `toNumber!`. `json.parse` returns a
+    `Result` with the offset and reason of an error (`parse!` crashes with
+    them); `json.typeOf` is gone.
+  - The sublist functions that work on any list moved from `text` to `list`:
+    `join` (was `list.intercalate`), `split`, `splitOne` (now returning
+    `Maybe [before, after]`), `startsWith`, `endsWith`, `hasSub` (was
+    `containsSub`), `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
+    `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight`.
+  - `maybe.default` is `withDefault`, `mapDefault` is `fold`; `list.splitEqual`
+    is `chunksOf`; `hashmap.nub` is gone (`set.fromList *> set.toList`).
+  - `text.format` takes a list of strings (`%v` is gone; render values with
+    `string`); `text.render`, `list.isList`, `list.cons` and `list.emptyList`
+    are gone; `bit.testBit` returns a `Bool`.
 - `show` tells a tuple from a list: a 2-tuple is no longer a list cell at run
   time, so `[1, []]` prints as a pair and a one-element list as `[1]`.
   Constructor values print as written: `Some (Rect 2 3)`.
-- The language reference gains chapters on types, type declarations, and
-  signatures and annotations (16 chapters in all); the implementation notes gain
-  "3b. Type checking".
 - `hashmap.fromList` is a strict left fold, so a long list no longer nests one
-  call deep per pair. For a repeated key the last pair now wins; it used to be
-  the first. The reference states the rule.
+  call deep per pair. For a repeated key the last pair now wins.
+- The language reference gains chapters on types, type declarations, and
+  signatures and annotations; the implementation notes gain "3b. Type
+  checking". Diagnostics print module paths with forward slashes on every
+  platform.
 
 ### Deprecated
 
