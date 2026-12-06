@@ -11,4 +11,4 @@ repository = "https://github.com/Castux/thunky"
 # or Zed keeps building the old parser.
 [grammars.thunky]
 repository = "https://github.com/Castux/tree-sitter-thunky"
-commit = "84a7bfe5af6b2e551b5f5224b9055831b27215f4"
+commit = "d3378023412ddca86d9df2b68d0c98a697cbbc5f"

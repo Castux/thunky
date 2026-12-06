@@ -46,11 +46,23 @@ Zed keeps building the old parser. The highlight queries Zed applies are
 `queries/highlights.scm`; the two are identical today and should be kept that
 way.
 
-The nano and micro files, and the playground's CodeMirror mode
-(`web/thunky-mode.js`), are current for Thunky 2: the keywords `type`, `alias`
-and `as`, uppercase names as types and constructors, the `:` and `|` symbols,
-and the full builtin list of [`docs/LANGUAGE.md`](../docs/LANGUAGE.md). **The
-Zed grammar is not yet updated for Thunky 2**: `tree-sitter-thunky` has no rules
-for type declarations, signatures, annotations or constructor patterns, so
-those parse as errors until the grammar is extended there and the commit is
-bumped here.
+All four are current for Thunky 2: the keywords `type`, `alias` and `as`,
+uppercase names as types and constructors, `!`-marked partial names, the `:`
+and `|` symbols, and the full builtin list of
+[`docs/LANGUAGE.md`](../docs/LANGUAGE.md). The tree-sitter grammar also parses
+type and alias declarations, signatures, annotations, constructor patterns and
+tuples apart from lists, so it tells types, type variables and constructors
+apart.
+
+### Installing the Zed extension
+
+1. In Zed, open the command palette and run **zed: install dev extension**.
+2. Select this repository's `etc/zed` directory.
+
+Zed clones the grammar at the pinned commit, builds it to wasm, and applies to
+`.th` and `.þ` files. After changing the grammar or the queries, run
+**zed: rebuild dev extension** (or reinstall it) from the Extensions page.
+To try a grammar commit that is not pushed yet, point
+`[grammars.thunky].repository` at the local clone
+(`file:///D:/dev/tree-sitter-thunky`) for the test, and restore the GitHub URL
+before committing.

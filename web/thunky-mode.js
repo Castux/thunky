@@ -13,7 +13,7 @@ CodeMirror.defineMode("thunky", () => {
         "eq", "neq", "lt", "lte", "gt", "gte",
         "equal", "eval", "seq", "hash", "string",
         "peek", "show", "write", "bwrite",
-        "stdin", "bstdin", "crash", "unreachable",
+        "stdin", "bstdin", "crash", "unreachable", "abort",
     ]);
 
     return {

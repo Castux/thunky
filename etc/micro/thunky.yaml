@@ -22,7 +22,7 @@ rules:
   - type: "\\b[A-Z][a-zA-Z0-9_]*\\b"
 
   # Built-in functions
-  - identifier: "\\b(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash|unreachable)\\b"
+  - identifier: "\\b(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|crash|unreachable|abort)\\b"
 
   # Partial functions: a trailing ! (they can crash)
   - special: "\\b[a-z_][a-zA-Z0-9_]*!"
