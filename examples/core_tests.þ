@@ -111,6 +111,9 @@ runTests [
 	assert "math.digitsBase-16" (math.digitsBase 16 255) [15; 15];
 	assert "math.digitsBase-8" (math.digitsBase 8 511) [7; 7; 7];
 	assert "math.digitsBase-0" (math.digitsBase 2 0) [0;];
+	assert "math.fromDigits" [math.fromDigits [1; 2; 3], math.fromDigits [0], math.fromDigits []] [123, 0, 0];
+	assert "math.fromDigitsBase" (math.fromDigitsBase 16 [15; 15]) 255;
+	assert "math.fromDigits-inverse" (math.fromDigits (math.digits 9081726354)) 9081726354;
 	assert "math.isInteger-int" (math.isInteger 123) True;
 	assert "math.isInteger-neg" (math.isInteger (math.negate 123)) True;
 	assert "math.isInteger-zero" (math.isInteger 0) True;
@@ -530,6 +533,9 @@ runTests [
 	assert "bigint.mod" (bigint.toString (bigint.mod (bigint.fromNumber 3) (bigint.fromNumber 1000000007))) "2";
 	assert "bigint.compare" (bigint.compare (bigint.fromNumber 5) (bigint.fromNumber 9)) Greater;
 	assert "bigint.digits-sum" (bigint.digits (bigint.pow 100 (bigint.fromNumber 2)) > sum) 115;
+	assert "bigint.fromDigits" (bigint.fromDigits [1; 2; 0; 3] > bigint.toString) "1203";
+	assert "bigint.fromDigits-inverse"
+		(bigint.pow 50 (bigint.fromNumber 3) > (n -> equal (bigint.fromDigits (bigint.digits n)) n)) True;
 	assert "bigfloat.div" (bigfloat.toString 20 (bigfloat.fromNumber 200 1 > bigfloat.div (bigfloat.fromNumber 200 3)))
 		"0.33333333333333333333";
 	assert "bigfloat.add" (bigfloat.toString 5 (bigfloat.add (bigfloat.fromNumber 100 1.5) (bigfloat.fromNumber 100 2.25)))

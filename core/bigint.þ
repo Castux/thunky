@@ -453,14 +453,20 @@ fromString : String -> BigInt,
 fromString = {
 	Empty -> zero,
 	List c rest as s -> if (eq c (char '-'))
-		(negate (fromDigits rest))
-		(fromDigits s)
+		(negate (fromDigits (digitValues rest)))
+		(fromDigits (digitValues s))
 },
 
+-- digitValues s: the values of the decimal digit characters of s, others
+-- ignored
+digitValues : String -> List Number,
+digitValues = filter isDigit *> map digitToInt,
+
+-- fromDigits ds: the non-negative integer whose decimal digits are ds, most
+-- significant first; the inverse of digits
 fromDigits : List Number -> BigInt,
 fromDigits = ds -> BigInt 1 (ds
-	> filter isDigit
-	> foldl (acc -> c -> magAdd (magMulSmall 10 acc) (magFromNumber (digitToInt c))) []),
+	> foldl (acc -> d -> magAdd (magMulSmall 10 acc) (magFromNumber d)) []),
 
 -- digits: the decimal digits, most significant first.
 digits : BigInt -> List Number,

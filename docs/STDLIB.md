@@ -257,6 +257,8 @@ This module adds the derived operations.
 | `factorial n` | `Number -> Number` | `n!` for non-negative integer `n` |
 | `digitsBase b n` | `Number -> Number -> List Number` | digits of non-negative integer `n` in base `b`, most significant first (`digitsBase 2 6 = [1; 1; 0]`, `digitsBase 16 255 = [15; 15]`) |
 | `digits n` | `Number -> List Number` | decimal digits of non-negative integer `n` as a list, `digitsBase 10` (`digits 123 = [1; 2; 3]`, `digits 0 = [0]`) |
+| `fromDigitsBase b ds` | `Number -> List Number -> Number` | the number whose base-`b` digits are `ds`, most significant first; the inverse of `digitsBase b` (`fromDigitsBase 2 [1; 1; 0] = 6`) |
+| `fromDigits ds` | `List Number -> Number` | `fromDigitsBase 10`, the inverse of `digits` (`fromDigits [1; 2; 3] = 123`) |
 | `divMod d n` | `Number -> Number -> [Number, Number]` | `[div d n, mod d n]`, threshold first like `div` |
 | `isqrt n` | `Number -> Number` | the largest integer whose square is at most `n` (exact, where `floor (sqrt n)` can be off by one for large `n`); `0` for `n < 0` |
 
@@ -722,7 +724,7 @@ makes the estimate safe rather than hopeful.
 | Name | Type | Description |
 |------|------|-------------|
 | `bigint.zero`, `bigint.one` | `BigInt` | constants |
-| `bigint.fromNumber n`, `bigint.fromString s` | `Number -> BigInt`, `String -> BigInt` | conversion in; exact below 2^53 for a number |
+| `bigint.fromNumber n`, `bigint.fromString s`, `bigint.fromDigits ds` | `Number -> BigInt`, `String -> BigInt`, `List Number -> BigInt` | conversion in; exact below 2^53 for a number; `fromDigits` takes decimal digit values, the inverse of `digits` |
 | `bigint.toString n`, `bigint.toNumber n`, `bigint.digits n` | `BigInt -> String`, `BigInt -> Number`, `BigInt -> List Number` | conversion out (`bigint.digits` is decimal, most significant first) |
 | `bigint.add a b`, `bigint.mul a b` | `BigInt -> BigInt -> BigInt` | arithmetic |
 | `bigint.sub k n` | `BigInt -> BigInt -> BigInt` | `n - k` |

@@ -7,6 +7,17 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+### Added
+
+- `math.fromDigits` and `fromDigitsBase`, the inverses of `digits` and
+  `digitsBase`.
+
+### Changed
+
+- **Breaking:** `bigint.fromDigits` takes digit values (`[1; 2; 3]`), as
+  `bigint.digits` returns them, instead of digit characters; it is now the
+  inverse of `bigint.digits`. `bigint.fromString` reads text.
+
 ## [2.0.0-rc3] — 2026-12-06
 
 ### Added

@@ -104,6 +104,15 @@ digitsBase = b -> {
 digits : Number -> List Number,
 digits = digitsBase 10,
 
+-- fromDigitsBase b ds: the number whose digits in base b are ds, most
+-- significant first; the inverse of digitsBase b. fromDigitsBase b [] is 0.
+fromDigitsBase : Number -> List Number -> Number,
+fromDigitsBase = b -> foldlStrict (n -> d -> add d (mul b n)) 0,
+
+-- fromDigits ds: the number whose decimal digits are ds; the inverse of digits
+fromDigits : List Number -> Number,
+fromDigits = fromDigitsBase 10,
+
 -- factorial n: n! for non-negative integer n
 factorial : Number -> Number,
 factorial = {
