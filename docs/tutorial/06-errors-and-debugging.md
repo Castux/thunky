@@ -139,19 +139,19 @@ import list in
 let
   prices    = [10; 20; 30; 40],
   expensive = filter (gt 100) prices,
-  priciest  = head! expensive
+  priciest! = head! expensive
 in
-  show priciest
+  show priciest!
 ```
 
 ```text
 core/list.þ:47:11: head!: empty list
 	Empty -> crash "head!: empty list"
 	         ^^^^^^^^^^^^^^^^^^^^^^^^^
-while reducing: priciest
+while reducing: priciest!
 ```
 
-The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `priciest`, and that is where it broke." With more named steps between, it reads `a → b → c`: `a` needed `b`, which needed `c`.
+The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `priciest!`, and that is where it broke." (The binding carries a `!` because it uses `head!`, which can crash; the compiler requires it, as explained below.) With more named steps between, it reads `a → b → c`: `a` needed `b`, which needed `c`.
 
 There is no ordinary call stack to report. A thunk is *built* in one place and *forced* in a completely different one, so the machine's own stack does not mirror your program's structure at all. Instead the runtime records the names of the bindings whose evaluation was in progress. Anonymous intermediate values are skipped, which is why the trace is a short skeleton of named steps rather than a hundred frames.
 
@@ -186,7 +186,7 @@ core/list.þ:47:11: head!: empty list
 
 Everything here is an anonymous subexpression, so there is nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
 
-The other way out is not to crash at all. `head` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake. The `!` in `head!` is the warning: every function that can crash is named with one, and the compiler checks it — a module function that calls `head!` must be named with a `!` itself.
+The other way out is not to crash at all. `head` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake. The `!` in `head!` is the warning: every binding that can crash is named with one, and the compiler checks it — a binding that uses `head!` must be named with a `!` itself. When an empty list means the *input* is wrong, say so and stop: `abort "no prices given"` (or `maybe.orAbort "no prices given"` on a `Maybe`) prints just that message and exits, and marks nothing, because the case is handled.
 
 ---
 
@@ -204,7 +204,7 @@ Nearly every error a beginner hits is one of these.
 | `this match does not cover every value` | a missing case | add it, or end with `crash` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
 | a `crash` message from `core/` | a `!` function given the value it rejects | use the plain (`Maybe`) or `…Or` variant |
-| `f can crash (through …): name it f!` | a module function reaches `crash` or a `!` function | handle the case, or name it `f!` |
+| `f can crash (through …): name it f!` | a binding reaches `crash` or a `!` binding | handle the case (a match, `orAbort`, `unreachable`), or name it `f!` |
 | *hangs, no message at all* | a `let` binding defined in terms of itself | rename the binding |
 
 The last one has no diagnostic and gets its own section below. The rest, in order:
@@ -540,22 +540,22 @@ import list in
 let
   readings = [3; 7; 5],
   high     = filter (gt 10) readings,
-  peak     = maximum! high
+  peak!    = maximum! high
 in
-  show peak
+  show peak!
 ```
 
 <details>
 <summary>Solution</summary>
 
 ```text
-core/list.þ:497:11: maximum: empty list
-	Empty -> crash "maximum: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-while reducing: peak
+core/list.þ:613:11: maximum!: empty list
+	Empty -> crash "maximum!: empty list"
+	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+while reducing: peak!
 ```
 
-The location is in `core/list.þ`, but the trace names `peak`, and `peak` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default:
+The location is in `core/list.þ`, but the trace names `peak!`, and `peak!` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default, and `peak` loses its `!`:
 
 ```
 import list in

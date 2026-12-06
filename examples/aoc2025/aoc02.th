@@ -20,15 +20,16 @@
 -- differ only in which blocks they draw from: any block for part 1, aperiodic
 -- blocks for part 2.
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
 	-- a range is written low-high; it is kept as the pair [low, high]
+	number = s -> toNumber s > orAbort (prepend "not a number: " s),
 	bounds = {
-		List low (List high Empty) -> [low, high],
-		_ -> crash "a range is two numbers"
+		[low; high] -> [low, high],
+		_ -> abort "a range is two numbers"
 	},
-	ranges = stdin > trim > split "," > map (split "-" *> map toNumber! *> bounds),
+	ranges = stdin > trim > split "," > map (split "-" *> map number *> bounds),
 
 	-- sum of the integers a..b, 0 when the interval is empty
 	sumBetween = a -> b -> if (lt a b) 0 (mul (add a b) (succ (sub a b)) > div 2),

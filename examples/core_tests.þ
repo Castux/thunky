@@ -8,9 +8,8 @@ let
 
 	-- A pure program has no way to set an exit code, and a suite that always
 	-- exits 0 cannot fail a CI run — the whole point of running it there. So on
-	-- any failure the suite refuses to reduce:
-	-- crash is a run-time error and so exit 1. The diagnostic lands after the
-	-- FAIL lines have been printed.
+	-- any failure the suite stops with abort: a handled stop, exit status 1. Its
+	-- message lands after the FAIL lines have been printed.
 	runTests = l -> let
 		total = length l,
 		passed = map second l > sum,
@@ -19,7 +18,7 @@ let
 	in
 		-- seq forces the report out before the verdict is examined, so the
 		-- PASS/FAIL lines are printed either way.
-		if (eq passed total) 1 (crash "some assertions failed") > seq (write < prepend lines message)
+		if (eq passed total) 1 (abort "some assertions failed") > seq (write < prepend lines message)
 in
 
 runTests [
@@ -569,8 +568,10 @@ runTests [
 	assert "json.at" (json.parse! "[4,5,6]" > json.at 2 > maybe.andThen json.asNumber) (Some 6);
 	assert "json.path" (json.parse! '{"a":{"b":[9,8]}}'
 		> json.path [Key "a"; Key "b"; Index 1] > maybe.andThen json.asNumber) (Some 8);
-	assert "json.roundtrip" (let d = json.parse! '{"a":[1,{"b":null}],"c":"x"}' in
-		equal (json.parse! (json.stringify d)) d) True;
+	assert "json.roundtrip" (json.parse '{"a":[1,{"b":null}],"c":"x"}' > {
+		Ok d -> equal (json.parse (json.stringify d)) (Ok d),
+		Err _ -> False
+	}) True;
 	assert "json.stringify-escape" (json.stringify (json.JString (flatten ["a"; [lf]; "b"])))
 		(flatten [[dquote]; "a"; [backslash]; "n"; "b"; [dquote]]);
 

@@ -127,23 +127,19 @@ let
 		> flatten
 		> filter (value *> eq target),
 
-	-- Flatten a solution tree into its internal (operation) nodes, post-order.
+	-- Render each internal (operation) node of a solution tree as "a op b = c",
+	-- post-order.
 
-	collect = {
+	steps = {
 		Given _ -> [],
-		Apply op v left right as node ->
-			flatten [ collect left; collect right; [node] ]
+		Apply op v left right ->
+			flatten [ steps left; steps right;
+				[format '%s%s%s=%s' [ string (value left); symbol op; string (value right); string v ]] ]
 	},
 
 	-- Render a solution tree as "a op b = c, …".
 
-	solutionToString = collect
-		*> map ({
-			Apply op v left right ->
-				format '%s%s%s=%s' [ string (value left); symbol op; string (value right); string v ],
-			Given _ -> crash "collect returns operation nodes only"
-		})
-		*> join ', ',
+	solutionToString = steps *> join ', ',
 
 	-- Drop duplicate solution strings, keeping the first occurrence. Two
 	-- different trees can print the same line when a sub-expression equals a

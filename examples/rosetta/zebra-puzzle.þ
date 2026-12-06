@@ -15,18 +15,19 @@
 -- Two notes from writing it. One `guardAll` per level rather than nested `if`s,
 -- because the first version closed sixteen parentheses on one line and got the
 -- count wrong; two openers per level and ten closers at the end is countable.
--- And a permutation is a five-element *list*, which a pattern can only take
--- apart a cell at a time and never totally (the type does not say it has five
--- elements). So each permutation is turned into a five-tuple once, up front,
--- and the levels destructure it with a tuple pattern `[red, green, …]`, which
--- does cover its type.
+-- And a permutation is a five-element *list*, which no match over it can cover
+-- with a single case: the type does not say it has five elements. So each
+-- permutation is turned into a five-tuple once, up front — the list pattern
+-- `[a; b; c; d; e]` takes it apart, and the other lengths are unreachable — and
+-- the levels destructure it with a tuple pattern `[red, green, …]`, which does
+-- cover its type.
 
 import core, list, math, text, comb in
 
 let
 	toTuple = {
-		List a (List b (List c (List d (List e Empty)))) -> [a, b, c, d, e],
-		_ -> crash "a permutation of five houses has five elements"
+		[a; b; c; d; e] -> [a, b, c, d, e],
+		_ -> unreachable "a permutation of five houses has five elements"
 	},
 
 	arrangements = comb.permutations (rangeIncl 1 5) > map toTuple,
@@ -63,7 +64,10 @@ let
 	waterHouse = [water, zebra, norwegian, japanese, english, spaniard, ukrainian] -> water,
 	zebraHouse = [water, zebra, norwegian, japanese, english, spaniard, ukrainian] -> zebra,
 
-	answer = head! solutions
+	answer = solutions > {
+		List s _ -> s,
+		Empty -> unreachable "the puzzle has a solution"
+	}
 in
 	[
 		format "%s solution" [string (length solutions)];

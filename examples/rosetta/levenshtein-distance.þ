@@ -8,21 +8,28 @@
 -- cell to my left" is `head` (O(1)) rather than `last` (O(n)) — written the
 -- obvious way, this is O(n^3).
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
-	nextRow = target -> above -> ca ->
-		let
-			leading = succ (head! above),
-
-			cell = row -> [cb, diagonal, up] ->
-				let substitution = add diagonal (if (eq ca cb) 0 1) in
-					List (min (min (succ (head! row)) (succ up)) substitution) row
-		in
-			foldl cell [leading] (zip3 target above (tail! above)) > reverse,
+	nextRow = target -> above -> ca -> above > {
+		Empty -> unreachable "a row has a cell for each prefix of target, empty included",
+		List corner belowCorner ->
+			let
+				cell = row -> [cb, diagonal, up] -> row > {
+					Empty -> unreachable "a row starts with its leading cell",
+					List left _ ->
+						let substitution = add diagonal (if (eq ca cb) 0 1) in
+							List (min (min (succ left) (succ up)) substitution) row
+				}
+			in
+				foldl cell [succ corner] (zip3 target above belowCorner) > reverse
+	},
 
 	distance = source -> target ->
-		foldl (nextRow target) (rangeIncl 0 (length target)) source > last!,
+		foldl (nextRow target) (rangeIncl 0 (length target)) source > last > {
+			Some d -> d,
+			None -> unreachable "a row is never empty"
+		},
 
 	pairs = [
 		["kitten", "sitting"];

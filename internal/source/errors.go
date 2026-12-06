@@ -28,6 +28,11 @@ type RuntimeError struct {
 	Pos     SourcePos
 	HasPos  bool
 	Trace   []string
+
+	// Plain marks a deliberate stop (the abort builtin): the message is the
+	// program's answer, not a bug, so it is printed alone, with no location
+	// and no trace.
+	Plain bool
 }
 
 func (e *RuntimeError) Error() string { return e.Message }
@@ -35,6 +40,10 @@ func (e *RuntimeError) Error() string { return e.Message }
 // ReportRuntimeError prints a RuntimeError: the message (located at its source
 // span when one is known) followed by the chain of bindings that led to it.
 func ReportRuntimeError(err *RuntimeError) {
+	if err.Plain {
+		fmt.Fprintln(os.Stderr, err.Message)
+		return
+	}
 	if err.HasPos {
 		Log(err.Message, err.Pos, SeverityError)
 	} else {

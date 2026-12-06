@@ -30,14 +30,15 @@ let
 
 	-- l lined up with itself shifted one step each way, combined by f, with pad
 	-- standing in for the elements that fall off either end
-	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (init! l)) l (append [pad] (tail! l)),
+	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (initCell l)) l (append [pad] (drop 1 l)),
 
 	sum3 = a -> b -> c -> add a (add b c),
 
 	-- the 3x3 total around every cell, the cell itself included
-	neighbourhood = rows ->
-		let blank = map (const 0) (head! rows) in
-		rows > map (blur 0 sum3) > blur blank (zipWith3 sum3),
+	neighbourhood = {
+		Empty -> [],
+		List row _ as rows -> rows > map (blur 0 sum3) > blur (map (const 0) row) (zipWith3 sum3)
+	},
 
 	-- the rolls a forklift can reach: a roll with fewer than four neighbours
 	accessible = rows ->
@@ -53,4 +54,4 @@ let
 	})
 in
 
-passes grid > (taken -> show [head! taken; sum taken])
+passes grid > (taken -> show [headOr 0 taken; sum taken])

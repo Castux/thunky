@@ -59,5 +59,8 @@ bwrite : List Number -> List Number,  -- prints a list of bytes (0-255), returns
 stdin : String,                       -- standard input, decoded as UTF-8
 bstdin : List Number,                 -- standard input, as bytes
 crash : String -> a,                  -- stops the program with a message
-unreachable : String -> a             -- the same, for a case the author knows cannot
+unreachable : String -> a,           -- the same, for a case the author knows cannot
                                       -- happen: it does not make its caller partial
+abort : String -> a                   -- a handled stop: prints only the message and
+                                      -- exits with status 1; not a crash, so it does
+                                      -- not make its caller partial either

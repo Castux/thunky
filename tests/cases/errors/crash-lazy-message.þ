@@ -2,5 +2,5 @@
 import core, list in
 
 let
-  f = k -> crash (map (c -> if (equal [c] [k]) c c) "boom")
-in show (f 1)
+  f! = k -> crash (map (c -> if (equal [c] [k]) c c) "boom")
+in show (f! 1)

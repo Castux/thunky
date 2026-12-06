@@ -49,24 +49,24 @@ let
 
 	-- --- modules ----------------------------------------------------------
 	--
-	-- moduleTable maps a module name to its own bindings, and is defined in
+	-- moduleTable! maps a module name to its own bindings, and is defined in
 	-- terms of itself: a module's bindings are evaluated in an environment
 	-- built from the tables of the modules it imports. Circular imports are
 	-- therefore fine, and nothing is parsed until it is asked for.
 
-	moduleTable = moduleSections
+	moduleTable! = moduleSections
 		> foldl (acc -> [name, origin, source] ->
-			hashmap.set name (bindingsOf name origin source) acc) hashmap.empty,
+			hashmap.set name (bindingsOf! name origin source) acc) hashmap.empty,
 
 	-- A module's declarations, evaluated in the environment that holds them:
 	-- the same values are bound inside the module and handed to its importers,
 	-- so a module-level value is computed once for all of them.
-	bindingsOf = name -> origin -> source -> parse.parseModule origin source > {
+	bindingsOf! = name -> origin -> source -> parse.parseModule origin source > {
 		Ok [imports, decls] _ ->
 			let
-				items = eval.declarations! name inner decls,
-				inner = eval.bindAll items (environmentFor imports)
-			in items,
+				items! = eval.declarations! name inner! decls,
+				inner! = eval.bindAll items! (environmentFor! imports)
+			in items!,
 		Err message offset ->
 			seq (write (flatten ["parse error in module "; name; ": "; message])) []
 	},
@@ -77,8 +77,8 @@ let
 	-- an earlier one, which is the documented rule. The builtin module imports
 	-- itself too, which changes nothing: its own declarations are bound over
 	-- the import.
-	environmentFor = imports -> List "builtin" imports > foldl (acc -> name ->
-		hashmap.getOr [] name moduleTable
+	environmentFor! = imports -> List "builtin" imports > foldl (acc -> name ->
+		hashmap.getOr [] name moduleTable!
 			> flatMap ([bindingName, item] ->
 				[[bindingName, item]; [flatten [name; "."; bindingName], item]])
 			> (pairs -> eval.bindAll pairs acc))
@@ -102,15 +102,15 @@ let
 
 	-- --- the program ------------------------------------------------------
 
-	run = parse.parseProgram 0 mainSource > {
+	run! = parse.parseProgram 0 mainSource > {
 		Ok [imports, body] _ ->
 			-- Rendering the result to full normal form is what runs the program:
 			-- any output it produces on the way happens first, as it would
 			-- natively.
-			value.renderFull (eval.expression! (environmentFor imports) body),
+			value.renderFull (eval.expression! (environmentFor! imports) body),
 		Err message offset -> lex.lineColumn mainSource offset > ([line, column] ->
 			write (format "parse error at line %s, column %s: %s"
 				[string line; string column; message]))
 	}
 in
-	run > eval
+	run! > eval

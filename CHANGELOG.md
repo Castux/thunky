@@ -7,6 +7,19 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+### Added
+
+- `abort : String -> a`, a handled stop: it prints only its message and exits
+  with status 1, and does not make its caller partial. `maybe.orAbort` and
+  `result.orAbort` unwrap with it, for validating input.
+
+### Changed
+
+- **Breaking:** the `!` check covers every named binding, `let` bindings
+  included, not only module bindings: a value or helper that can reach `crash`
+  is named with `!` too. The examples now validate their input with `orAbort`
+  and match every case, so few `!` names remain.
+
 ## [2.0.0-rc2] — 2026-12-06
 
 ### Changed

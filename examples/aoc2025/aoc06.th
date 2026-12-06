@@ -26,21 +26,24 @@ let
 
 	-- pad first: a line that lost its trailing spaces would otherwise cut every
 	-- column after it short, and `transpose` stops at the shortest row
-	width = grid > map length > maximum!,
+	width = grid > map length > maximumOr 0,
 	sheet = grid > map (padRight width space) > transpose,
 
 	blank = allMatch (eq space),
 	problems = sheet > splitWith blank > filter (isEmpty *> not),
 
 	-- a problem without its operator row, one string per column
-	digits = map init!,
+	digits = map initCell,
 
 	-- spaces are alignment, and a strip with no digit at all is not an operand
-	operands = map (filter isDigit) *> filter (isEmpty *> not) *> map toNumber!,
+	operands = map (filter isDigit) *> mapFilter toNumber,
 
-	answer = readAs -> problem ->
-		problem > digits > readAs > operands
-			> if (problem > map last! > filter (neq space) > head! > eq (char '+')) sum product,
+	operator = problem -> problem > map (lastOr space) > filter (neq space) > {
+		List op _ -> if (eq (char '+') op) sum product,
+		Empty -> abort "a problem has no operator"
+	},
+
+	answer = readAs -> problem -> problem > digits > readAs > operands > operator problem,
 
 	total = readAs -> problems > map (answer readAs) > sum
 in

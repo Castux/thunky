@@ -1,6 +1,7 @@
--- A module binding that can reach crash is named with a trailing `!`, and one
--- so named can reach crash: the compiler checks both. Local names are free.
+-- A named binding that can reach crash, a module binding (good.th) or a let
+-- binding (helper!), is named with a trailing `!`, and one so named can reach
+-- crash: the compiler checks both.
 import list, maybe, good in
-let helper = l -> good.first! l in
-show [helper [1; 2], good.first! [3], good.safeFirst [] > maybe.withDefault 0,
+let helper! = l -> good.first! l in
+show [helper! [1; 2], good.first! [3], good.safeFirst [] > maybe.withDefault 0,
       length (good.firstOfAll! [[1]; [2; 3]]), length (good.nonEmpty 5)]

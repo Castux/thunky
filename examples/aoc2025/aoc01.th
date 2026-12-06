@@ -11,14 +11,14 @@
 -- endpoints are multiples, part 2 counts the multiples inside. Wrapping is left
 -- to a single `floorMod` where part 1 tests an endpoint.
 
-import core, list, text, math in
+import core, list, maybe, text, math in
 
 let
 	toOffset = {
 		List direction steps -> steps
-			> toNumber!
+			> toNumber > orAbort (prepend "not a number of steps: " steps)
 			> if (eq direction (char 'L')) negate id,
-		Empty -> crash "an empty line is not a turn"
+		Empty -> abort "an empty line is not a turn"
 	},
 
 	positions = stdin > lines > map toOffset > scanl add 50,
@@ -38,5 +38,5 @@ in
 
 show [
 	positions > count (floorMod 100 *> eq 0);
-	zipWith crossings positions (tail! positions) > sum
+	zipWith crossings positions (drop 1 positions) > sum
 ]

@@ -13,19 +13,25 @@
 -- fewer ranges, and part 2 is the sum of their widths: the union covers 3.5e14
 -- IDs, so nothing here can afford to look at an ID one at a time.
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
 	-- the two halves of the database, split at the blank line
 	database = stdin > lines > span (isEmpty *> not),
 
+	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+
 	bounds = {
-		List a (List b Empty) -> [a, b],
-		_ -> crash "a range is two numbers"
+		[a; b] -> [a, b],
+		_ -> abort "a range is two numbers"
 	},
 
-	ranges = first database > map (split "-" *> map toNumber! *> bounds),
-	onHand = second database > tail! > map toNumber!,
+	ranges = first database > map (split "-" *> map number *> bounds),
+	-- the IDs follow the blank line
+	onHand = second database > {
+		List _ ids -> map number ids,
+		Empty -> abort "no blank line after the ranges"
+	},
 
 	merge = {
 		Empty -> [],

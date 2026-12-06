@@ -34,6 +34,7 @@ const (
 	PrimHash
 	PrimCrash
 	PrimUnreachable
+	PrimAbort
 
 	PrimSeq // seq a b: force a to WHNF, return b unforced (the only non-numeric,
 	// non-structural prim — handled directly by the machine, never by EvalPrim or
@@ -52,7 +53,7 @@ var PrimNames = [primOpCount]string{
 	PrimEqual: "equal",
 	PrimEval:  "eval", PrimPeek: "peek", PrimShow: "show", PrimWrite: "write", PrimBwrite: "bwrite", PrimString: "string",
 	PrimHash:  "hash",
-	PrimCrash: "crash", PrimUnreachable: "unreachable",
+	PrimCrash: "crash", PrimUnreachable: "unreachable", PrimAbort: "abort",
 	PrimSeq: "seq",
 }
 
@@ -72,7 +73,7 @@ var PrimArity = [primOpCount]int{
 	PrimEqual: 2,
 	PrimEval:  1, PrimPeek: 1, PrimShow: 1, PrimWrite: 1, PrimBwrite: 1, PrimString: 1,
 	PrimHash:  1,
-	PrimCrash: 1, PrimUnreachable: 1,
+	PrimCrash: 1, PrimUnreachable: 1, PrimAbort: 1,
 	PrimSeq: 2,
 }
 

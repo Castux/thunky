@@ -26,10 +26,13 @@ let
 	manifold = stdin > lines,
 
 	-- a single timeline, in the column marked S
-	start = head! manifold > map (c -> if (eq (char 'S') c) 1 0),
+	start = manifold > {
+		List top _ -> top > map (c -> if (eq (char 'S') c) 1 0),
+		Empty -> abort "the manifold is empty"
+	},
 
-	shiftRight = row -> prepend [0] (init! row),
-	shiftLeft  = row -> append [0] (tail! row),
+	shiftRight = row -> prepend [0] (initCell row),
+	shiftLeft  = row -> append [0] (drop 1 row),
 	sum3 = a -> b -> c -> add a (add b c),
 
 	step = [beams, splitters, timelines] -> row ->

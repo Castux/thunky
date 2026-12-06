@@ -32,7 +32,7 @@ misbehaving, so the compiler finds every place to change.
 | `_` used as a variable | `_` is a wildcard: it binds nothing |
 | `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `maybe.value`, `heap.top`, `heap.pop` (crashing) | `head!`, `tail!`, …, `value!`, `top!`, `pop!`; the plain names now return a `Maybe` |
 | `headSafe`, `tailSafe`, `lastSafe`, `initSafe`, `nthSafe`, `topSafe`, `popSafe` | `head`, `tail`, `last`, `init`, `nth`, `top`, `pop` |
-| a module function that can crash | name it with a trailing `!` (the compiler says which ones) |
+| a binding (module or `let`) that can crash | handle the case (a total form, `maybe.orAbort` / `abort` for bad input, `unreachable` for an impossible case), or name it with a trailing `!` (the compiler says which ones) |
 
 List literals still build lists: `[]`, `[a]`, `[a; b; c]`, and a trailing `;`
 is accepted (`[a;]`). Commas build tuples of two fields or more.
@@ -51,6 +51,10 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   A match on numbers always needs a catch-all case.
 - **"unreachable case"**: the cases before it already match everything it
   matches; remove it.
+- **"f can crash (through …): name it f!"**: `f` reaches `crash` or a `!`
+  binding such as `head!`; this applies to `let` bindings too. Use a total
+  form (`head`, `headOr`, `drop 1` for `tail!`), `orAbort` to refuse bad input,
+  `unreachable` for a case that cannot happen, or rename it `f!`.
 - **"a would have to contain itself"**: usually a function applied to itself, or
   a self-referential structure built with a tuple (`ones = [1, ones]` is now
   `ones = List 1 ones`).

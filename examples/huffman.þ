@@ -44,7 +44,7 @@ let
 	initial = counts > map ([c, n] -> [n, Letter c]) > heap.fromList byWeight,
 
 	build = h -> heap.uncons h > {
-		None -> crash "an empty sample has no code",
+		None -> abort "an empty sample has no code",
 		Some [a, rest] -> heap.uncons rest > {
 			None -> second a,                       -- one subtree left: it is the tree
 			Some [b, rest2] ->
@@ -52,8 +52,8 @@ let
 		}
 	},
 
-	-- Marked: build assumes a non-empty heap, and a non-empty sample is what makes
-	-- that true — which is an assumption about the input, not a fact about the type.
+	-- An empty sample gives an empty heap, which has no tree: build refuses it
+	-- with abort, a deliberate stop on bad input rather than an unhandled case.
 	tree = build initial,
 
 	-- Codes -----------------------------------------------------------------
@@ -77,14 +77,15 @@ let
 
 	-- Decoding walks the tree bit by bit; reaching a leaf emits its character
 	-- and restarts from the root. The result is lazy: `take 10 (decode bits)`
-	-- consumes only the bits those ten characters needed.
+	-- consumes only the bits those ten characters needed. Bits that end inside
+	-- a code are malformed input, refused with abort.
 
 	decode = bits ->
 		let walk = node -> bs -> node > {
 				Letter c   -> List c (bs > { Empty -> [], more -> walk tree more }),
 				Branch l r -> bs > {
 					List b more -> walk (if (eq b (char '0')) l r) more,
-					Empty -> crash "decode: the bits end inside a code"
+					Empty -> abort "decode: the bits end inside a code"
 				}
 			}
 		in

@@ -255,17 +255,14 @@ mode! : List a -> a,
 mode! = xs ->
   let
     withCounts = nub xs > map (x -> [count (equal x) xs, x]),
-    best       = foldl
-      ([bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx])
-      (head! withCounts)
-      (tail! withCounts)
+    better     = [bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx]
   in
-    second best
+    foldl better (head! withCounts) (tail! withCounts) > second
 ```
 
 `mode!` works on any list, since it only compares elements with `equal`; its signature says so with the type variable `a`.
 
-`median!` and `mode!` end in `!` because they can crash: the median or the mode of an empty list does not exist, and `nth!` and `head!` stop the program on one. The compiler insists on the mark — a module binding that can reach `crash` or another `!` function must carry it, so an importer sees the risk in the name. `mean`, `variance` and `stddev` do not crash on an empty list: `fdiv` by zero gives NaN.
+`median!` and `mode!` end in `!` because they can crash: the median or the mode of an empty list does not exist, and `nth!` and `head!` stop the program on one. The compiler insists on the mark — a binding that can reach `crash` or another `!` binding must carry it, so an importer sees the risk in the name. That holds for `let` bindings too, which is why `mode!` calls `head!` and `tail!` in its `let` body rather than in a local binding: a local `best = foldl better (head! withCounts) …` would have to be named `best!`. `mean`, `variance` and `stddev` do not crash on an empty list: `fdiv` by zero gives NaN.
 
 And a program that uses it:
 

@@ -16,36 +16,42 @@
 -- The joltage figures in braces are not needed and are dropped with the rest of
 -- the punctuation.
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
 	machines = stdin > lines > map words,
 
 	-- "[.##.]" and "(0,2,3)" both want their brackets taken off
-	inside = tail! *> init!,
+	inside = drop 1 *> initCell,
 
-	lights = target -> word -> word > inside > split "," > map toNumber!
+	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+
+	lights = target -> word -> word > inside > split "," > map number
 		> (listed -> range 0 (length target) > map (i -> has i listed)),
 
 	-- a light is a Bool: on or off
 	xor = a -> b -> if a (not b) b,
 	toggle = zipWith xor,
 
-	fewest = words ->
-		let
-			target = head! words > inside > map (eq (char '#')),
-			buttons = words > tail! > init! > map (lights target),
-			-- no set is larger than every button, so this stands in for infinity
-			never = succ (length buttons),
-			press = best -> pressed -> state -> {
-				Empty -> if (equal state target) (min best pressed) best,
-				List button rest -> press best pressed state rest > (skipped ->
-					if (lt skipped (succ pressed))
-						(press skipped (succ pressed) (toggle state button) rest)
-						skipped)
-			}
-		in
-			press never 0 (map (const False) target) buttons
+	-- the pattern, then the buttons, then the joltages
+	fewest = {
+		Empty -> abort "an empty line is not a machine",
+		List pattern fields ->
+			let
+				target = pattern > inside > map (eq (char '#')),
+				buttons = fields > initCell > map (lights target),
+				-- no set is larger than every button, so this stands in for infinity
+				never = succ (length buttons),
+				press = best -> pressed -> state -> {
+					Empty -> if (equal state target) (min best pressed) best,
+					List button rest -> press best pressed state rest > (skipped ->
+						if (lt skipped (succ pressed))
+							(press skipped (succ pressed) (toggle state button) rest)
+							skipped)
+				}
+			in
+				press never 0 (map (const False) target) buttons
+	}
 in
 
 machines > map fewest > sum > show

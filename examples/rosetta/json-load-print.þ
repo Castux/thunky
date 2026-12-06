@@ -6,7 +6,7 @@
 -- `total` function below sums every number anywhere in a document without
 -- knowing its shape.
 
-import core, list, maybe, text, json in
+import core, list, maybe, result, text, json in
 
 let
 	document = flatten [
@@ -15,7 +15,10 @@ let
 		' "counts": {"builtins": 24, "modules": 12}}'
 	],
 
-	value = json.parse! document,
+	value = json.parse document > {
+		Ok v -> v,
+		Err e -> unreachable (prepend "the document above is valid JSON: " e)
+	},
 
 	-- Recursive descent over an unknown document: add up every number in it.
 	total = { JNumber n -> n,

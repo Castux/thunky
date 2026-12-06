@@ -34,7 +34,7 @@ show [
 ]
 ```
 
-`isEmpty` returns a `Bool`. `head`, `tail` and `last` are partial: on an empty list they stop the program with a message.
+`isEmpty` returns a `Bool`. `head!`, `tail!` and `last!` are partial: on an empty list they stop the program with a message. The plain `head`, `tail` and `last` return a `Maybe` instead, and `headOr`, `lastOr` take a default.
 
 ### Transformation
 
@@ -325,7 +325,7 @@ Output: `165`
 import core, list, text in
 let words = s ->
   s > list.groupBy (a -> b -> equal (text.isSpace a) (text.isSpace b))
-    > list.filter (g -> not (text.isSpace (list.head! g)))
+    > list.filter (list.noneMatch text.isSpace)
 in
   words "  the quick   brown fox " > list.map write > eval
 ```
@@ -339,6 +339,6 @@ brown
 fox
 ```
 
-Grouping on "are these two characters the same kind?" turns the string into alternating runs of whitespace and non-whitespace; the `filter` then throws away the whitespace runs by inspecting the first character of each. `list.map write > eval` prints each string on its own line — `show` on a list of strings would render them as code points.
+Grouping on "are these two characters the same kind?" turns the string into alternating runs of whitespace and non-whitespace; the `filter` then throws away the whitespace runs: a run is all of one kind, so a run with no whitespace in it is a word. Testing the first character with `list.head! g` would work too (groups are never empty), but `head!` would make `words` partial: it would have to be named `words!`. `list.map write > eval` prints each string on its own line — `show` on a list of strings would render them as code points.
 
 </details>

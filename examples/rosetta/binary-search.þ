@@ -15,13 +15,14 @@ let
 	search = target -> items ->
 		let
 			probe = low -> high -> if (lt low high) None
-				(let
-					middle = div 2 (add low high),
-					value  = nth! middle items
-				in
-					if (eq value target)   (Some middle)
-					< if (lt target value) (probe (succ middle) high)  -- lt t v: v < t, go right
-					< probe low (pred middle))
+				(let middle = div 2 (add low high) in
+					nth middle items > {
+						Some value ->
+							if (eq value target)   (Some middle)
+							< if (lt target value) (probe (succ middle) high)  -- lt t v: v < t, go right
+							< probe low (pred middle),
+						None -> unreachable "low <= middle <= high, all indices of items"
+					})
 		in
 			probe 0 (pred (length items)),
 

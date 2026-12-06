@@ -13,14 +13,14 @@
 -- position is solved on its own: the three columns are independent, and the
 -- right letter is the one that turns the most of its column into spaces.
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
 	codes = stdin
 		> split ","
 		> map (filter (isDigit))
 		> filter (isEmpty *> not)
-		> map toNumber!,
+		> map (s -> toNumber s > orAbort (prepend "not a number: " s)),
 
 	bitAt = k -> n -> mod 2 (div (pow k 2) n),
 
@@ -39,7 +39,7 @@ let
 
 	key = [0; 1; 2] > map bestLetter,
 
-	plain = codes > mapIndex (i -> c -> xor c (nth! (mod 3 i) key))
+	plain = zipWith xor codes (cycle key)
 in
 	[
 		flatten ["key: "; key];

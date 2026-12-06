@@ -39,9 +39,9 @@ let
 	-- Fibonacci by self-reference -------------------------------------------
 	--
 	-- The definition mentions the list it is defining. Sharing is what makes it
-	-- linear: `fibonacci` and `tail fibonacci` are the same cells, read twice.
+	-- linear: `fibonacci` and `drop 1 fibonacci` are the same cells, read twice.
 
-	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)),
+	fibonacci = prepend [1; 1] (zipWith add fibonacci (drop 1 fibonacci)),
 
 	-- Hamming numbers -------------------------------------------------------
 	--
@@ -86,7 +86,7 @@ let
 	within = eps -> {
 		List a (List b rest) ->
 			if (lt eps (abs (sub a b))) b (within eps (List b rest)),
-		_ -> crash "within: the sequence ended before converging"
+		_ -> unreachable "within: the sequence of guesses is infinite"
 	},
 
 	-- Collatz records -------------------------------------------------------

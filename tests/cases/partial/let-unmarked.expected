@@ -1,0 +1,12 @@
+tests/cases/partial/let-unmarked.þ:7:3: second can crash (through list.head!): name it second!
+  (or handle every case; for a case that cannot happen, use unreachable)
+  second = l -> head! (tail! l),
+  ^^^^^^
+tests/cases/partial/let-unmarked.þ:8:3: safe! cannot crash: name it safe
+  safe! = l -> length l,
+  ^^^^^
+tests/cases/partial/let-unmarked.þ:9:21: inner can crash (through list.head!): name it inner!
+  (or handle every case; for a case that cannot happen, use unreachable)
+  outer! = l -> let inner = head! l in inner,
+                    ^^^^^
+Type checker found 3 errors

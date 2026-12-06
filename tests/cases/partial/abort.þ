@@ -1,0 +1,9 @@
+-- abort, directly or through orAbort, is a case handled by stopping: it does
+-- not make number, total or positive partial, and the program stops with only
+-- the message (no location, no trace) and exit status 1.
+import core, list, maybe, text in
+let
+  number = s -> text.toNumber s > orAbort (prepend "not a number: " s),
+  total = ["3"; "4"; "x5"] > map number > sum,
+  positive = n -> if (gt 0 n) n (abort "not positive")
+in show (add (positive 2) total)

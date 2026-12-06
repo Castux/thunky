@@ -31,17 +31,22 @@
 --
 -- That single sweep is half a million pairs, and is where the ~17 seconds go.
 
-import core, list, math, text, heap, hashmap in
+import core, list, maybe, math, text, heap, hashmap in
 
 let
 	connections = 1000,
 
 	position = {
-		List x (List y (List z Empty)) -> [x, y, z],
-		_ -> crash "a box is three coordinates"
+		[x; y; z] -> [x, y, z],
+		_ -> abort "a box is three coordinates"
 	},
 
-	boxes = stdin > lines > map (split "," *> map toNumber! *> position),
+	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	boxes = stdin > lines > map (split "," *> map number *> position),
+
+	-- the tree grows from the first box
+	root = boxes > { List box _ -> box, Empty -> abort "there are no boxes" },
+	others = drop 1 boxes,
 
 	distance = [ax, ay, az] -> [bx, by, bz] ->
 		let dx = sub ax bx, dy = sub ay by, dz = sub az bz in
@@ -50,14 +55,17 @@ let
 	-- a distance no pair can reach, so the heap can start out full: every pair is
 	-- then a single comparison against the worst of the thousand kept, and no
 	-- count of how many are in there has to be carried around
-	beyond = boxes > flatMap ([x, y, z] -> [x; y; z]) > maximum! > (m -> succ (mul 3 (mul m m))),
+	beyond = boxes > flatMap ([x, y, z] -> [x; y; z]) > maximumOr 0 > (m -> succ (mul 3 (mul m m))),
 
 	-- keep the k smallest seen so far, the largest of them on top
-	keep = kept -> d -> if (lt (top! kept) d) (insert d (pop! kept)) kept,
+	keep = kept -> d -> kept > heap.uncons > {
+		Some [worst, rest] -> if (lt worst d) (insert d rest) kept,
+		None -> unreachable "the heap starts full and stays full"
+	},
 
 	-- Prim: an entry is [distance to the tree, the box in the tree, the box out]
 	weight = [d, from, box] -> d,
-	cheapest = entries -> foldl (b -> e -> if (lt (weight b) (weight e)) e b) (head! entries) (tail! entries),
+	cheapest = foldl (b -> e -> if (lt (weight b) (weight e)) e b),
 
 	-- re-cost one box against the box that just joined, dropping that box from
 	-- the entries and handing the distance just measured to the heap
@@ -68,20 +76,23 @@ let
 
 	grow = {
 		[Empty, kept] -> [[], kept],
-		[entries, kept] -> cheapest entries > ([d, from, box] ->
+		[List entry more as entries, kept] -> cheapest entry more > ([d, from, box] ->
 			foldl (visit box) [[], kept] entries > grow
 				> ([rest, ended] -> [List [d, from, box] rest, ended]))
 	},
 
-	seed = [entries, kept] -> box -> distance (head! boxes) box > (d ->
-		[List [d, head! boxes, box] entries, keep kept d]),
+	seed = [entries, kept] -> box -> distance root box > (d ->
+		[List [d, root, box] entries, keep kept d]),
 
 	-- `fromList` is exported by both heap and hashmap; the type would decide,
 	-- but the qualified name says which one at a glance. `flip compare` puts
 	-- the largest on top.
-	grown = boxes > tail! > foldl seed [[], replicate connections beyond > heap.fromList (flip compare)] > grow,
+	grown = others > foldl seed [[], replicate connections beyond > heap.fromList (flip compare)] > grow,
 	edges = first grown,
-	longestConnection = second grown > top!,
+	longestConnection = second grown > heap.top > {
+		Some d -> d,
+		None -> unreachable "the heap starts full"
+	},
 
 	-- Prim never adds a box before the box it hangs from, so walking its edges
 	-- backwards reaches every child before its parent and a subtree is complete
@@ -93,9 +104,12 @@ let
 			[sizes, List size done]),
 
 	circuits = edges > reverse > foldl cut [hashmap.empty, []]
-		> ([sizes, done] -> List (hashmap.getOr 1 (head! boxes) sizes) done),
+		> ([sizes, done] -> List (hashmap.getOr 1 root sizes) done),
 
-	heaviest = edges > foldl (b -> e -> if (lt (weight e) (weight b)) e b) (head! edges)
+	heaviest = edges > {
+		List edge more -> foldl (b -> e -> if (lt (weight e) (weight b)) e b) edge more,
+		Empty -> abort "a single box has no connections"
+	}
 in
 
 show [

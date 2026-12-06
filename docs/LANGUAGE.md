@@ -363,8 +363,8 @@ as written: `show (eq 1 1)` prints `True`.
 
 ### What can still fail at run time
 
-A well-typed program can still stop on: an explicit `crash` or `unreachable`
-— which the `!` mark tracks ([§11](#partial-functions-the--mark)) —
+A well-typed program can still stop on: an explicit `crash`, `unreachable` or
+`abort` ([§11](#partial-functions-the--mark): the `!` mark tracks `crash`),
 `div`/`mod` by zero, a number that
 is not a code point given to `write` or not a byte given to `bwrite`, or invalid
 UTF-8 on `stdin`. Matches are total, so a failed match is impossible; `equal`
@@ -711,11 +711,11 @@ head! = {
 
 ### Partial functions: the `!` mark
 
-Since every match is exhaustive, `crash` is the only way a function can fail by
-itself (apart from the builtins' own run-time errors, [§6](#6-types)). The
-compiler tracks it: a **module binding is partial** when its definition
-mentions `crash` or a partial module binding anywhere inside it, local `let`s
-and lambdas included. **A partial module binding must be named with a trailing
+Every match is exhaustive, but a case can still be left *unhandled* on
+purpose, by ending it in `crash`: `head!` does not handle the empty list. The
+`!` mark makes that visible. A **named binding** — a module binding or a `let`
+binding — **is partial** when its definition mentions `crash` or a partial
+binding anywhere inside it. **A partial binding must be named with a trailing
 `!`, and a binding so named must be partial**; the compiler reports either
 mismatch:
 
@@ -725,25 +725,44 @@ second can crash (through list.head!): name it second!
 safe! cannot crash: name it safe
 ```
 
-So a `!` in a name always means "this can stop the program", and a program
-that uses no `!` name (and no `unreachable`) cannot crash except through a
-builtin's run-time error. The library follows the rule: `head` returns a
-`Maybe`, `head!` crashes on the empty list.
+So `!` in a name means "this contains cases nobody handled, assumed not to
+happen" — an unvalidated input, typically. The library follows the rule:
+`head` returns a `Maybe`, `head!` crashes on the empty list.
 
-- Local names (`let` bindings, pattern variables) are free: the mark propagates
-  through them to the enclosing module binding. A program's body has no name and
-  is not checked.
+There are three ways to stop a program, and only the first one is unhandled:
+
+| | Meaning | Marks its caller | Prints |
+| --- | --- | --- | --- |
+| `crash msg` | a case left unhandled, assumed not to happen | yes | the message, its location and the reduction trace: a bug if it fires |
+| `unreachable msg` | a case that cannot happen, though no coverage check can see why (an index already checked, a stream known to be infinite) | no | "reached the unreachable: …", location, trace: a bug if it fires |
+| `abort msg` | a case *handled* by deciding to stop: input the program validated and refuses | no | only the message; exit status 1 |
+
+A program that validates its input with `abort` and matches every case stays
+free of `!`:
+
+```
+import list, maybe, text in
+let
+  number = s -> text.toNumber s > orAbort (prepend "not a number: " s)
+in
+  show (list.sum (map number ["3"; "4"; "5"]))   -- 12; with "x5" in the list: not a number: x5
+```
+
+`maybe.orAbort msg` and `result.orAbort` do the unwrapping. `abort` is allowed
+anywhere, but a library should not decide to end the program: it returns a
+`Maybe` or a `Result`, or offers a `!` form, and leaves the decision to its
+caller.
+
+- Pattern variables are free; the mark propagates through every named binding.
+  A program's body has no name and is not checked.
 - A function passed as an argument is blamed where it is named: `map head! l`
   makes the binding that writes it partial; `map` stays total.
-- The mark means "may crash *when its result is forced*": under laziness,
-  `let x = head! [] in 0` does not crash.
+- The mark means "may crash *when its value is forced*": under laziness,
+  `let x! = head! [] in 0` does not crash. It applies to plain values too: a
+  value computed from `toNumber! stdin` is partial.
 - The check is conservative: `if (isEmpty l) 0 (head! l)` cannot crash but is
-  marked. Write the match it stands for (`{ [] -> 0, List h _ -> h }`), or use
-  a total form (`headOr 0 l`). For a case that truly cannot happen but that a
-  coverage check cannot see — an index already checked, a stream known to be
-  infinite — use the builtin `unreachable : String -> a`: it stops the program
-  like `crash` (saying the unreachable was reached), but does not make its
-  caller partial.
+  marked. Write the match it stands for (`{ [] -> 0, List h _ -> h }`), use a
+  total form (`headOr 0 l`), or `unreachable` for a case the check cannot see.
 - The builtins' own run-time errors (division by zero, an invalid byte for
   `bwrite`, hashing a function) are not tracked.
 
@@ -787,7 +806,7 @@ A self-referential lazy structure is an ordinary definition:
 
 ```
 import list in
-let fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)) in
+let fibonacci = prepend [1; 1] (zipWith add fibonacci (drop 1 fibonacci)) in
   show (take 10 fibonacci)             -- [1; 1; 2; 3; 5; 8; 13; 21; 34; 55]
 ```
 
@@ -935,6 +954,7 @@ comparison builtins follow the same **threshold-first, value-second** convention
 | `bstdin` | `List Number` (a value) | standard input as a lazy list of raw byte values | see below |
 | `crash msg` | `String -> a` | never returns | stops the program with `msg`, its location and the reduction trace; makes its caller partial ([§11](#partial-functions-the--mark)) |
 | `unreachable msg` | `String -> a` | never returns | the same, for a case that cannot happen; does not make its caller partial |
+| `abort msg` | `String -> a` | never returns | a handled stop: prints only `msg` and exits with status 1; does not make its caller partial |
 
 **Structural builtins.** `equal`, `hash`, `string`, `show`, `peek` and `eval`
 inspect the erased run-time structure of a value where a parametric function

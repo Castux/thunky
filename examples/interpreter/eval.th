@@ -175,16 +175,16 @@ expression! = env -> {
 -- A list or string literal means the builtin module's `List` and `Empty`
 -- wherever it is written: the qualified names, which no declaration shadows.
 listValue! : Env -> List Value -> Value,
-listValue! = env -> items -> let cell = lookupIn! env "builtin.List" in
-	foldr (item -> rest -> apply! (apply! cell item) rest) (lookupIn! env "builtin.Empty") items,
+listValue! = env -> items -> let cell! = lookupIn! env "builtin.List" in
+	foldr (item -> rest -> apply! (apply! cell! item) rest) (lookupIn! env "builtin.Empty") items,
 
 -- The knot: every binding is evaluated in the environment that contains them
 -- all, including itself. Laziness makes the definition legal and memoisation
 -- makes it efficient.
 letEnv! : Env -> List Decl -> Env,
 letEnv! = outer -> decls ->
-	let inner = bindAll (declarations! "" inner decls) outer
-	in inner,
+	let inner! = bindAll (declarations! "" inner! decls) outer
+	in inner!,
 
 -- declarations unit env decls: what a binding list binds, evaluated in env. The
 -- names come from the parse alone, so the list can be built — and bound —
@@ -237,41 +237,41 @@ builtins = primitives > map ([name, primitive, arity] -> [name, VPrimitive primi
 runPrimitive! : Primitive -> List Value -> Value,
 runPrimitive! = primitive -> arguments ->
 	let
-		one = head! arguments,
-		two = nth! 1 arguments,
-		arithmetic = operation -> number (operation (numberOf! one) (numberOf! two)),
-		comparison = operation -> truth (operation (numberOf! one) (numberOf! two))
+		one! = head! arguments,
+		two! = nth! 1 arguments,
+		arithmetic! = operation -> number (operation (numberOf! one!) (numberOf! two!)),
+		comparison! = operation -> truth (operation (numberOf! one!) (numberOf! two!))
 	in primitive > {
-		Add      -> arithmetic add,
-		Sub      -> arithmetic sub,
-		Mul      -> arithmetic mul,
-		Div      -> arithmetic div,
-		Fdiv     -> arithmetic fdiv,
-		Mod      -> arithmetic mod,
-		Fmod     -> arithmetic fmod,
-		Pow      -> arithmetic pow,
-		Sqrt     -> number (sqrt (numberOf! one)),
-		Eq       -> comparison eq,
-		Lt       -> comparison lt,
-		Lte      -> comparison lte,
-		Gte      -> comparison gte,
-		Gt       -> comparison gt,
-		Neq      -> comparison neq,
-		Equal    -> truth (deepEqual one two),
+		Add      -> arithmetic! add,
+		Sub      -> arithmetic! sub,
+		Mul      -> arithmetic! mul,
+		Div      -> arithmetic! div,
+		Fdiv     -> arithmetic! fdiv,
+		Mod      -> arithmetic! mod,
+		Fmod     -> arithmetic! fmod,
+		Pow      -> arithmetic! pow,
+		Sqrt     -> number (sqrt (numberOf! one!)),
+		Eq       -> comparison! eq,
+		Lt       -> comparison! lt,
+		Lte      -> comparison! lte,
+		Gte      -> comparison! gte,
+		Gt       -> comparison! gt,
+		Neq      -> comparison! neq,
+		Equal    -> truth (deepEqual one! two!),
 		-- Forcing a value forces what it stands for, to weak head normal form:
 		-- exactly the object language's `seq`.
-		Seq      -> seq one two,
+		Seq      -> seq one! two!,
 		-- `show` and `peek` render the whole value before they print any of
 		-- it, so output that rendering causes comes first, not mid-line.
-		Eval     -> seq (eval (renderFull one)) one,
-		Peek     -> seq (write (eval (renderPeek one))) one,
-		Show     -> seq (write (eval (renderFull one))) one,
-		Write    -> seq (write (textOf! one)) one,
-		Bwrite   -> seq (bwrite (textOf! one)) one,
-		ToString -> fromText (renderFull one),
-		Hash     -> number (hash (renderFull one)),
-		Crash    -> crash (textOf! one),
-		Unreachable -> crash (prepend "reached the unreachable: " (textOf! one))
+		Eval     -> seq (eval (renderFull one!)) one!,
+		Peek     -> seq (write (eval (renderPeek one!))) one!,
+		Show     -> seq (write (eval (renderFull one!))) one!,
+		Write    -> seq (write (textOf! one!)) one!,
+		Bwrite   -> seq (bwrite (textOf! one!)) one!,
+		ToString -> fromText (renderFull one!),
+		Hash     -> number (hash (renderFull one!)),
+		Crash    -> crash (textOf! one!),
+		Unreachable -> crash (prepend "reached the unreachable: " (textOf! one!))
 	},
 
 numberOf! : Value -> Number,

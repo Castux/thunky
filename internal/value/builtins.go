@@ -5,6 +5,8 @@ import (
 	"math"
 	"os"
 	"unicode/utf8"
+
+	"github.com/Castux/thunky/v2/internal/source"
 )
 
 // InitialBuiltins maps each builtin name to its first-class Builtin value.
@@ -50,6 +52,13 @@ func EvalStructuralBuiltin(op PrimOp, args []Value) Value {
 
 	case PrimHash:
 		return NumberValue(float64(computeHash(args[0]) & ((1 << 53) - 1)))
+
+	case PrimAbort:
+		var msg []rune
+		walkList(args[0], "abort", "string", func(num float64) {
+			msg = append(msg, rune(num))
+		})
+		panic(&source.RuntimeError{Message: string(msg), Plain: true})
 
 	case PrimCrash, PrimUnreachable:
 		var msg []rune

@@ -80,7 +80,7 @@ let
 
 	-- 5. Laziness -----------------------------------------------------------
 
-	fibonacci = prepend [1; 1] (zipWith add fibonacci (tail! fibonacci)),
+	fibonacci = prepend [1; 1] (zipWith add fibonacci (drop 1 fibonacci)),
 	sieve = {
 		List p rest -> List p (sieve (filter (x -> neq 0 (mod p x)) rest)),
 		Empty -> []
@@ -155,7 +155,7 @@ let report = [
 	row  "stringToUpper"      (stringToUpper "hello");
 	row  "join"               (join ", " ["one"; "two"; "three"]);
 	row  "split"              (split "," "a,b,c" > join " | ");
-	line "toNumber!"        (toNumber! "-1234");
+	line "toNumber"         (toNumber "-1234");
 	line "'hi' is a list"     "hi";
 	row  "padLeft"            (flatten [padLeft 8 (char '.') "42"; "|"]);
 

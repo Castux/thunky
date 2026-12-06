@@ -138,7 +138,7 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	c.guard(func() { c.infer(program.Body) })
 	c.resolvePending(0, true)
 	if c.Errors == 0 {
-		c.checkPartial(modules)
+		c.checkPartial(modules, program)
 	}
 	return c
 }

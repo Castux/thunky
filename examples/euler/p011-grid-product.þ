@@ -8,12 +8,14 @@
 -- O(log n) instead of O(n) down a cons list, and `getOr 0` handles the edges:
 -- a run that leaves the grid multiplies by zero and loses.
 
-import core, list, math, text, hashmap in
+import core, list, maybe, math, text, hashmap in
 
 let
+	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+
 	rows = stdin
 		> split [lf]
-		> map (line -> line > split " " > filter (isEmpty *> not) > map toNumber!)
+		> map (line -> line > split " " > filter (isEmpty *> not) > map number)
 		> filter (isEmpty *> not),
 
 	size  = length rows,

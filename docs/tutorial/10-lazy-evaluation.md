@@ -110,7 +110,7 @@ The most elegant use of laziness is a **self-referential definition**: a value t
 
 ```
 import list in
-let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail! fibonacci)) in
+let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.drop 1 fibonacci)) in
   fibonacci > list.take 10 > show
 ```
 
@@ -118,17 +118,19 @@ Output: `[1; 1; 2; 3; 5; 8; 13; 21; 34; 55]`
 
 How does this work?
 
-- `fibonacci` is defined as: `List 1 (List 1 (zipWith add fibonacci (tail fibonacci)))`.
-- The tail `zipWith add fibonacci (tail fibonacci)` is a thunk.
+- `fibonacci` is defined as: `List 1 (List 1 (zipWith add fibonacci (drop 1 fibonacci)))`.
+- The tail `zipWith add fibonacci (drop 1 fibonacci)` is a thunk.
 - When `take 1` forces the first element, it gets `1`. It's already there.
 - When `take 2` forces the second element, it gets `1`. Still already there.
-- When `take 3` forces the third element, it needs `zipWith add fibonacci (tail fibonacci)`.
+- When `take 3` forces the third element, it needs `zipWith add fibonacci (drop 1 fibonacci)`.
   - `fibonacci` is known (it's the same list). Its first element is `1`.
-  - `tail fibonacci` is the list starting at the second `1`.
+  - `drop 1 fibonacci` is the list starting at the second `1`.
   - `zipWith add` pairs them: `add 1 1 = 2`. Third element: `2`. ✓
 - And so on. Each new element is computed from the two previous ones, which have already been memoized.
 
 No recursion call stack. No recomputation. Each Fibonacci number is computed exactly once.
+
+`list.drop 1` skips the first element, and is total: on an empty list it returns the empty list. `list.tail! fibonacci` would compute the same thing, since `fibonacci` is never empty, but `tail!` crashes on the empty list, and using it would make the binding partial, to be named `fibonacci!` (Chapter 5).
 
 This pattern — using a lazy stream defined in terms of itself — is one of the signature techniques of lazy functional programming.
 
@@ -359,7 +361,7 @@ Output: `[1; 3; 9; 27; 81; 243; 729; 2187; 6561; 19683]`
 
 The n-th triangular number is `1 + 2 + ... + n`. Define the infinite list of triangular numbers using `list.zipWith add` and cumulative sums.
 
-Hint: if `nats = [1; 2; 3; 4; ...]` and `triNums = [1; 3; 6; 10; ...]`, then `triNums = List 1 (zipWith add (tail nats) triNums)`... or use `scanl`.
+Hint: if `nats = [1; 2; 3; 4; ...]` and `triNums = [1; 3; 6; 10; ...]`, then `triNums = List 1 (zipWith add (drop 1 nats) triNums)`... or use `scanl`.
 
 <details>
 <summary>Solution</summary>
@@ -383,7 +385,7 @@ Or the self-referential version:
 import list in
 let
   nats    = list.upFrom 1,
-  triNums = list.prepend [1] (list.zipWith add (list.tail! nats) triNums)
+  triNums = list.prepend [1] (list.zipWith add (list.drop 1 nats) triNums)
 in
   triNums > list.take 10 > show
 ```
@@ -458,7 +460,7 @@ Lazy stream (fast — each element computed once):
 
 ```
 import list in
-let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.tail! fibonacci)) in
+let fibonacci = list.prepend [1;1] (list.zipWith add fibonacci (list.drop 1 fibonacci)) in
   fibonacci > list.nth! 35 > show
 ```
 

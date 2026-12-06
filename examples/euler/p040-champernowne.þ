@@ -8,12 +8,15 @@
 -- produce; the largest index asked for is what makes the list that long. Naming
 -- it is what makes the seven lookups share one spine instead of rebuilding it.
 
-import list, math, text in
+import list, maybe, math, text in
 
 let
 	champernowne = upFrom 1 > flatMap string,
 
-	digitAt = i -> nth! (pred i) champernowne > digitToInt
+	digitAt = i -> nth (pred i) champernowne > {
+		Some d -> digitToInt d,
+		None -> unreachable "the constant is an infinite list"
+	}
 in
 	[1; 10; 100; 1000; 10000; 100000; 1000000]
 	> map digitAt

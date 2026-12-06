@@ -37,6 +37,12 @@ value! = {
 	None -> crash "value!: None"
 },
 
+-- orAbort message m: the value in Some x; for None, the program stops with
+-- message (abort): a handled case, for input a program validates and refuses,
+-- so the caller is not partial.
+orAbort : String -> Maybe a -> a,
+orAbort = message -> { Some x -> x, None -> abort message },
+
 -- withDefault def m: the value in Some x, or def for None
 withDefault : a -> Maybe a -> a,
 withDefault = def -> {

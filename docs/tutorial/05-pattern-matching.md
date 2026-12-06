@@ -221,7 +221,7 @@ let head! = {
 
 `crash` has type `String -> a`: it fits wherever the missing case's result would go, and like everything else it runs only if that case is reached.
 
-A function that can crash is named with a trailing `!`, like `head!`, and a module function that calls one is too: the compiler checks the mark both ways, so a `!` always means "can stop the program", and a name without one never does. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"` instead: it stops the program the same way, but does not count as a crash for the mark. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default.
+A binding that can crash is named with a trailing `!`, like `head!`, and so is any named binding — a module's or a `let`'s — that uses one: the compiler checks the mark both ways, so a `!` always means "has cases nobody handled", and a name without one never does. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default. Two other ways to stop do not count as unhandled. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"`. For a case you *handle* by stopping — input your program refuses — use `abort "message"`, which prints just the message: `text.toNumber s > orAbort "not a number"` validates a number without marking anything.
 
 ---
 

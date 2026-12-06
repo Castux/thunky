@@ -133,7 +133,7 @@ let
 				(seq (draw (sub remaining frames) previous current)
 					(seq (spin frameDelay)
 						(play (pred remaining) current rest))),
-		Empty -> crash "play: iterate never ends"
+		Empty -> unreachable "play: iterate never ends"
 	}
 
 in

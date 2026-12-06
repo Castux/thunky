@@ -180,6 +180,7 @@ directly — `{ None -> …, Some x -> … }` — or use the functions below.
 | `orElse other m` | `Maybe a -> Maybe a -> Maybe a` | `m` if it is `Some`, otherwise `other` |
 | `when cond x` | `Bool -> a -> Maybe a` | `Some x` if `cond` holds, `None` otherwise |
 | `value! m` | `Maybe a -> a` | the wrapped value; crashes on `None` |
+| `orAbort msg m` | `String -> Maybe a -> a` | the wrapped value; for `None`, stops the program with `msg` (`abort`: a handled case, so the caller is not partial) |
 | `withDefault def m` | `a -> Maybe a -> a` | the wrapped value, or `def` if `None` |
 | `fold def f m` | `b -> (a -> b) -> Maybe a -> b` | `f` applied to the wrapped value, or `def` if `None` |
 | `toList m` | `Maybe a -> List a` | `[x]` for `Some x`, `[]` for `None` |
@@ -221,6 +222,7 @@ overload them by type.
 | `toMaybe r` | `Result a e -> Maybe a` | `Some` value, or `None` (the reason is dropped) |
 | `fromMaybe e m` | `e -> Maybe a -> Result a e` | `Ok` of the value, or `Err e` for `None` |
 | `value! r` | `Result a String -> a` | the value; crashes with the reason for `Err` |
+| `orAbort r` | `Result a String -> a` | the value; for `Err`, stops the program with the reason (`abort`) |
 
 ---
 

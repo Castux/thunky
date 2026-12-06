@@ -11,7 +11,7 @@
 -- is summed and then tested for the fixed point: does the sum's own digit
 -- multiset come back to the one that produced it.
 
-import core, list, math, text in
+import core, list, maybe, math, text in
 
 let
 	digitFactorials = rangeIncl 0 9 > map (n -> if (eq n 0) 1 (factorial n)),
@@ -22,7 +22,10 @@ let
 		[[]]
 		(rangeIncl lowest 9 > flatMap (d -> multisets (pred size) d > map (prepend [d]))),
 
-	factorialSum = map (d -> nth! d digitFactorials) *> sum,
+	factorialSum = map (d -> nth d digitFactorials > {
+		Some f -> f,
+		None -> unreachable "a digit is 0 to 9"
+	}) *> sum,
 
 	-- A multiset qualifies when the sum it produces is itself made of those
 	-- digits. Single-digit sums are excluded by the problem statement.

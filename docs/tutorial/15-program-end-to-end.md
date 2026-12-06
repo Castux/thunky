@@ -60,9 +60,10 @@ There is nothing to implement. `List x stack` *is* the push, and `show` renders 
 import core, list, maybe in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   }
 in
   show [apply "-" [2; 10], apply "/" [4; 20], apply "+" [4; 3; 99]]
@@ -72,11 +73,11 @@ Output: `[[8], [5], [7; 99]]`
 
 Three things are worth slowing down for.
 
-**The operators are a table.** `operators` is an association list from operator string to function — a list of `[String, Number -> Number -> Number]` pairs — and `lookup tok operators` finds the function for a token: `Some f`, or `None` for a token it does not know, which `maybe.value` turns into a crash. Patterns cannot be strings, so a string is dispatched on by comparing it, and `lookup` does the comparing (with `equal`) for you. There is no `if` chain and no equality test written by hand. Adding an operator means adding an entry.
+**The operators are a table.** `operators` is an association list from operator string to function — a list of `[String, Number -> Number -> Number]` pairs — and `lookup tok operators` finds the function for a token: `Some f`, or `None` for a token it does not know. `operator` takes the function out with `maybe.orAbort`, which stops the program with `unknown operator: …` on a `None`. Patterns cannot be strings, so a string is dispatched on by comparing it, and `lookup` does the comparing (with `equal`) for you. There is no `if` chain and no equality test written by hand. Adding an operator means adding an entry.
 
 **The subtraction and division entries are the ones to get right.** Thunky's arithmetic is threshold-first: `sub a b` is `b - a`, and `fdiv a b` is `b / a`. The operands come off the stack in reverse — for `10 2 -` the pattern binds `b = 2` (pushed last, on top) and `a = 10` — and the operator is called as `f a b`. We want `a - b = 8`, and `sub a b` would be `2 - 10`. `flip sub a b` is `sub b a`, which reads as "subtract `b`, from `a`" and evaluates to `10 - 2 = 8`. Likewise `20 4 /` wants `a / b = 5`, which is `flip fdiv a b`. The two reversals — stack order *and* threshold-first order — cancel only through the `flip`. `add` and `mul` are commutative so they hide the issue; `-` and `/` do not. Test them.
 
-**The pop is total.** `List b (List a rest)` matches a stack of at least two values. A match must cover every value of its type, so the compiler insists on the other case too — a stack with fewer than two values — and `crash "stack underflow"` is the honest answer to it: a malformed expression stops with that message rather than computing something.
+**The pop is total.** `List b (List a rest)` matches a stack of at least two values. A match must cover every value of its type, so the compiler insists on the other case too — a stack with fewer than two values — and `abort "stack underflow"` is the honest answer to it: a malformed expression stops with that message rather than computing something. It is `abort`, not `crash`, because the case is handled — by refusing the input — so neither `apply` nor `operator` carries a `!` (Chapter 5). Written with `crash`, or with `maybe.value!` instead of `orAbort`, they would have to be named `apply!` and `operator!`, and every binding that uses them would inherit the mark.
 
 ---
 
@@ -90,19 +91,21 @@ Three things are worth slowing down for.
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack)
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack)
 in
   show (foldl step [] (list.split " " "3 4 + 2 *"))
 ```
 
 Output: `[14]`
 
-The step function branches on the classification with `if`: a number token is pushed, anything else is applied as an operator. The two branches are lazy arguments of an ordinary function, so only the chosen one is evaluated.
+The step function branches on the classification with `if`: a number token is pushed, anything else is applied as an operator. `number` converts a token the way `operator` looks one up: `text.toNumber` returns a `Maybe`, and `orAbort` refuses what is not a number. The two branches are lazy arguments of an ordinary function, so only the chosen one is evaluated.
 
 Note the argument order: `step = stack -> tok -> …`, accumulator first. That is the order `foldl` calls it in.
 
@@ -114,19 +117,21 @@ Note the argument order: `step = stack -> tok -> …`, accumulator first. That i
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head!
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+  rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
 in show [rpn "3 4 +", rpn "3 4 + 2 *", rpn "10 2 -", rpn "20 4 /"]
 ```
 
 Output: `[7, 14, 8, 5]`
 
-`rpn` is one pipeline: split into tokens, fold them into a stack, take the head. If the expression was well formed the final stack holds exactly one value, and `list.head` is the answer.
+`rpn` is one pipeline: split into tokens, fold them into a stack, take the head. If the expression was well formed the final stack holds exactly one value, and its head is the answer; `orAbort` refuses an expression that leaves nothing on the stack.
 
 ---
 
@@ -138,12 +143,14 @@ Swap `foldl` for `scanl` and you get every intermediate accumulator instead of j
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack)
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack)
 in
   show (scanl step [] (list.split " " "3 4 + 2 *"))
 ```
@@ -156,23 +163,25 @@ Empty stack, push 3, push 4, add, push 2, multiply. Because `scanl` is lazy it c
 
 ## A tokeniser that survives real input
 
-Here is the bite promised in step 2. `list.split " "` splits on *every* separator occurrence, so a double space produces an empty token, and an empty token classifies as a number. `text.toNumber!` refuses it — the empty string is not a number — so the calculator stops:
+Here is the bite promised in step 2. `list.split " "` splits on *every* separator occurrence, so a double space produces an empty token, and an empty token classifies as a number. `number` refuses it — the empty string is not a number — so the calculator stops:
 
 ```
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head!
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+  rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
 in show [allMatch text.isDigit "", text.toNumber "", list.split " " "3  4 +"]
 ```
 
-Output: `[True, None, [[51]; []; [52]; [43]]]` — and `rpn "3  4 +"` stops with `toNumber!: not a number: ` (the empty token).
+Output: `[True, None, [[51]; []; [52]; [43]]]` — and `rpn "3  4 +"` stops with `not a number: ` (the empty token).
 
 An error at least, not a wrong answer: a parser that read `""` as `0` would have pushed a phantom zero and answered `4`. But `3  4 +` is a reasonable thing to type.
 
@@ -182,14 +191,16 @@ The fix is a tokeniser that splits on *runs* of whitespace and drops empties. `l
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
   tokens = s -> s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)),
-  rpn    = s -> s > tokens > foldl step [] > head!
+  rpn    = s -> s > tokens > foldl step [] > head > maybe.orAbort "empty expression"
 in show [rpn "3  4 +", rpn "  10 2 -  ", rpn "3 4 + 2 *"]
 ```
 
@@ -258,13 +269,15 @@ Put the two halves together and the RPN evaluator becomes a Unix filter: one exp
 import core, list, maybe, text in
 let
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
-  rpn   = s -> s > list.split " " > foldl step [] > head!,
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+  rpn   = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression",
   lines = stdin > list.split [text.lf] > filter (l -> gt 0 (length l))
 in
   lines > map (l -> flatten [l; " = "; string (rpn l)]) > map write > eval
@@ -323,9 +336,9 @@ import list, text, rpn in
 
 let
   lines  = stdin > list.split [text.lf] > filter (l -> gt 0 (length l)),
-  render = line -> flatten [line; " = "; string (rpn.evalLine! line)]
+  render! = line -> flatten [line; " = "; string (rpn.evalLine! line)]
 in
-  lines > map render > map write > eval
+  lines > map render! > map write > eval
 ```
 
 ```sh
@@ -343,7 +356,7 @@ Five things about this split are worth noting.
 
 **The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers.
 
-**The `!` says the module can crash.** `apply!` crashes on a stack underflow and on an unknown operator (through `maybe.value!`), `step!` calls it, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each: a module binding that can reach `crash` is named with a `!`, so `main.þ` cannot call `rpn.evalLine!` without seeing that it may stop the program. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
+**The `!` says the module can crash.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` crashes on a stack underflow and on an unknown operator (through `maybe.value!`), `step!` calls it and `text.toNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
 
 **The entry point is named `evalLine!`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
 
@@ -414,13 +427,15 @@ let
     ["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv];
     ["^", flip pow]; ["%", flip mod]
   ],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (text.toNumber! tok) stack) (apply tok stack),
-  rpn = s -> s > list.split " " > foldl step [] > head!
+    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+  rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
 in
   show [rpn "2 10 ^", rpn "17 5 %", rpn "3 4 + 2 ^", rpn "2 3 ^ 5 %"]
 ```
@@ -435,7 +450,7 @@ Adding an operator is adding an entry to the table; nothing else in the program 
 
 ### Exercise 15.2 — Reject bad input
 
-`rpn "3 4 + +"` crashes with `stack underflow`, `rpn "3 4 x"` crashes in `maybe.value!`, and `rpn "3 4"` quietly returns the wrong element. Write `rpnSafe` that returns `Some v` for a well-formed expression and `None` otherwise, *without* evaluating the bad ones.
+`rpn "3 4 + +"` stops with `stack underflow`, `rpn "3 4 x"` with `unknown operator: x`, and `rpn "3 4"` quietly returns the wrong element. Write `rpnSafe` that returns `Some v` for a well-formed expression and `None` otherwise, *without* evaluating the bad ones.
 
 An expression is well formed when every token is a number or a known operator, and the stack depth — which rises by one per number and falls by one per operator — is at least 1 after every token and exactly 1 at the end. `scanl` gives you the depth after each token in one pass.
 
@@ -449,30 +464,32 @@ let
   known    = tok -> or (isNumber tok) (maybe.isSome (lookup tok operators)),
 
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operator = tok -> lookup tok operators > maybe.orAbort (prepend "unknown operator: " tok),
   apply = tok -> {
-    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-    _ -> crash "stack underflow"
+    List b (List a rest) -> List (operator tok a b) rest,
+    _ -> abort "stack underflow"
   },
+  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (isNumber tok) (List (text.toNumber! tok) stack) (apply tok stack),
+    if (isNumber tok) (List (number tok) stack) (apply tok stack),
 
   valid = toks ->
     let depths = scanl (d -> tok -> if (isNumber tok) (add 1 d) (sub 1 d)) 0 toks in
       and (allMatch known toks)
-        (and (tail! depths > allMatch (gte 1)) (eq 1 (last! depths))),
+        (and (drop 1 depths > allMatch (gte 1)) (equal (Some 1) (last depths))),
 
   rpnSafe = s ->
     let toks = s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)) in
-      maybe.when (and (gt 0 (length toks)) (valid toks)) (foldl step [] toks > head!)
+      maybe.when (valid toks) (foldl step [] toks) > maybe.andThen head
 in
   show [rpnSafe "10 2 - 3 *", rpnSafe "3 4 + +", rpnSafe "3 4", rpnSafe "3 4 x", rpnSafe ""]
 ```
 
 Output: `[Some 24, None, None, None, None]`
 
-`scanl` returns the initial `0` followed by the depth after each token, so `tail depths` is the depths that must all be `≥ 1` (`gte 1 d` is `d >= 1`) and `last depths` is the final depth. `3 4 + +` gives depths `[0; 1; 2; 1; 0]` — the trailing `0` fails; `3 4` gives `[0; 1; 2]` — the last is `2`, not `1`.
+`scanl` returns the initial `0` followed by the depth after each token, so `drop 1 depths` is the depths that must all be `≥ 1` (`gte 1 d` is `d >= 1`) and `last depths` is the final depth, as a `Maybe`. `3 4 + +` gives depths `[0; 1; 2; 1; 0]` — the trailing `0` fails; `3 4` gives `[0; 1; 2]` — the last is `2`, not `1`; the empty expression gives `[0]`.
 
-The evaluation never happens for a rejected expression: `maybe.when` is an ordinary function, and for a false condition its value argument is a thunk that is simply never forced. Laziness is doing the guarding.
+The evaluation never happens for a rejected expression: `maybe.when` is an ordinary function, and for a false condition its value argument is a thunk that is simply never forced. Laziness is doing the guarding: the `abort`s in `operator`, `apply` and `number` are never reached. `maybe.andThen head` takes the one value off the final stack, without a `head!` that would make `rpnSafe` partial.
 
 </details>
 
@@ -492,13 +509,13 @@ Use `hashmap` for the tally and `foldlStrict` for the fold, as Chapter 11 recomm
 <summary>Solution</summary>
 
 ```
-import core, list, text, hashmap in
+import core, list, maybe, text, hashmap in
 let
   rows = ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"],
 
   parse = row -> list.split "," row > {
-    List r (List a Empty) -> [r, text.toNumber! a],
-    _ -> crash (prepend "bad record: " row)
+    [r; a] -> [r, text.toNumber a > maybe.orAbort (prepend "bad amount: " row)],
+    _ -> abort (prepend "bad record: " row)
   },
 
   totals = rows
@@ -523,7 +540,7 @@ north     165
 south      95
 ```
 
-Watch the two shapes. `parse` matches the *list* `list.split` returns with `List r (List a Empty)` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.keyValues` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does.
+Watch the two shapes. `parse` matches the *list* `list.split` returns with the list pattern `[r; a]` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.toList` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does: it is refused with `abort`, and so is an amount that `text.toNumber` cannot read.
 
 `hashmap.updateOr r (add a) a m` adds `a` to the running total for `r`, or inserts `a` if this is the first record for that region. The `eval` inside the step function forces the accumulated total, not just the map spine — without it you build a chain of unforced `add` thunks, which is the leak `examples/random-chisquare.þ` documents at length.
 

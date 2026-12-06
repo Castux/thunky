@@ -738,13 +738,15 @@ so a JSON document is ordinary Thunky data you can pattern-match on, and a match
 that forgets a case does not compile. `get`, `at` and `path` reach into it
 without matching by hand; a `path` is a list of steps, `Key "name"` or
 `Index 1`. `parse` returns a `Result`: the document, or the offset and the reason
-of the first error; `parse!` is the same for input you trust. The accessors
-return `Maybe` values, since a key may be missing, which is why `maybe.value!`
-appears twice here.
+of the first error; `parse!` is the same for input you trust. Here
+`result.orAbort` takes the document out of the `Result`, or stops the program
+with the reason, which keeps `doc` free of a `!` (a binding that uses `parse!`
+must carry one). The accessors return `Maybe` values, since a key may be
+missing, which is why `maybe.value!` appears twice here.
 
 ```
-import maybe, json, text in
-let doc = json.parse! '{"name": "Ada", "scores": [7, 9, 8]}' in
+import maybe, result, json, text in
+let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > result.orAbort in
 [
   json.path [Key "name"] doc > maybe.value! > json.stringify;              -- "Ada"
   json.path [Key "scores"; Index 1] doc > maybe.value! > json.stringify    -- 9
@@ -765,8 +767,8 @@ The full interface of all three is in
 |--------|-----------------|
 | `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix`, `Ordering`, `compare` |
 | `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, `divMod`, `isqrt`, rounding |
-| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `withDefault`, `fold`, `value!`, `orElse`, `when` |
-| `result` | Outcomes with a reason: `Ok`, `Err`, `fmap`, `andThen`, `withDefault`, `fold`, `toMaybe` |
+| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `withDefault`, `fold`, `value!`, `orAbort`, `orElse`, `when` |
+| `result` | Outcomes with a reason: `Ok`, `Err`, `fmap`, `andThen`, `withDefault`, `fold`, `toMaybe`, `orAbort` |
 | `list` | Complete list library: construction, higher-order, folding, slicing, sorting, infinite lists |
 | `text` | Strings: `char`, constants, formatting, classification, `toNumber`, `compare`, `sort` |
 | `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `union` |

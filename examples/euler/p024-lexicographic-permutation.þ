@@ -7,7 +7,7 @@
 -- left, each choice of leading digit accounts for (n-1)! permutations, so the
 -- quotient picks the digit and the remainder is the index into what remains.
 
-import list, math, text in
+import list, maybe, math, text in
 
 let
 	choose = index -> digits -> digits > {
@@ -16,7 +16,10 @@ let
 			block     = factorial (pred (length digits)),
 			position  = div block index
 		in
-			List (nth! position digits) (choose (mod block index) (removeAt position digits))
+			nth position digits > {
+				Some d -> List d (choose (mod block index) (removeAt position digits)),
+				None -> unreachable "an index below n! picks one of the n digits left"
+			}
 	}
 in
 	choose 999999 (rangeIncl 0 9) > map intToDigit > write

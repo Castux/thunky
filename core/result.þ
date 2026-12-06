@@ -43,6 +43,11 @@ toMaybe = { Ok x -> Some x, Err _ -> None },
 fromMaybe : e -> Maybe a -> Result a e,
 fromMaybe = e -> { Some x -> Ok x, None -> Err e },
 
+-- orAbort r: the value of Ok; for Err, the program stops with the reason
+-- (abort): a handled case, so the caller is not partial
+orAbort : Result a String -> a,
+orAbort = { Ok x -> x, Err e -> abort e },
+
 -- value! r: the value of Ok; crashes with the reason for Err
 value! : Result a String -> a,
 value! = { Ok x -> x, Err e -> crash e }

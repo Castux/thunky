@@ -6,5 +6,5 @@ let
   type Stream a = Cons a (Stream a),
   nats = n -> Cons n (nats (add 1 n)),
   takeS = { 0 -> _ -> [], n -> { Cons x rest -> List x (takeS (sub 1 n) rest) } },
-  boom = Some (crash "never forced")
-in show [takeS 5 (nats 0), isSome boom]
+  boom! = Some (crash "never forced")
+in show [takeS 5 (nats 0), isSome boom!]

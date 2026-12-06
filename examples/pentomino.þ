@@ -56,9 +56,10 @@ let
 
   -- Normalize a shape: translate it to the origin and sort its cells by
   -- [column, row], so equal shapes are structurally equal and deduplicable.
+  -- (The empty shape has no minimum; it normalizes to itself.)
   norm = cells -> let
-      minX = cells > map first > minimum!,
-      minY = cells > map second > minimum!
+      minX = cells > map first > minimumOr 0,
+      minY = cells > map second > minimumOr 0
     in
       cells > map ([x, y] -> [sub minX x, sub minY y]) > sortBy comparePair,
 
@@ -89,24 +90,26 @@ let
   cellInBoard = [dx, dy] -> and (gte 0 dy) (lte 2 dy),
 
   -- placementFor r cells: the column masks for a shape anchored at row r, or
-  -- None if the shape would leave the board.  The anchor is the first cell of
+  -- None if the shape would leave the board (or is empty, with no anchor).
+  -- The anchor is the first cell of
   -- the normalized shape: cells are sorted by [column, row], so every other
   -- cell is in a later column or lower in the same column.  Placing the anchor
   -- on the first free cell therefore puts the whole piece at that column or to
   -- its right, on free rows of the anchor column; this holds for any shape
   -- height, and only the rows need checking.
-  placementFor = r -> cells -> let
-      anchor  = head! cells,
-      anchorX = first anchor,
-      anchorY = second anchor,
-      positions = cells
-        > map ([x, y] -> [sub anchorX x, sub anchorY y > add r])
-    in
-      maybe.when (positions > allMatch cellInBoard) (masksOf positions),
+  placementFor = r -> cells -> cells > {
+    Empty -> None,
+    List [anchorX, anchorY] _ -> let
+        positions = cells
+          > map ([x, y] -> [sub anchorX x, sub anchorY y > add r])
+      in
+        maybe.when (positions > allMatch cellInBoard) (masksOf positions)
+  },
 
   -- masksOf positions: one 3-bit mask per column from 0 to the rightmost
-  -- column, with bit dy set when positions contains [dx, dy].
-  masksOf = positions -> let maxDx = positions > map first > maximum! in
+  -- column, with bit dy set when positions contains [dx, dy] (none for no
+  -- positions).
+  masksOf = positions -> let maxDx = positions > map first > maximumOr (negate 1) in
     rangeIncl 0 maxDx
     > map (dx ->
         positions
@@ -121,9 +124,9 @@ let
   -- Each entry is [letter, placements by anchor row].  F is first in basePieces,
   -- so its orientations are restricted to the two symmetry representatives; the
   -- others keep all of their orientations.
-  pieceEntries = basePieces > mapIndex (i -> cells ->
+  pieceEntries = zip pieceLetters basePieces > mapIndex (i -> [letter, cells] ->
       let shapes = if (eq 0 i) (fRepresentatives cells) (symmetries cells) in
-        [nth! i pieceLetters, placements shapes]),
+        [letter, placements shapes]),
 
   -- conflict a b: 1 when the 3-bit masks a and b share a set bit.
   conflictTable = [
@@ -136,7 +139,8 @@ let
     [0;0;1;1;1;1;1;1];
     [0;1;1;1;1;1;1;1]
   ],
-  conflict = a -> b -> conflictTable > nth! a > nth! b,
+  -- Masks are 3-bit, so both indices are in range and the defaults are unused.
+  conflict = a -> b -> conflictTable > nthOr [] a > nthOr 0 b,
 
   -- place masks cols: check the columns the piece would occupy and, if they are
   -- all free and inside the board, return the updated board.  A passing
@@ -155,7 +159,7 @@ let
   -- mask 7 is skipped by solve).
   firstFreeRow = {
     0 -> 0, 2 -> 0, 4 -> 0, 6 -> 0, 1 -> 1, 5 -> 1, 3 -> 2,
-    _ -> crash "firstFreeRow: not a free column mask"
+    _ -> unreachable "firstFreeRow: masks are 3-bit, and solve skips the full mask 7"
   },
 
   -- pickEach xs: every [x, rest] with x an element of xs and rest the other
@@ -178,7 +182,7 @@ let
         pickEach remaining
         > flatMap ([[letter, byRow], restPieces] ->
             byRow
-            > nth! r
+            > nthOr [] r                  -- r is 0, 1 or 2: always in range
             > flatMap (masks ->
                 place masks cols
                 > maybe.fold [] (updatedCols ->
