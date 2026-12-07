@@ -172,7 +172,8 @@ func (c *Checker) expandAlias(a *syntax.AliasDecl, args []Type, use source.Sourc
 	for i, p := range a.Params {
 		params[p.Value] = args[i]
 	}
-	return c.convert(a.Type, &varMode{params: params, what: "alias " + a.Name.Value})
+	body := c.convert(a.Type, &varMode{params: params, what: "alias " + a.Name.Value})
+	return &TAlias{Decl: a, Args: args, Body: body}
 }
 
 // scopedVar finds a signature variable in scope (signature variables scope

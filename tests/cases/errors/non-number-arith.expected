@@ -1,6 +1,7 @@
 tests/cases/errors/non-number-arith.þ:2:7: type mismatch in argument 2 of add
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 add 1 'x' > eval
       ^^^
 Type checker found 1 error

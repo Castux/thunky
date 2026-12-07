@@ -4,4 +4,4 @@ tests/cases/types/inference-basics.þ:7:3: mapPair : (a -> b) -> [a, a] -> [b, b
 tests/cases/types/inference-basics.þ:8:3: len : List a -> Number
 tests/cases/types/inference-basics.þ:9:3: pick : Number -> Bool -> Number
 tests/cases/types/inference-basics.þ:10:3: nums : List [Number, Number]
-tests/cases/types/inference-basics.þ:11:3: strs : List [List Number, List Number]
+tests/cases/types/inference-basics.þ:11:3: strs : List [String, String]

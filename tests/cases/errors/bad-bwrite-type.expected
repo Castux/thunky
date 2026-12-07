@@ -1,6 +1,7 @@
 tests/cases/errors/bad-bwrite-type.þ:2:18: type mismatch in list element (the elements before it decide the list's type)
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 bwrite [72; 105; 'z']
                  ^^^
 Type checker found 1 error

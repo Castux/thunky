@@ -281,7 +281,7 @@ func (c *Checker) matchSignature(b *syntax.Binding, expected, actual Type) {
 		p.reserve(actual)
 		exp, act := p.typ(expected, 0), p.typ(actual, 0)
 		msg := fmt.Sprintf("%s does not match its signature\n  signature:  %s\n  definition: %s", b.Name.Value, exp, act)
-		msg += c.detail(p, err, exp, act)
+		msg += c.detail(p, err, exp, act) + p.aliasNotes()
 		c.fail(syntax.NodePos(b.Expression), msg)
 	}
 }
@@ -295,7 +295,7 @@ func (c *Checker) unifyAt(pos source.SourcePos, expected, actual Type, what stri
 		p.reserve(actual)
 		exp, act := p.typ(expected, 0), p.typ(actual, 0)
 		msg := fmt.Sprintf("type mismatch in %s\n  expected: %s\n  found:    %s", what, exp, act)
-		msg += c.detail(p, err, exp, act)
+		msg += c.detail(p, err, exp, act) + p.aliasNotes()
 		c.fail(pos, msg)
 	}
 }
@@ -308,11 +308,11 @@ func (c *Checker) detail(p *printer, err *unifyError, exp, act string) string {
 	case "escape":
 		return fmt.Sprintf("\n  (type variable %s of a signature would escape its scope)", p.typ(err.b, 0))
 	}
-	a, b := prune(err.a), prune(err.b)
-	if v, ok := a.(*TVar); ok && v.Rigid {
+	a, b := pruneVars(err.a), pruneVars(err.b)
+	if v, ok := prune(a).(*TVar); ok && v.Rigid {
 		return fmt.Sprintf("\n  (%s is a variable of the signature: the definition must work for every %s, not only %s)", v.Name, v.Name, p.typ(b, 0))
 	}
-	if v, ok := b.(*TVar); ok && v.Rigid {
+	if v, ok := prune(b).(*TVar); ok && v.Rigid {
 		return fmt.Sprintf("\n  (%s is a variable of the signature: the definition must work for every %s, not only %s)", v.Name, v.Name, p.typ(a, 0))
 	}
 	x, y := p.typ(a, 0), p.typ(b, 0)
@@ -330,7 +330,11 @@ func (c *Checker) infer(expr syntax.Expression) Type {
 		return numberType
 
 	case *syntax.StringLiteral:
-		return &TCon{Decl: c.res.List, Args: []Type{numberType}}
+		t := Type(&TCon{Decl: c.res.List, Args: []Type{numberType}})
+		if c.res.String != nil {
+			t = &TAlias{Decl: c.res.String, Body: t}
+		}
+		return t
 
 	case *syntax.Name:
 		if facts, ok := c.res.Overloads[e]; ok {
@@ -541,9 +545,9 @@ func (c *Checker) apply(fn Type, head syntax.Expression, headType Type, index in
 		p := newPrinter()
 		p.reserve(headType)
 		if index > 1 {
-			c.fail(argPos, fmt.Sprintf("%s is applied to too many arguments\n  its type: %s", describe(head), p.typ(headType, 0)))
+			c.fail(argPos, fmt.Sprintf("%s is applied to too many arguments\n  its type: %s%s", describe(head), p.typ(headType, 0), p.aliasNotes()))
 		}
-		c.fail(argPos, fmt.Sprintf("%s is not a function\n  its type: %s", describe(head), p.typ(headType, 0)))
+		c.fail(argPos, fmt.Sprintf("%s is not a function\n  its type: %s%s", describe(head), p.typ(headType, 0), p.aliasNotes()))
 	}
 	what := fmt.Sprintf("argument %d of %s", index, describe(head))
 	if piped {

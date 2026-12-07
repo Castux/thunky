@@ -71,6 +71,10 @@ type Resolution struct {
 	List                *TypeDecl
 	ListCons, ListEmpty *Ctor
 
+	// String is builtin.String, the alias string literals are typed with so
+	// that messages name it; nil if the builtin module does not declare it.
+	String *AliasDecl
+
 	// Builtins maps each primitive's name to its signature in the builtin
 	// module.
 	Builtins map[string]*Signature
@@ -490,6 +494,11 @@ func (r *Resolver) loadBuiltinModule() bool {
 			len(t.Ctors[0].Fields) == 0 && len(t.Ctors[1].Fields) == 2:
 			r.res.List = t
 			r.res.ListEmpty, r.res.ListCons = t.Ctors[0], t.Ctors[1]
+		}
+	}
+	for _, a := range mod.Aliases {
+		if a.Name.Value == "String" && len(a.Params) == 0 {
+			r.res.String = a
 		}
 	}
 	if r.res.Bool == nil || r.res.List == nil {

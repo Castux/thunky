@@ -1,7 +1,8 @@
 tests/cases/type-errors/argument-mismatch.þ:4:13: type mismatch in argument 2 of map
   expected: List Number
-  found:    List (List Number)
-  (Number does not match List Number)
+  found:    List String
+  (Number does not match String)
+  (String = List Number)
 map (add 1) ["a"; "b"] > show
             ^^^^^^^^^^
 Type checker found 1 error

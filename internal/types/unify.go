@@ -20,21 +20,22 @@ func (c *Checker) newRigid(name string) *TVar {
 // unify makes a and b equal, binding flexible variables. a is the expected
 // type and b the actual one; the order only matters for error messages.
 func (c *Checker) unify(a, b Type) *unifyError {
+	a0, b0 := pruneVars(a), pruneVars(b) // aliases kept for the message
 	a, b = prune(a), prune(b)
 	if a == b {
 		return nil
 	}
 	if v, ok := a.(*TVar); ok && !v.Rigid {
-		return c.bind(v, b)
+		return c.bind(v, b0)
 	}
 	if v, ok := b.(*TVar); ok && !v.Rigid {
-		return c.bind(v, a)
+		return c.bind(v, a0)
 	}
 	switch x := a.(type) {
 	case *TCon:
 		y, ok := b.(*TCon)
 		if !ok || x.Decl != y.Decl || len(x.Args) != len(y.Args) {
-			return &unifyError{a: a, b: b}
+			return &unifyError{a: a0, b: b0}
 		}
 		for i := range x.Args {
 			if err := c.unify(x.Args[i], y.Args[i]); err != nil {
@@ -45,7 +46,7 @@ func (c *Checker) unify(a, b Type) *unifyError {
 	case *TFun:
 		y, ok := b.(*TFun)
 		if !ok {
-			return &unifyError{a: a, b: b}
+			return &unifyError{a: a0, b: b0}
 		}
 		if err := c.unify(x.From, y.From); err != nil {
 			return err
@@ -54,7 +55,7 @@ func (c *Checker) unify(a, b Type) *unifyError {
 	case *TTuple:
 		y, ok := b.(*TTuple)
 		if !ok || len(x.Elems) != len(y.Elems) {
-			return &unifyError{a: a, b: b}
+			return &unifyError{a: a0, b: b0}
 		}
 		for i := range x.Elems {
 			if err := c.unify(x.Elems[i], y.Elems[i]); err != nil {
@@ -64,7 +65,7 @@ func (c *Checker) unify(a, b Type) *unifyError {
 		return nil
 	}
 	// Two distinct rigid variables, or a rigid variable against a concrete type.
-	return &unifyError{a: a, b: b}
+	return &unifyError{a: a0, b: b0}
 }
 
 // bind binds flexible variable v to t, after the occurs check, lowering the
@@ -155,7 +156,13 @@ func (c *Checker) instantiateRigid(s *Scheme) (Type, map[string]*TVar) {
 }
 
 func subst(t Type, vars []Type) Type {
-	switch x := prune(t).(type) {
+	switch x := pruneVars(t).(type) {
+	case *TAlias:
+		args := make([]Type, len(x.Args))
+		for i, a := range x.Args {
+			args[i] = subst(a, vars)
+		}
+		return &TAlias{Decl: x.Decl, Args: args, Body: subst(x.Body, vars)}
 	case *TGen:
 		return vars[x.Index]
 	case *TCon:
@@ -187,7 +194,13 @@ func (c *Checker) generalize(t Type) *Scheme {
 	index := make(map[*TVar]int)
 	var walk func(Type) Type
 	walk = func(t Type) Type {
-		switch x := prune(t).(type) {
+		switch x := pruneVars(t).(type) {
+		case *TAlias:
+			args := make([]Type, len(x.Args))
+			for i, a := range x.Args {
+				args[i] = walk(a)
+			}
+			return &TAlias{Decl: x.Decl, Args: args, Body: walk(x.Body)}
 		case *TVar:
 			if x.Level <= c.level {
 				return x

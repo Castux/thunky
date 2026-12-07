@@ -1,6 +1,7 @@
 tests/cases/errors/bad-write.þ:2:18: type mismatch in list element (the elements before it decide the list's type)
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 write [104; 105; 'z']
                  ^^^
 Type checker found 1 error

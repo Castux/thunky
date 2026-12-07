@@ -116,8 +116,12 @@ func (c *Checker) resolvePending(start int, final bool) {
 			switch len(fit) {
 			case 0:
 				p.done = true
-				c.report(p.pos, fmt.Sprintf("no %s fits here\n  needed:  %s\n  candidates:\n%s",
-					p.name, TypeString(p.t), listCandidates(p.cands)))
+				need := newPrinter()
+				need.reserve(p.t)
+				needed := need.typ(p.t, 0)
+				lines, notes := listCandidates(need, p.cands)
+				c.report(p.pos, fmt.Sprintf("no %s fits here\n  needed:  %s\n  candidates:\n%s%s",
+					p.name, needed, lines, notes))
 			case 1:
 				p.done = true
 				progress = true
@@ -138,8 +142,9 @@ func (c *Checker) resolvePending(start int, final bool) {
 					fit = append(fit, cand)
 				}
 			}
-			c.report(p.pos, fmt.Sprintf("%s is ambiguous here: %d candidates fit\n%s\n  (qualify it, or add a signature that decides)",
-				p.name, len(fit), listCandidates(fit)))
+			lines, notes := listCandidates(newPrinter(), fit)
+			c.report(p.pos, fmt.Sprintf("%s is ambiguous here: %d candidates fit\n%s\n  (qualify it, or add a signature that decides)%s",
+				p.name, len(fit), lines, notes))
 		}
 	}
 	kept := c.pending[:start]
@@ -210,10 +215,21 @@ func (c *Checker) patternsChosen(lam *syntax.Lambda) bool {
 	return ok
 }
 
-func listCandidates(cands []candidate) string {
+// listCandidates prints the candidates one per line, each with its own
+// variable names, then the definitions of the aliases they and the needed
+// type (printed by need) show, apart.
+func listCandidates(need *printer, cands []candidate) (string, string) {
 	lines := make([]string, len(cands))
+	notes := need
 	for i, cand := range cands {
-		lines[i] = "    " + cand.label + " : " + SchemeString(cand.scheme)
+		p := newPrinter()
+		lines[i] = "    " + cand.label + " : " + p.scheme(cand.scheme)
+		for _, a := range p.aliases {
+			if !notes.aliasShown[a] {
+				notes.aliasShown[a] = true
+				notes.aliases = append(notes.aliases, a)
+			}
+		}
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), notes.aliasNotes()
 }

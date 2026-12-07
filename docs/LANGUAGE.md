@@ -403,6 +403,13 @@ a one-constructor type. Every variable on the right must be a parameter on the
 left; a recursive alias is an error (declare a type instead). A named type
 must be applied to exactly its parameters; there are no higher kinds.
 
+An alias is transparent to the checker, but messages and `--dump-types` name a
+type as it was written where it came from: a signature's `Vector` prints as
+`Vector`, a string literal as `String`, and a variable shows the alias of the
+type it was inferred from. An error message ends with the definition of each
+alias it shows, `(Vector = List Number)`. Two aliases of one type are not told
+apart: a `Vector` passed where a `String` is expected is accepted.
+
 ### Constructors
 
 Each constructor is a curried function of its fields, or a plain value when it

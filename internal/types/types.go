@@ -55,11 +55,21 @@ type TTuple struct{ Elems []Type }
 // TGen is the i-th quantified variable of the Scheme it appears in.
 type TGen struct{ Index int }
 
+// TAlias is an alias applied to its arguments, kept around its expansion Body
+// only for printing: prune sees through it, so it is invisible to unification
+// and to every other traversal. Messages name the type as it was written.
+type TAlias struct {
+	Decl *syntax.AliasDecl
+	Args []Type
+	Body Type
+}
+
 func (*TVar) isType()   {}
 func (*TCon) isType()   {}
 func (*TFun) isType()   {}
 func (*TTuple) isType() {}
 func (*TGen) isType()   {}
+func (*TAlias) isType() {}
 
 // A Scheme is a type quantified over N variables, ∀ t0 … tN-1. Body. Names
 // holds a preferred display name for each (a signature's own names), or "".
@@ -78,6 +88,10 @@ var noCompress int
 
 func prune(t Type) Type {
 	for {
+		if a, ok := t.(*TAlias); ok {
+			t = a.Body
+			continue
+		}
 		v, ok := t.(*TVar)
 		if !ok || v.Link == nil {
 			return t
@@ -85,6 +99,18 @@ func prune(t Type) Type {
 		// Path compression.
 		if w, ok := v.Link.(*TVar); ok && w.Link != nil && noCompress == 0 {
 			v.Link = w.Link
+		}
+		t = v.Link
+	}
+}
+
+// pruneVars follows variable links only, stopping at an alias: the view of
+// the printer and of the functions that rebuild types (subst, generalize).
+func pruneVars(t Type) Type {
+	for {
+		v, ok := t.(*TVar)
+		if !ok || v.Link == nil {
+			return t
 		}
 		t = v.Link
 	}
@@ -106,11 +132,17 @@ type printer struct {
 	// their declaration's position: T@line:col.
 	declOf    map[string]*syntax.TypeDecl
 	ambiguous map[*syntax.TypeDecl]bool
+
+	// The aliases printed so far, in order, for the reminder of their
+	// definitions (aliasNotes).
+	aliases    []*syntax.AliasDecl
+	aliasShown map[*syntax.AliasDecl]bool
 }
 
 func newPrinter() *printer {
 	return &printer{names: make(map[*TVar]string), used: make(map[string]bool),
-		declOf: make(map[string]*syntax.TypeDecl), ambiguous: make(map[*syntax.TypeDecl]bool)}
+		declOf: make(map[string]*syntax.TypeDecl), ambiguous: make(map[*syntax.TypeDecl]bool),
+		aliasShown: make(map[*syntax.AliasDecl]bool)}
 }
 
 func (p *printer) typeName(d *syntax.TypeDecl) string {
@@ -142,7 +174,12 @@ func (p *printer) fresh() string {
 // reserve marks the rigid variables' names in t as taken, so that a flexible
 // variable is never printed under the name of a rigid one.
 func (p *printer) reserve(t Type) {
-	switch x := prune(t).(type) {
+	switch x := pruneVars(t).(type) {
+	case *TAlias:
+		for _, a := range x.Args {
+			p.reserve(a)
+		}
+		p.reserve(x.Body)
 	case *TVar:
 		if x.Rigid {
 			p.used[x.Name] = true
@@ -196,7 +233,24 @@ func (p *printer) scheme(s *Scheme) string {
 // Precedence levels: 0 top (function types bare), 1 function argument,
 // 2 type argument.
 func (p *printer) typ(t Type, prec int) string {
-	switch x := prune(t).(type) {
+	switch x := pruneVars(t).(type) {
+	case *TAlias:
+		if !p.aliasShown[x.Decl] {
+			p.aliasShown[x.Decl] = true
+			p.aliases = append(p.aliases, x.Decl)
+		}
+		if len(x.Args) == 0 {
+			return x.Decl.Name.Value
+		}
+		parts := []string{x.Decl.Name.Value}
+		for _, a := range x.Args {
+			parts = append(parts, p.typ(a, 2))
+		}
+		s := strings.Join(parts, " ")
+		if prec >= 2 {
+			return "(" + s + ")"
+		}
+		return s
 	case *TVar:
 		return p.varName(x)
 	case *TGen:
@@ -231,6 +285,20 @@ func (p *printer) typ(t Type, prec int) string {
 		return "[" + strings.Join(parts, ", ") + "]"
 	}
 	return "?"
+}
+
+// aliasNotes reminds the definitions of the aliases printed so far, one line
+// each, as declared: "\n  (Vector = List Number)".
+func (p *printer) aliasNotes() string {
+	var sb strings.Builder
+	for _, a := range p.aliases {
+		head := a.Name.Value
+		for _, param := range a.Params {
+			head += " " + param.Value
+		}
+		fmt.Fprintf(&sb, "\n  (%s = %s)", head, syntax.TypeExprString(a.Type))
+	}
+	return sb.String()
 }
 
 // TypeString prints a type on its own.
