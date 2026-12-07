@@ -177,6 +177,14 @@ shadow every import and the builtin module (inside a module, its own `add` is
 the one meant), and `let` bindings and pattern variables shadow everything
 outside them.
 
+Overloading is deliberately limited to the flat layer: one binding list cannot
+define a name twice, even at different types. That keeps three properties:
+every program type-checks without signatures; a use is resolved only when a
+single candidate fits, never by a hidden priority between overlapping ones;
+and qualifying a name (`vec2.add`) always resolves it. A type and its
+operations therefore go in a module of their own, which serves as its
+namespace (`vec2`, `vector`, `matrix`).
+
 ```thunky-static
 import list, mod2 in
   show mod2.foo            -- qualified access; mod2 must be in the import clause
