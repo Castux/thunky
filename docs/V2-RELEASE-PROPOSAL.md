@@ -397,94 +397,12 @@ tree-sitter grammar also serves Neovim and Helix with a query file each.
 
 ---
 
-## 8. `thunky fmt`: a proposed canonical layout
+## 8. `thunky fmt` — proposal, not decided
 
-Needs comments attached to syntax nodes, and the token spans (done). The
-proposal below describes the library's current style, made exact; the
-**[choose]** points are where the corpus is inconsistent or where a choice
-has real trade-offs.
-
-**Principles.** Deterministic (the output depends only on the syntax tree and
-the comments, not on the input's layout, except blank lines between
-declarations); idempotent; never aligns columns (alignment makes diffs
-noisy); a construct is either on one line, or broken in one fixed way.
-
-**Indentation** **[choose]**: tabs (the library, `etc/zed` config) or 2
-spaces (docs and tutorial snippets). One level per nesting.
-
-**Line width** **[choose]**: 100 (the library's longest line is 119) or 80.
-Width decides only *whether* a construct breaks, never how.
-
-**Spacing.** One space around `->`, `=`, `:`, `|` and the pipe operators;
-after `,` and `;`; none inside brackets: `[a, b]`, `[a; b]`, `{ … }` with one
-space inside braces when on one line (`{ None -> 0, Some x -> x }`).
-
-**Imports.** One line, `import core, list, maybe in`, in source order
-**[choose]**: or sorted alphabetically.
-
-**Module declarations.** `module` alone on its line; each declaration on its
-own line; a signature immediately above its binding; blank lines between
-declarations preserved, collapsed to one. Doc comments stay attached above.
-
-**let.** Fits on one line: `let x = 1 in body`. Otherwise:
-
-```text
-let
-	a = …,
-	b = …
-in
-	body
-```
-
-**Lambdas.** A single-case lambda stays inline: `x -> y -> body`. A
-multi-case lambda that does not fit breaks one case per line, the closing
-brace on its own line, aligned with the line that opened it:
-
-```text
-toList = h -> uncons h > {
-	None -> [],
-	Some [x, rest] -> List x (toList rest)
-},
-```
-
-A case whose body does not fit breaks after `->` and indents the body.
-
-**Pipes.** A pipe chain that fits stays on one line. Otherwise every stage
-goes on its own line, the operator leading, indented one level from the
-first operand:
-
-```text
-graph = stdin
-	> lines
-	> map parse
-	> foldlStrict link hashmap.empty,
-```
-
-**[choose]**: the first operand on the binding's line (above, the current
-style) or on its own line too.
-
-**Lists and tuples.** Fit on one line, or one element per line with the
-brackets on their own lines and the separator at the end of each line:
-
-```text
-show [
-	part1,
-	part2
-]
-```
-
-**Applications.** Never broken inside an argument. A long nested application
-**[choose]**: stays as written, over the width (fmt only moves whitespace,
-the conservative choice), or is rewritten into a pipe by the language
-server's unnest action. Recommended: whitespace only.
-
-**Comments.** Line comments keep their line; a trailing comment keeps one
-space before `--`. A comment never moves to another construct.
-
-**Strings.** Untouched, including multi-line literals.
-
-Remaining decisions: indentation, width, import order, the first-operand
-placement, and whether fmt may rewrite.
+The full proposal is [FMT-PROPOSAL.md](FMT-PROPOSAL.md): command line and
+language-server formatting, the architecture (trivia-keeping lexer, comment
+attachment, a Wadler–Leijen layout engine, a parse-equivalence safety check),
+the layout of every construct, comments, rollout, and twelve open choices.
 
 ---
 
@@ -537,8 +455,8 @@ numbers per release.
 
 ## Decisions needed, in order
 
-1. Module interface syntax (§1): A–E; recommended C.
+1. Module privacy (§1): keep the private part seeing public types, or one
+   scope for the whole module.
 2. Stdlib audit (§4): the **[choose]** items, and approval of the rest.
-3. `fmt` layout (§8): indentation, width, import order, first operand of a
-   broken pipe, whitespace-only or rewriting.
+3. `fmt` layout: the twelve choices of FMT-PROPOSAL.md §10.
 4. README stance wording (§15).
