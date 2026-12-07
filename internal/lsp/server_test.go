@@ -399,3 +399,62 @@ func TestPointfreeAction(t *testing.T) {
 		t.Errorf("an action outside the lambda")
 	}
 }
+
+func TestUnnestAction(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+
+	apply := func(text string, line, char int, title string) string {
+		t.Helper()
+		c.change(prog, text)
+		actions := actionsAt(c, prog, line, char)
+		a := find(actions, title)
+		if a == nil {
+			var titles []string
+			for _, x := range actions {
+				titles = append(titles, x.Title)
+			}
+			t.Fatalf("no %q in %q", title, titles)
+		}
+		return applyEdits(text, a.Edit.Changes[pathToURI(prog)])
+	}
+	c.open(prog, "show 1\n")
+
+	src := "import list in\nshow (list.sum (map (mul 2) [1; 2]))\n"
+	if got := apply(src, 1, 20, "Unnest with <: show < list.sum < map (mul 2) [1; 2]"); got != "import list in\nshow < list.sum < map (mul 2) [1; 2]\n" {
+		t.Errorf("<: %q", got)
+	}
+	if got := apply(src, 1, 1, "Unnest with >: [1; 2] > map (mul 2) > list.sum > show"); got != "import list in\n[1; 2] > map (mul 2) > list.sum > show\n" {
+		t.Errorf(">: %q", got)
+	}
+
+	// Inside a chain of the other operator, the result is parenthesized; in
+	// a chain of its own, it merges.
+	src = "import list in\nlet f = l -> l > map (add 1) > zipWith add (map (mul 2) [1]) in show (f [1])\n"
+	if got := apply(src, 1, 35, "Unnest with <: zipWith add < map (mul 2) [1]"); !strings.Contains(got, "> (zipWith add < map (mul 2) [1]) in") {
+		t.Errorf("parenthesized: %q", got)
+	}
+	src = "import list in\nshow < list.sum (map (add 1) [1])\n"
+	if got := apply(src, 1, 10, "Unnest with <: list.sum < map (add 1) [1]"); got != "import list in\nshow < list.sum < map (add 1) [1]\n" {
+		t.Errorf("merged: %q", got)
+	}
+
+	// Lambdas as arguments, and as the innermost last argument.
+	src = "import list in\nshow (map (x -> add x 1) (filter (lt 3) [1; 5]))\n"
+	if got := apply(src, 1, 2, "Unnest with >: [1; 5] > filter (lt 3) > map (x -> add x 1) > show"); got != "import list in\n[1; 5] > filter (lt 3) > map (x -> add x 1) > show\n" {
+		t.Errorf("lambda argument: %q", got)
+	}
+	src = "import core, list in\nshow (list.sum (applyTo [1] (map (x -> add x 1))))\n"
+	if got := apply(src, 1, 2, "Unnest with <: show < list.sum < applyTo [1] < map (x -> add x 1)"); got != "import core, list in\nshow < list.sum < applyTo [1] < map (x -> add x 1)\n" {
+		t.Errorf("innermost lambda: %q", got)
+	}
+
+	// No > through prepend.
+	c.change(prog, "import list in\nshow (prepend [1] (map (add 1) [2]))\n")
+	for _, a := range actionsAt(c, prog, 1, 8) {
+		if strings.HasPrefix(a.Title, "Unnest with >") {
+			t.Errorf("offered %q", a.Title)
+		}
+	}
+}

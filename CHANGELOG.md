@@ -15,7 +15,9 @@ interface is the language, the standard library, and the command line.
   comment, inlay hints for bindings without a signature, go to definition (the
   standard library is copied to the user cache directory so it can be opened),
   and code actions: add the inferred signature, qualify an ambiguous name,
-  remove an unused import, fix the `!` of a local binding, and rewrite the
+  remove an unused import, fix the `!` of a local binding, unnest
+  `f a (g b (h c))` into `f a < g b < h c` or `c > h > g b > f a` (never
+  piping into `prepend`/`append`), and rewrite the
   lambda at the cursor point-free (the `pointfree` command's transformation,
   offered only if the file still type-checks afterwards, with `core` imported
   if its combinators are used).
