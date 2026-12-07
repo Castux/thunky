@@ -30,14 +30,13 @@
 
 import core, list, math, text, bit in
 
-module
-
+let
 type BigInt = BigInt Number (List Number),
 
 base : Number,
-base      = 4294967296,     -- 2^32
+base      = 4294967296, -- 2^32
 halfBase : Number,
-halfBase  = 65536,          -- 2^16
+halfBase  = 65536, -- 2^16
 limbBits : Number,
 limbBits  = 32,
 
@@ -275,6 +274,46 @@ magDivModSmall = d -> mag ->
 				> normalize,
 			second divided
 		],
+magnitude : BigInt -> List Number,
+magnitude = { BigInt _ mag -> mag },
+
+-- signOf n: -1, 0 or 1; the public sign
+signOf : BigInt -> Number,
+signOf = { BigInt sign mag -> if (magIsZero mag) 0 sign },
+
+-- order a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
+order : BigInt -> BigInt -> Number,
+order = a -> b ->
+	let sa = signOf a, sb = signOf b in
+		if (neq sa sb) (if (builtin.lt sb sa) -1 1)
+		< if (eq sa 0) 0
+		< builtin.mul sa (magCompare (magnitude a) (magnitude b)),
+
+chunkDigits : Number,
+chunkDigits = 9,
+chunkBase : Number,
+chunkBase   = 1000000000, -- 10^9, the largest power of ten below 2^32
+
+-- Most significant chunk first. The chunks come out least significant first, so
+-- they are accumulated by prepending rather than appended to the recursive
+-- result — appending copies the chunks built so far and makes printing a number
+-- quadratic in its length.
+-- One-liner equivalent: mag -> if (magIsZero mag) []
+--   (let d = magDivModSmall chunkBase mag in append [second d] (magToChunks (first d)))
+magToChunks : List Number -> List Number,
+magToChunks = mag ->
+	let gather = chunks -> m -> if (magIsZero m) chunks
+		(let divided = magDivModSmall chunkBase m in
+			gather (List (second divided) chunks) (first divided))
+	in
+		gather [] mag,
+
+-- digitValues s: the values of the decimal digit characters of s, others
+-- ignored
+digitValues : String -> List Number,
+digitValues = filter isDigit *> map digitToInt
+
+in module
 
 -- --- integers -------------------------------------------------------------
 
@@ -284,9 +323,7 @@ one : BigInt,
 one  = BigInt 1 [1],
 
 sign : BigInt -> Number,
-sign      = { BigInt sign mag -> if (magIsZero mag) 0 sign },
-magnitude : BigInt -> List Number,
-magnitude = { BigInt _ mag -> mag },
+sign      = signOf,
 isZero : BigInt -> Bool,
 isZero    = { BigInt _ mag -> magIsZero mag },
 
@@ -300,14 +337,6 @@ negate : BigInt -> BigInt,
 negate = { BigInt sign mag -> if (magIsZero mag) (BigInt 1 mag) (BigInt (math.negate sign) mag) },
 abs : BigInt -> BigInt,
 abs    = { BigInt _ mag -> BigInt 1 mag },
-
--- order a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
-order : BigInt -> BigInt -> Number,
-order = a -> b ->
-	let sa = sign a, sb = sign b in
-		if (neq sa sb) (if (builtin.lt sb sa) -1 1)
-		< if (eq sa 0) 0
-		< builtin.mul sa (magCompare (magnitude a) (magnitude b)),
 
 add : BigInt -> BigInt -> BigInt,
 add = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
@@ -407,15 +436,15 @@ gt  = threshold -> value -> eq 1 (order value threshold),
 gte : BigInt -> BigInt -> Bool,
 gte = threshold -> value -> neq -1 (order value threshold),
 
+-- bitLength n: the number of bits of |n|, 0 for zero; O(1) in the limbs plus
+-- one limb's bits.
+bitLength : BigInt -> Number,
+bitLength = n -> magBitLength (magnitude n),
+
 -- toNumber: back to a plain number, losing exactness past 2^53.
 toNumber : BigInt -> Number,
 toNumber = BigInt sign mag -> builtin.mul sign
 	(mag > foldr (limb -> acc -> builtin.add limb (builtin.mul base acc)) 0),
-
-chunkDigits : Number,
-chunkDigits = 9,
-chunkBase : Number,
-chunkBase   = 1000000000,      -- 10^9, the largest power of ten below 2^32
 
 -- toString: repeated division by 10^9, so nine decimal digits come out per
 -- division rather than one.
@@ -435,20 +464,6 @@ toString = BigInt sign mag -> if (magIsZero mag) "0"
 	in
 		if (builtin.lt 0 sign) (prepend "-" body) body),
 
--- Most significant chunk first. The chunks come out least significant first, so
--- they are accumulated by prepending rather than appended to the recursive
--- result — appending copies the chunks built so far and makes printing a number
--- quadratic in its length.
--- One-liner equivalent: mag -> if (magIsZero mag) []
---   (let d = magDivModSmall chunkBase mag in append [second d] (magToChunks (first d)))
-magToChunks : List Number -> List Number,
-magToChunks = mag ->
-	let gather = chunks -> m -> if (magIsZero m) chunks
-		(let divided = magDivModSmall chunkBase m in
-			gather (List (second divided) chunks) (first divided))
-	in
-		gather [] mag,
-
 fromString : String -> BigInt,
 fromString = {
 	Empty -> zero,
@@ -456,11 +471,6 @@ fromString = {
 		(negate (fromDigits (digitValues rest)))
 		(fromDigits (digitValues s))
 },
-
--- digitValues s: the values of the decimal digit characters of s, others
--- ignored
-digitValues : String -> List Number,
-digitValues = filter isDigit *> map digitToInt,
 
 -- fromDigits ds: the non-negative integer whose decimal digits are ds, most
 -- significant first; the inverse of digits

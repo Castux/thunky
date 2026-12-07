@@ -629,11 +629,13 @@ in module
   push = x -> { Stack l -> wrap (List x l) }
 ```
 
-The scoping is a `let`'s: the private declarations see each other and the
-imports, not the interface; the interface sees both, and one of its names
-shadows a private one of the same name. A private function that the interface
-exports under the same name is therefore written under another and re-exported
-(`parse = parseValue`).
+The scoping is a `let`'s for values: the private bindings see each other and
+the imports, not the public bindings; the interface sees both, and one of its
+names shadows a private one of the same name. A private function that the
+interface exports is therefore written under another name and re-exported
+(`stringify = compact`). Types are the exception: the public types, aliases
+and constructors are visible in the private part too, since a type cannot be
+re-exported under another name and a public data type's helpers need it.
 
 A private type or alias that the interface names (in a signature, a
 constructor's field, an alias) is exported **abstract**: an import can write

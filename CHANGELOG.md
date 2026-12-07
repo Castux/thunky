@@ -29,15 +29,24 @@ interface is the language, the standard library, and the command line.
 - Number literals with an exponent (`1e9`, `2.5e-3`), hexadecimal (`0xFF`) and
   binary (`0b1010`).
 - Private module declarations: `let … in module …`. The `let` part is visible
-  only inside the module, with a `let`'s scoping (it does not see the public
-  part); a private type the interface names is exported abstract, by name
-  without its constructors. A qualified use of a private name is the error
-  "x is private to module m".
+  only inside the module, with a `let`'s scoping for values (it does not see
+  the public bindings; it does see the public types and constructors); a
+  private type the interface names is exported abstract, by name without its
+  constructors. A qualified use of a private name is the error "x is private
+  to module m".
+- `bigint.bitLength`: the number of bits of an integer's magnitude.
 - Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"` and `\u` followed by
   one to six hexadecimal digits, read greedily (`\ue9`, `\u1F600`; `\u0000e9f`
   is `é` then `f`). `'…'` strings stay raw.
 
 ### Changed
+
+- **Breaking:** the library's internals are private, and its container and
+  number types are abstract: `Heap`, `HashMap`, `Set`, `Table`, `BigInt`,
+  `BigFloat`, `linsys.System` export no constructors; `bigint`'s limb
+  arithmetic (`magAdd`, `normalize`, `order`, …), `json`'s parser and printer
+  helpers, `bit.powerOfTwo` (use `pow k 2`), `bigfloat.round`, `align` and
+  `order`, and a few others are no longer importable.
 
 - **Breaking:** a backslash in a `"…"` string starts an escape. A literal that
   contained one is now an error ("unknown escape sequence") or, for `\n`, `\t`,

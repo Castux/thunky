@@ -24,14 +24,13 @@ The tables below list each module's **public interface**: the bindings that are
 supported and will not change shape without notice. Each binding's type is its
 signature in the module's source, where every public binding has one.
 
-Thunky has no privacy mechanism — every binding in a module is importable — so
-each module's internals are reachable too. Around sixty bindings are in that
-position, most of them in `bigint` (its limb arithmetic: `magAdd`, `magDivMod`,
-`normalize`, …) and `json` (its recursive-descent parser: `parseValue`,
-`parseEscape`, …), where the interesting code is naturally written as a stack of
-small helpers. **Anything not in a table below is an implementation detail**:
-usable if you are reading the source anyway, but undocumented, unstable, and
-not something to build on.
+A module's internals are private ([§8](LANGUAGE.md#private-declarations)): the
+helpers in the `let` before `module` (`bigint`'s limb arithmetic, `json`'s
+parser, …) cannot be imported. The container and number types (`Heap`,
+`HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System`) are
+**abstract**: a program names the type in its signatures, but builds and takes
+values apart only through the functions below. The representations described
+in this document are for understanding costs, not for use.
 
 ## Contents
 
@@ -520,9 +519,7 @@ numbers, `heap.empty (flip compare)` a max-heap, `heap.empty (on compare
 first)` orders pairs by their first field. Equal elements are not kept in any
 particular order. `insert`, `pop` and `union` are O(log n); `top` is O(1).
 
-`type Heap a = Heap (a -> a -> Ordering) (HeapTree a)`, over a leftist tree
-`type HeapTree a = Leaf | Node Number a (HeapTree a) (HeapTree a)`. Go through
-the functions below rather than the constructors.
+`Heap a` is abstract: a comparator and a leftist tree, private to the module.
 
 | Name | Type | Description |
 |------|------|-------------|
@@ -547,8 +544,8 @@ show (heap.toList tasks > map first)                  -- [1; 2; 3]
 
 ## `table` — association lists
 
-A *table* is a list of `[key, value]` pairs in a type of its own,
-`type Table k v = Table (List [k, v])`; `fromList` and `toList` convert. Keys
+A *table* is a list of `[key, value]` pairs in an abstract type of its own,
+`Table k v`; `fromList` and `toList` convert. Keys
 are compared with `equal` (structural equality); lookups use the first entry for
 a key, and `set` replaces every entry for its key. Every operation is O(n):
 `hashmap` shares these names, for many keys.
@@ -581,7 +578,7 @@ show [table.get "x" t, table.getOr 0 "w" t, table.size t]   -- [Some 10, 0, 3]
 
 ## `hashmap` — hash maps
 
-A *hashmap* (`type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`) is a binary search tree keyed by hash codes, providing expected O(log n) insertion, lookup, and removal. Keys are hashed with the builtin `hash` and compared for equality with `equal`. Key enumeration order is hash order (neither insertion order nor sort order).
+A *hashmap* (abstract `HashMap k v`) is a binary search tree keyed by hash codes, providing expected O(log n) insertion, lookup, and removal. Keys are hashed with the builtin `hash` and compared for equality with `equal`. Key enumeration order is hash order (neither insertion order nor sort order).
 
 The tree is never rebalanced. It does not need to be: `hash` scatters keys, so whatever the insertion order, the tree has the shape of a binary search tree built in random order — average depth about 2 ln n, height about 2.4 log₂ n. Measured over 100,000 keys (consecutive integers, multiples of 1000, pairs, strings): average depth 20.5–21.9, height 38–41, against log₂ n = 16.6. Keys with equal hashes (distinct values that collide) go right and are told apart by `equal`.
 
@@ -627,7 +624,7 @@ in `fromList`, a hashmap uses hash order and keeps the *last*; and
 
 ## `set` — hash sets
 
-A *set* (`type Set a = Set (HashMap a Bool)`) is an unordered collection of
+A *set* (abstract `Set a`, over a `HashMap a Bool`) is an unordered collection of
 distinct values: the key set of a hashmap, so membership, insertion and removal
 cost one `hash` and an expected O(log n) walk. Elements are compared with
 `equal`; any value without a function in it can be an element. `toList` gives
@@ -704,10 +701,9 @@ overloading the builtins and each other by type: `add a b` on two `BigInt`s is
 `bigint.add`. A number literal is a `Number`, so mixing needs a conversion:
 `n > add (bigint.fromNumber 1)`. They read well qualified too, as below.
 
-An **integer** is `type BigInt = BigInt Number (List Number)`: a sign (1 or
--1) and a magnitude, a little-endian list of 32-bit limbs; zero is
-`BigInt 1 []`. A **float** is `type BigFloat = BigFloat BigInt Number Number`:
-mantissa, exponent and precision, meaning `mantissa * 2^exponent` held to
+An **integer** (abstract `BigInt`) is a sign and a magnitude, a little-endian
+list of 32-bit limbs. A **float** (abstract `BigFloat`) is a mantissa, an
+exponent and a precision, meaning `mantissa * 2^exponent` held to
 `precision` significand bits — precision travels with the value, so a computation inherits it instead of
 consulting a global setting. Results are truncated toward zero.
 
@@ -741,6 +737,7 @@ makes the estimate safe rather than hopeful.
 | `bigint.powMod m e b` | `BigInt -> Number -> BigInt -> BigInt` | `b^e mod m` for a plain-number `e`, reducing at every step so the operands stay the size of `m` |
 | `bigint.powModBig m e b` | `BigInt -> BigInt -> BigInt -> BigInt` | the same with `e` an arbitrary-precision integer — a plain `e` cannot exceed 2^53 |
 | `bigint.negate n`, `bigint.abs n`, `bigint.sign n`, `bigint.isZero n` | `BigInt -> BigInt`, `BigInt -> Number`, `BigInt -> Bool` | sign handling |
+| `bigint.bitLength n` | `BigInt -> Number` | the number of bits of `\|n\|`; 0 for zero |
 | `bigint.compare a b` | `BigInt -> BigInt -> Ordering` | how `b` compares to `a`, like `core.compare` |
 | `bigint.lt t n`, `bigint.lte t n`, `bigint.gt t n`, `bigint.gte t n` | `BigInt -> BigInt -> Bool` | threshold-first predicates, like the builtins |
 | `bigfloat.fromNumber p n`, `bigfloat.fromInt p n` | `Number -> Number -> BigFloat`, `Number -> BigInt -> BigFloat` | build at precision `p` (bits) |

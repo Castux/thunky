@@ -91,12 +91,12 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   min-heap, `heap.empty (flip compare)` a max-heap; `insert x h`, `pop h`,
   `top h` (both `Maybe`), `uncons h`, `union` (was `merge`). `emptyHeap`,
   `singleton`, `sortBy`, `sortAsc` and `sortDesc` are gone (use `list.sortBy`).
-- `hashmap`: `type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v)`;
+- `hashmap`: an abstract `HashMap k v` (like `Heap`, `Set`, `Table`, `BigInt`, `BigFloat`: no constructors exported);
   `keyValues` is `toList`, `nub` is gone (`set.fromList *> set.toList`); new
   `isEmpty`, `size`, `hasKey`, `mapValues`, `union`.
 - `set` (new): hash sets (`has x s` for membership).
-- `big` is split into `bigint` (`type BigInt = BigInt Number (List Number)`)
-  and `bigfloat` (`type BigFloat = BigFloat BigInt Number Number`), with plain
+- `big` is split into `bigint` (abstract `BigInt`) and `bigfloat` (abstract
+  `BigFloat`), with plain
   names: `big.intAdd` → `bigint.add`, `big.floatSqrt` → `bigfloat.sqrt`;
   `compare` returns an `Ordering`.
 - `json`: `type Json = JNull | JBool Bool | JNumber Number | JString String |

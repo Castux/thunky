@@ -579,7 +579,7 @@ in
   ]
 ```
 
-Results from `get` are `Maybe` values, like the rest of the library's lookups. The map itself is a `HashMap k v`, a declared tree type (`Tip | Bin …`); go through the functions below rather than its constructors.
+Results from `get` are `Maybe` values, like the rest of the library's lookups. The map itself is a `HashMap k v`, an abstract type: only the functions below build and read it.
 
 ### API
 

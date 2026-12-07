@@ -484,6 +484,11 @@ func (r *Resolver) run() {
 func (r *Resolver) analyzeModule(mod *Module) {
 	r.handleImports(mod.Imports)
 	r.pushScope(mod)
+	// The public types, aliases and constructors are visible in the private
+	// part too: a private helper of a public data type (json's parser and
+	// Json) needs them, and a type cannot be re-exported under another name
+	// the way a value can.
+	r.defineDecls(&Decls{Types: mod.Types, Aliases: mod.Aliases})
 	r.defineDecls(&mod.Private)
 	r.pairSignatures(&mod.Private)
 	r.analyzeDecls(&mod.Private)

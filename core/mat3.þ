@@ -9,7 +9,13 @@
 -- systems with integer solutions come out exact.
 import core, list, math, maybe, vec3 in
 
-module
+let
+-- divBy d v: v / d, a true division per component (not a product with 1/d,
+-- which can round an exact quotient)
+divBy : Number -> Vec3 -> Vec3,
+divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c]
+
+in module
 
 alias Mat3 = [Vec3, Vec3, Vec3],
 
@@ -80,11 +86,6 @@ inverse = m -> let dt = det m in
 solve : Mat3 -> Vec3 -> Maybe Vec3,
 solve = m -> v -> let dt = det m in
 	when (neq 0 dt) (divBy dt (mulVec (adjugate m) v)),
-
--- divBy d v: v / d, a true division per component (not a product with 1/d,
--- which can round an exact quotient)
-divBy : Number -> Vec3 -> Vec3,
-divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c],
 
 -- rotations: the 24 rotations of the cube, the signed permutation matrices
 -- with determinant 1, starting with the identity. Their entries are exact

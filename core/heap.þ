@@ -6,13 +6,45 @@
 -- first field. insert, pop and union are O(log n); top is O(1).
 import core, list, maybe, math in
 
-module
-
+let
 -- A Heap holds its comparator and a leftist tree. A Node holds its rank (the
 -- length of its right spine, the shortest path to a Leaf), its value, and its
 -- left and right subtrees.
 type Heap a = Heap (a -> a -> Ordering) (HeapTree a),
 type HeapTree a = Leaf | Node Number a (HeapTree a) (HeapTree a),
+
+treeSize : HeapTree a -> Number,
+treeSize = { Leaf -> 0, Node _ _ left right -> add 1 (add (treeSize left) (treeSize right)) },
+
+-- The leftist tree operations.
+
+rankOf : HeapTree a -> Number,
+rankOf = { Leaf -> 0, Node rank _ _ _ -> rank },
+
+-- makeNode value left right: a node with the higher-ranked subtree on the left
+makeNode : a -> HeapTree a -> HeapTree a -> HeapTree a,
+makeNode = value -> left -> right ->
+	let
+		rankLeft  = rankOf left,
+		rankRight = rankOf right
+	in
+		if (gte rankRight rankLeft)
+			(Node (succ rankRight) value left right)
+			(Node (succ rankLeft) value right left),
+
+-- merge cmp t1 t2: the two trees as one, O(log n). x1 stays above x2 unless x2
+-- comes strictly first. t2 is forced only once t1 is known not to be Leaf.
+merge : (a -> a -> Ordering) -> HeapTree a -> HeapTree a -> HeapTree a,
+merge = cmp -> t1 -> t2 -> [t1, t2] > {
+	[Leaf, t] -> t,
+	[t, Leaf] -> t,
+	[Node _ x1 l1 r1 as a, Node _ x2 l2 r2 as b] -> cmp x1 x2 > {
+		Less -> makeNode x2 l2 (merge cmp a r2),
+		_    -> makeNode x1 l1 (merge cmp r1 b)
+	}
+}
+
+in module
 
 -- empty cmp: the empty heap ordered by cmp
 empty : (a -> a -> Ordering) -> Heap a,
@@ -35,9 +67,6 @@ isEmpty = { Heap _ Leaf -> True, Heap _ (Node _ _ _ _) -> False },
 -- size h: the number of elements; O(n)
 size : Heap a -> Number,
 size = { Heap _ tree -> treeSize tree },
-
-treeSize : HeapTree a -> Number,
-treeSize = { Leaf -> 0, Node _ _ left right -> add 1 (add (treeSize left) (treeSize right)) },
 
 -- insert x h: h with x added
 insert : a -> Heap a -> Heap a,
@@ -69,32 +98,4 @@ uncons = {
 
 -- union h1 h2: the elements of both, ordered by h1's comparator
 union : Heap a -> Heap a -> Heap a,
-union = h1 -> h2 -> [h1, h2] > { [Heap cmp a, Heap _ b] -> Heap cmp (merge cmp a b) },
-
--- The leftist tree operations.
-
-rankOf : HeapTree a -> Number,
-rankOf = { Leaf -> 0, Node rank _ _ _ -> rank },
-
--- makeNode value left right: a node with the higher-ranked subtree on the left
-makeNode : a -> HeapTree a -> HeapTree a -> HeapTree a,
-makeNode = value -> left -> right ->
-	let
-		rankLeft  = rankOf left,
-		rankRight = rankOf right
-	in
-		if (gte rankRight rankLeft)
-			(Node (succ rankRight) value left right)
-			(Node (succ rankLeft) value right left),
-
--- merge cmp t1 t2: the two trees as one, O(log n). x1 stays above x2 unless x2
--- comes strictly first. t2 is forced only once t1 is known not to be Leaf.
-merge : (a -> a -> Ordering) -> HeapTree a -> HeapTree a -> HeapTree a,
-merge = cmp -> t1 -> t2 -> [t1, t2] > {
-	[Leaf, t] -> t,
-	[t, Leaf] -> t,
-	[Node _ x1 l1 r1 as a, Node _ x2 l2 r2 as b] -> cmp x1 x2 > {
-		Less -> makeNode x2 l2 (merge cmp a r2),
-		_    -> makeNode x1 l1 (merge cmp r1 b)
-	}
-}
+union = h1 -> h2 -> [h1, h2] > { [Heap cmp a, Heap _ b] -> Heap cmp (merge cmp a b) }

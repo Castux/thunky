@@ -21,27 +21,10 @@
 
 import core, list, math in
 
-module
-
-width : Number,
-width = 32,                 -- bits per word
-size : Number,
-size  = 4294967296,         -- 2^32
-maxValue : Number,
-maxValue = 4294967295,      -- 2^32 - 1
-
--- wrap n: bring any integer into [0, 2^32) by two's-complement wrapping.
--- `mod` truncates toward zero, so a negative operand needs the extra step.
-wrap : Number -> Number,
-wrap = n -> let r = mod size n in if (lt 0 r) (add size r) r,
-
+let
 -- powerOfTwo k: 2^k, for k in [0, 32].
 powerOfTwo : Number -> Number,
 powerOfTwo = k -> pow k 2,
-
--- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
-bitAt : Number -> Number -> Number,
-bitAt = k -> div (powerOfTwo k) *> mod 2,
 
 -- combine f a b: the general shape of a logical operation. It walks both
 -- operands bit by bit, applying f to the two bits, and rebuilds the result as
@@ -57,14 +40,36 @@ combine = f -> a -> b ->
 	in
 		go 1 a b,
 
+-- toHex n: eight lowercase hex digits, most significant first.
+hexDigits : List Number,
+hexDigits = "0123456789abcdef"
+
+in module
+
+width : Number,
+width = 32, -- bits per word
+size : Number,
+size  = 4294967296, -- 2^32
+maxValue : Number,
+maxValue = 4294967295, -- 2^32 - 1
+
+-- wrap n: bring any integer into [0, 2^32) by two's-complement wrapping.
+-- `mod` truncates toward zero, so a negative operand needs the extra step.
+wrap : Number -> Number,
+wrap = n -> let r = mod size n in if (lt 0 r) (add size r) r,
+
+-- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
+bitAt : Number -> Number -> Number,
+bitAt = k -> div (powerOfTwo k) *> mod 2,
+
 -- and a b, or a b, xor a b: the bitwise logical operations, overloading core's
 -- on Bool by type. not n: the one's complement within 32 bits.
 and : Number -> Number -> Number,
-and = combine (x -> y -> mul x y),                    -- 1 only when both are 1
+and = combine (x -> y -> mul x y), -- 1 only when both are 1
 or : Number -> Number -> Number,
-or  = combine (x -> y -> max x y),                    -- 1 when either is 1
+or  = combine (x -> y -> max x y), -- 1 when either is 1
 xor : Number -> Number -> Number,
-xor = combine (x -> y -> mod 2 (add x y)),            -- 1 when they differ
+xor = combine (x -> y -> mod 2 (add x y)), -- 1 when they differ
 not : Number -> Number,
 not = n -> sub n maxValue,
 
@@ -102,10 +107,6 @@ toBits : Number -> List Number,
 toBits   = n -> range 0 width > map (k -> bitAt k n),
 fromBits : List Number -> Number,
 fromBits = bits -> bits > mapIndex (k -> b -> mul b (powerOfTwo k)) > sum,
-
--- toHex n: eight lowercase hex digits, most significant first.
-hexDigits : List Number,
-hexDigits = "0123456789abcdef",
 toHex : Number -> String,
 toHex = n -> range 0 8
 	-- `and 15` is always in [0, 15] and hexDigits has sixteen entries, so the

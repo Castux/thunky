@@ -195,7 +195,7 @@ in module
 
 An importer sees `empty`, `push` and `toList`, and nothing of the `let`: `stack.wrap` is the error "wrap is private to module stack". The type `Stack` is private too, but the public signatures name it, so it is exported **abstract**: an importer can write `stack.Stack Number` in a signature, but cannot build a `Stack` or match on its constructor. Only `empty` and `push` make stacks, so the representation can change without breaking any importer.
 
-The scoping is exactly a `let`'s: the private part cannot use the public one. A public function whose body needs a private helper calls it; a private helper cannot call back into `push`. When the interface should export a private function, it does so under its own name: `parse = parseValue`.
+For values, the scoping is exactly a `let`'s: the private part cannot use the public one. A public function whose body needs a private helper calls it; a private helper cannot call back into `push`. When the interface should export a private function, it does so under another name: `stringify = compact`. Public types and their constructors are the exception: the private part sees them, so the helpers of a public data type can build and match it.
 
 ---
 

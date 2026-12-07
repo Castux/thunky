@@ -114,7 +114,7 @@ let
     > map (dx ->
         positions
         > filter (first *> eq dx)
-        > map (second *> bit.powerOfTwo)
+        > map (second *> (k -> pow k 2))
         > sum),
 
   -- For each of the three possible anchor rows, the list of valid placements.

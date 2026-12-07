@@ -4,11 +4,12 @@
 -- O(n): for many keys, use hashmap, which shares these names.
 import core, list, maybe in
 
-module
-
+let
 -- A Table holds its entries as a list of pairs, most recently set first.
 -- fromList and toList convert.
-type Table k v = Table (List [k, v]),
+type Table k v = Table (List [k, v])
+
+in module
 
 empty : Table k v,
 empty = Table [],

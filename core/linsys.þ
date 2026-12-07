@@ -13,17 +13,11 @@
 -- not an error, and contradictory equations are counted, not fatal.
 import core, list, maybe, math, hashmap in
 
-module
-
-alias Equation k = [HashMap k Number, List Number],
-
+let
 -- The pivot rows after forward elimination, keyed by their pivot: a pivot row
 -- has coefficient 1 for its pivot, and none for the pivots added before it.
 -- Also counts the equations found inconsistent with the previous ones.
 type System k = System (HashMap k (Equation k)) Number,
-
-empty : System k,
-empty = System hashmap.empty 0,
 
 -- A difference smaller than this fraction of its operands is taken to have
 -- cancelled out: a relative test, so it holds at any scale of coefficients.
@@ -64,7 +58,14 @@ reduceEquation = pivots -> e -> e
 	> hashmap.toList
 	> mapFilter ([k, c] -> pivots > get k > fmap (row -> [c, row]))
 	> head
-	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots },
+	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots }
+
+in module
+
+alias Equation k = [HashMap k Number, List Number],
+
+empty : System k,
+empty = System hashmap.empty 0,
 
 -- addEquation s e: s with e added. Its pivot is its largest remaining
 -- coefficient (partial pivoting); an equation with none left is redundant if

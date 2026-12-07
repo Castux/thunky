@@ -467,7 +467,7 @@ runTests [
 	assert "maybe.withDefault-none" (maybe.withDefault 0 None) 0;
 
 	-- hashmap.mf
-	assert "hashmap.empty" (equal hashmap.empty Tip) True;
+	assert "hashmap.empty" (hashmap.isEmpty hashmap.empty) True;
 	assert "hashmap.get-empty" (hashmap.get "a" hashmap.empty) None;
 	assert "hashmap.singleton-get" (hashmap.get "x" (hashmap.singleton "x" 42)) (Some 42);
 	assert "hashmap.singleton-miss" (hashmap.get "y" (hashmap.singleton "x" 42)) None;
@@ -532,6 +532,9 @@ runTests [
 	assert "bigint.div" (bigint.toString (bigint.div (bigint.fromNumber 3) (bigint.fromNumber 1000000007))) "333333335";
 	assert "bigint.mod" (bigint.toString (bigint.mod (bigint.fromNumber 3) (bigint.fromNumber 1000000007))) "2";
 	assert "bigint.compare" (bigint.compare (bigint.fromNumber 5) (bigint.fromNumber 9)) Greater;
+	assert "bigint.bitLength-zero" (bigint.bitLength (bigint.fromNumber 0)) 0;
+	assert "bigint.bitLength" (bigint.bitLength (bigint.fromNumber 255)) 8;
+	assert "bigint.bitLength-limbs" (bigint.bitLength (bigint.pow 100 (bigint.fromNumber 2))) 101;
 	assert "bigint.digits-sum" (bigint.digits (bigint.pow 100 (bigint.fromNumber 2)) > sum) 115;
 	assert "bigint.fromDigits" (bigint.fromDigits [1; 2; 0; 3] > bigint.toString) "1203";
 	assert "bigint.fromDigits-inverse"

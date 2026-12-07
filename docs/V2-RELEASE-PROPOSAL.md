@@ -13,14 +13,14 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Module interfaces: private bindings, abstract types | **Decision**: syntax (5 options below) |
+| 1 | Module interfaces: private bindings, abstract types | **done**: `let … in module` |
 | 2 | String escapes, negative / exponent / hex / binary literals | **done** (b241a8a) |
 | 3 | I/O model | **deferred** (out of scope for now) |
 | 4 | Standard library freeze audit | audit below; **Decision** per item |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **decided**; indexed sequence: question answered below |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
-| 8 | `thunky fmt` | **Decision**: the canonical layout (proposal below) |
+| 8 | `thunky fmt` | full proposal in [FMT-PROPOSAL.md](FMT-PROPOSAL.md); not decided |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
 | 11 | Diagnostics: more warnings, suggestions | **deferred** |
@@ -30,120 +30,50 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 15 | Release engineering, stance, versioned docs | **decided** |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
-Order of work: §2 (done) → §1 → §4 (needs §1 for the private names) → §6
+Order of work: §2 (done) → §1 (done) → §4 → §6
 (needs §1 for abstract types) → §8 → §7 → §15; §14 alongside.
 
 ---
 
-## 1. Module interfaces
+## 1. Module interfaces — done
 
-Why it blocks: every library module exports its internals (about 73 names,
-§4.6), six types export their representation (`HashMap`, `Set`, `Heap`,
-`Table`, `BigInt`, `BigFloat`, plus `linsys.System`), and leaked names pollute
-overload sets (`json.hexDigits` and `bit.hexDigits` are a real ambiguity
-today). Abstract types are also what lets a 2.x replace `bigint` or `hashmap`
-by a native implementation (§14).
-
-Two things to express: **which bindings are private**, and **which types are
-abstract** (name exported, constructors not). Requirements for "seamless": no
-change to a module that wants everything public; the interface readable at a
-glance; works with overloading, `--dump-types`, hover and STDLIB.md checks.
-
-### Five syntaxes
-
-**A. Export list in the header.**
+Decided: option C of the five considered (export list, signatures as exports,
+`let … in module`, `private`/`abstract` keywords, a leading `_`). Implemented:
 
 ```text
-module empty, insert, pop, top, Heap
-  -- Heap without (..) is abstract; Maybe(..) would export the constructors
-type Heap a = Heap (a -> a -> Ordering) (HeapTree a),
-…
-```
-
-`module` with no list keeps today's meaning. One place to read the interface,
-checkable against STDLIB.md. Cost: names written twice; a long list for
-`list` (~120 names); the list and the declarations drift apart until the
-checker complains (it would: an exported name with no declaration is an
-error).
-
-**B. The signature is the export.** A binding with a signature is public, one
-without is private. Abstract types: a bodiless type head `type Heap a` in the
-module exports the name only, and the full declaration follows privately:
-
-```text
-type Heap a,                                   -- exported, abstract
-type Heap a = Heap (a -> a -> Ordering) (HeapTree a),
-empty : (a -> a -> Ordering) -> Heap a,        -- public
-empty = cmp -> Heap cmp Leaf,
-merge = …                                      -- private: no signature
-```
-
-Public bindings already have signatures. Cost: most internals have one too
-and would have to lose it; a signature then means two things, and a private
-helper can no longer carry its type as documentation. Breaking for any module
-whose unsigned bindings are imported elsewhere.
-
-**C. `let` around the module.** Existing syntax, no keyword:
-
-```text
-import core, list in
+import list in
 let
-  type HeapTree a = Leaf | Node Number a (HeapTree a) (HeapTree a),
-  merge = …,
-  rankOf = …
+  type Stack a = Stack (List a),      -- private; named below, so abstract
+  wrap = Stack                        -- private
 in module
-  type Heap a = Heap (a -> a -> Ordering) (HeapTree a),
-  empty = …,
-  insert = …
+  empty : Stack a,
+  empty = wrap [],
+  push : a -> Stack a -> Stack a,
+  push = x -> { Stack l -> wrap (List x l) }
 ```
 
-What the `let` declares is private, by the scoping everyone already knows.
-Abstract type: declare the type in the `let`; a private type that appears in
-a public signature is exported by name only (`heap.Heap` usable in
-signatures, its constructors not). The interface is the `module` part.
-Cost: `let` scoping is one-way — a private helper cannot call a public
-binding (json's `parseValue` calling a public `parse` would have to move into
-the `let`, with a public re-export `parse = parseImpl`). Also a program and a
-module start differently than today only when they use it.
-
-**D. A `private` keyword on declarations.**
-
-```text
-module
-private merge = …,
-private type HeapTree a = …,
-abstract type Heap a = Heap …,
-empty = …
-```
-
-Familiar (Swift, Kotlin, Scala). Cost: two keywords (`private`, `abstract`),
-both of which break any program using them as names (none in the corpus);
-the interface is scattered through the file.
-
-**E. A naming convention the compiler enforces: a leading underscore.**
-
-```text
-module
-_merge = …,                       -- private: initial _
-type Heap a = _Heap (a -> a -> Ordering) (_Tree a),
-empty = cmp -> _Heap cmp _Leaf
-```
-
-Names starting with `_` are private (Go's capitalisation rule, Dart's `_`).
-Constructors would need the lexical rule relaxed to allow `_Upper` as a
-constructor name, which then makes `Heap` abstract by construction. Zero
-syntax, visible at every use site. Cost: renames every internal (73 names,
-plus their uses), and `_Upper` blurs the one global lexical rule (an uppercase
-initial is a type or constructor).
-
-**Recommendation: C**, with A as the alternative. C reuses `let` exactly,
-puts the interface in one block, and needs no keyword; its one-way scoping is
-the only friction and is rare in the library (to be counted per module before
-committing). A is the most explicit and the easiest to check mechanically.
-
-Whichever is chosen: `--dump-types` and hover show only the public interface
-of an imported module; `etc/check-docs.py` checks STDLIB.md's tables against
-it; the unused-binding warning (§11) gets private bindings for free.
+- Values follow `let` scoping: the private part does not see the public
+  bindings. A private function the interface exports is re-exported under
+  another name (`stringify = compact` in `json`).
+- **Deviation, for review**: the private part *does* see the public types,
+  aliases and constructors. Without it, a public data type with private
+  helpers is impossible (`json`'s parser builds `Json` values, and `Json`'s
+  constructors must stay public), and a type cannot be re-exported under
+  another name the way a value can. The alternative is to make the whole
+  module one scope (private and public see each other, privacy is only what
+  an import sees), which would also remove the re-export renaming.
+- A private type or alias the public declarations name is exported abstract
+  (by name, without constructors); one they never name is not exported.
+- A qualified use of a private name: "x is private to module m".
+- The library is converted: §4.6's internals are private, and `Heap`,
+  `HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System` are
+  abstract. Changes this forced: `bigint.bitLength` (public; `bigfloat` used
+  `magBitLength`), `bigint.sign` via a private `signOf`, `json.stringify` via
+  a private `compact`, `text.tableLines`' numeric test moved into its `let`,
+  `set.isEmpty` through `hashmap.isEmpty`, and `examples/pentomino.þ` stopped
+  using `bit.powerOfTwo`.
+- Still open with it: `bigfloat.mantissa`/`exponent`/`precision` are public
+  (§4.6 [choose]).
 
 ---
 
@@ -352,7 +282,7 @@ Checked and fine: bigint/bigfloat/matrix/vec operand orders, `startsWith`,
 - **O9** text constants (`lf`, `tab`, …) stay, as code points: **doc** (done
   with §2).
 
-### 4.6 Internals to make private (with §1)
+### 4.6 Internals to make private — done with §1
 
 | Module | Names |
 | --- | --- |
