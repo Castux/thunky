@@ -7,7 +7,7 @@ module
 
 -- char s: the code point of the first (or only) character of string s; the
 -- character-literal idiom, char "a". Its argument is a non-empty literal, so
--- the empty case is unreachable rather than a crash that would mark every
+-- the empty case is unreachable rather than unhandled, which would mark every
 -- user of char partial; char "" stops the program all the same.
 char : List a -> a,
 char = {
@@ -182,12 +182,9 @@ toNumber = s ->
 	in
 		sign s > ([f, t] -> unsigned t > fmap f),
 
--- toNumber! s: the number written in s; crashes, quoting s, if it is not one
+-- toNumber! s: the number written in s; fails if it is not one
 toNumber! : String -> Number,
-toNumber! = s -> toNumber s > {
-	Some n -> n,
-	None -> crash (prepend "toNumber!: not a number: " s)
-},
+toNumber! = toNumber *> value!,
 
 -- Ordering
 

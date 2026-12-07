@@ -191,7 +191,7 @@ A constructor may share its type's name, as `List` does, because types and const
 
 Types and constructors are scoped exactly like value bindings: a module's declarations are importable, available unqualified, and reachable as `module.Name` when two imports clash. Nothing special applies to `List`, `Empty` or `True`: another module may declare its own `Empty`, a later import or a local declaration shadows the prelude's, and `list.Empty` always names the list's. A clash is never silent: using the wrong `Empty` is a type error. The library still avoids reusing prelude names by convention, so `heap` names its empty case `Leaf`.
 
-> **Implementation note.** The implicit prelude was replaced by a single implicit *builtin module*, `core/builtin.þ`, which declares `Bool`, `List` and `String` and holds the builtins' signatures; `core`, `list` and `maybe` are imported explicitly, as in v1. List literals always build `builtin.List`, whatever `List` and `Empty` mean where they are written. See LANGUAGE.md §3.
+> **Implementation note.** The implicit prelude was replaced by a single implicit *builtin module*, `core/builtin.þ`, which declares `Bool`, `List` and `String` and holds the builtins' signatures; `core`, `list` and `maybe` are imported explicitly, as in v1. List literals always build `builtin.List`, whatever `List` and `Empty` mean where they are written. See LANGUAGE.md §8.
 
 ### Literals
 
@@ -283,6 +283,8 @@ Every match must be total. A lambda that does not cover its argument type, or th
 A deliberate failure is written as a case whose body calls the builtin `crash : String -> a`, as in `last` above. Because `crash` returns any type, it fits wherever the missing case's result would go, and like everything else it runs only if that case is reached and forced. It stops the program with the message, the source position and the reduction trace that run-time errors already print.
 
 Each deliberately partial stdlib function (`head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `heap.top`, `heap.pop`, `maybe.value`, …) gains one `crash` case. A match on numbers always needs a catch-all case, since the number domain is infinite.
+
+> **Implementation note.** Reversed after 2.0-rc3: `crash` is gone, replaced by **partial lambdas**. `{! p1 -> e1, … }` may leave values unhandled (and must leave one); an unhandled value stops the program with `name: unhandled case: value`, naming the innermost binding and locating the lambda's patterns. A binding is partial when it contains a partial lambda or mentions a partial binding. The library has three: `list.head!`, `maybe.value!` and `result.value!`; the other `!` accessors are compositions with them. See LANGUAGE.md §7.
 
 ### Grammar delta
 

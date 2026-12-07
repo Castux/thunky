@@ -238,7 +238,7 @@ in
 Many standard library functions return maybes:
 
 - `list.find p xs` — `Some x` for the first match, or `None`
-- `list.head xs`, `list.tail xs`, `list.nth n xs`, etc. (their `!` forms crash instead)
+- `list.head xs`, `list.tail xs`, `list.nth n xs`, etc. (their `!` forms fail instead)
 - `list.lookup key assoc` — `Some value` or `None`
 - `table.get key t`, `hashmap.get key m`, `json.parse s` — `Some value` or `None`
 
@@ -487,7 +487,7 @@ show [
 ]
 ```
 
-`text.toNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.toNumber!` is the same without the `Maybe`, for input you trust: it crashes on anything that is not a number, quoting it.
+`text.toNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.toNumber!` is the same without the `Maybe`, for input you trust: it fails on anything that is not a number.
 
 ```
 import list in

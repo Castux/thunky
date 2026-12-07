@@ -7,12 +7,13 @@ import (
 	"github.com/Castux/thunky/v2/internal/syntax"
 )
 
-// partial.go checks the `!` mark. Every match is exhaustive, so in a
-// well-typed program `crash` is the one way a function can fail by itself (the
-// builtins' own run-time errors aside): it marks a case left unhandled. A named
-// binding — a module binding or a `let` binding anywhere — is partial when its
-// definition mentions `crash` or a partial binding, anywhere inside it; the
-// least fixed point over the reference graph decides. A partial binding must be
+// partial.go checks the `!` mark. Every match is exhaustive except a partial
+// lambda's (`{! … }`), so in a well-typed program a partial lambda is the one
+// way a function can fail by itself (the builtins' own run-time errors aside):
+// it leaves cases unhandled. A named binding — a module binding or a `let`
+// binding anywhere — is partial when its definition contains a partial lambda
+// or mentions a partial binding, anywhere inside it; the least fixed point
+// over the reference graph decides. A partial binding must be
 // named with a trailing `!`, and a binding so named must be partial: the mark
 // never lies. `unreachable` (a case the author knows cannot happen) and `abort`
 // (a case handled by stopping the program) do not make their caller partial.
@@ -47,47 +48,43 @@ func (c *Checker) checkPartial(modules map[string]*syntax.Module, program *synta
 	}
 	collectLets(program)
 
-	// For each binding: whether it mentions crash itself, and the bindings
-	// (module or let) it mentions, in source order.
-	crashes := make(map[*syntax.Binding]bool)
+	// For each binding: whether it contains a partial lambda itself, and the
+	// bindings (module or let) it mentions, in source order.
+	partialHere := make(map[*syntax.Binding]bool)
 	deps := make(map[*syntax.Binding][]*syntax.Binding)
 	for _, b := range all {
 		b := b
 		syntax.Traverse(b.Expression, func(n syntax.Node) {
 			switch x := n.(type) {
+			case *syntax.Lambda:
+				if x.Partial {
+					partialHere[b] = true
+				}
 			case *syntax.Name:
 				fact, ok := c.res.Uses[x]
 				if !ok {
 					return
 				}
 				switch fact.Kind {
-				case syntax.ResolveBuiltin:
-					if x.Value == "crash" {
-						crashes[b] = true
-					}
 				case syntax.ResolveModule, syntax.ResolveLocal:
 					if d, isB := fact.Def.(*syntax.Binding); isB {
 						deps[b] = append(deps[b], d)
 					}
 				}
 			case *syntax.QualifiedName:
-				if n, ok := c.res.BuiltinQuals[x]; ok {
-					if n.Value == "crash" {
-						crashes[b] = true
-					}
-				} else if d := c.res.Quals[x]; d != nil {
+				if d := c.res.Quals[x]; d != nil {
 					deps[b] = append(deps[b], d)
 				}
 			}
 		}, nil)
 	}
 
-	// reason[b] is what makes b partial: "crash", or the partial binding it
-	// mentions first.
+	// reason[b] is what makes b partial: "a partial lambda", or the partial
+	// binding it mentions first.
 	reason := make(map[*syntax.Binding]string)
 	for _, b := range all {
-		if crashes[b] {
-			reason[b] = "crash"
+		if partialHere[b] {
+			reason[b] = "a partial lambda"
 		}
 	}
 	for changed := true; changed; {
@@ -112,10 +109,10 @@ func (c *Checker) checkPartial(modules map[string]*syntax.Module, program *synta
 		marked := strings.HasSuffix(name, "!")
 		switch {
 		case partial && !marked:
-			c.report(b.Name.Pos, name+" can crash (through "+why+"): name it "+name+"!\n"+
+			c.report(b.Name.Pos, name+" is partial (through "+why+"): name it "+name+"!\n"+
 				"  (or handle every case; for a case that cannot happen, use unreachable)")
 		case !partial && marked:
-			c.report(b.Name.Pos, name+" cannot crash: name it "+strings.TrimSuffix(name, "!"))
+			c.report(b.Name.Pos, name+" is not partial: name it "+strings.TrimSuffix(name, "!"))
 		}
 	}
 }

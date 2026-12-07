@@ -30,13 +30,13 @@ func (e eliminator) eliminate(t Term) Term {
 				if r, ok := e.abstract(p.Name, body); ok {
 					return e.simp(r)
 				}
-				return Lam{[]Case{{p, body}}}
+				return Lam{Cases: []Case{{p, body}}}
 			case PTuple:
 				// [a, b] -> e  =  uncurry (a -> b -> e), when a and b are
 				// themselves eliminable patterns. Both force the argument to a
 				// 2-tuple when applied, so strictness is unchanged.
 				if len(p.Elems) == 2 && curryable(p.Elems[0]) && curryable(p.Elems[1]) {
-					inner := Lam{[]Case{{p.Elems[0], Lam{[]Case{{p.Elems[1], c.Body}}}}}}
+					inner := Lam{Cases: []Case{{p.Elems[0], Lam{Cases: []Case{{p.Elems[1], c.Body}}}}}}
 					return e.simp(App{comb("uncurry"), e.eliminate(inner)})
 				}
 			}
@@ -45,7 +45,7 @@ func (e eliminator) eliminate(t Term) Term {
 		for i, c := range t.Cases {
 			cases[i] = Case{c.Pat, e.eliminate(c.Body)}
 		}
-		return Lam{cases}
+		return Lam{Cases: cases, Partial: t.Partial}
 	}
 	return t
 }
@@ -134,7 +134,7 @@ func (e eliminator) abstract(x string, t Term) (Term, bool) {
 			}
 			cases[i] = Case{c.Pat, e.simp(b)}
 		}
-		return App{comb("flip"), Lam{cases}}, true
+		return App{comb("flip"), Lam{Cases: cases, Partial: t.Partial}}, true
 	}
 	return nil, false
 }

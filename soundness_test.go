@@ -20,12 +20,12 @@ import (
 // TestWellTypedProgramsDoNotGoWrong is the type checker's soundness property,
 // checked on the golden corpus: every program in tests/cases that the checker
 // accepts runs without one of the run-time errors typing rules out — a
-// non-number given to arithmetic, applying a non-function, a failed match, a
-// value that is not a list given to write. What may still stop a well-typed
-// program is a crash, a division by zero, a number out of range for write or
-// bwrite, or invalid UTF-8 on stdin.
+// non-number given to arithmetic, applying a non-function, a value that is not
+// a list given to write. What may still stop a well-typed program is a partial
+// lambda's unhandled case, unreachable or abort, a division by zero, a number
+// out of range for write or bwrite, or invalid UTF-8 on stdin.
 func TestWellTypedProgramsDoNotGoWrong(t *testing.T) {
-	forbidden := []string{"is not a number", "cannot apply", "no pattern matched", "non-number element"}
+	forbidden := []string{"is not a number", "cannot apply", "non-number element"}
 
 	paths, err := filepath.Glob(filepath.Join("tests", "cases", "*", "*.þ"))
 	if err != nil || len(paths) == 0 {

@@ -1,4 +1,4 @@
--- The library's partial functions crash explicitly on the case they omit.
+-- A library partial function fails on the case it leaves unhandled, naming itself.
 import list in
 
 show (head! (filter (lt 0) [1; 2; 3]))

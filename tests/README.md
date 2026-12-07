@@ -62,7 +62,7 @@ match, accept), with the exact message.
 
 The `lexing` and `errors` categories cover programs that *should* fail: a stray
 character or an unterminated string for the first; for the second, a located
-runtime error (`crash`, a zero divisor, a number out of range for `write` or
+runtime error (a partial lambda's unhandled case, `unreachable`, a zero divisor, a number out of range for `write` or
 `bwrite`, invalid UTF-8 on `stdin`) or a v1 run-time shape error that is now a
 compile-time type error. The recorded message and exit code must be reproduced
 exactly.

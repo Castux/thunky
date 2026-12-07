@@ -74,7 +74,8 @@ type Lambda struct {
 	Free      []Addr
 	FreeNames []string // debug: name of each captured variable, parallel to Free
 	Frame     int
-	NoMatch   source.SourcePos // span of the whole pattern set, for the "no pattern matched" error
+	NoMatch   source.SourcePos // span of the whole pattern set, for the "unhandled case" error
+	Owner     string           // the innermost named binding the lambda is in, for that error
 }
 
 type Thunk struct {

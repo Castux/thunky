@@ -195,7 +195,7 @@ let get = { Some x -> x } in show (get (Some 1))
 ```text
 prog.th:1:13: this match does not cover every value
   missing: None
-  (add a case for it; for a deliberate failure, end it with crash)
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 ```
 
 So is a case that can never be reached, because the cases before it already match everything it would:
@@ -210,18 +210,15 @@ prog.th:1:26: unreachable case: the cases before it match every value it matches
 
 The check understands nested and tuple patterns too, so it catches a forgotten combination deep inside a pattern.
 
-When a function deliberately refuses some values — the head of an empty list — say so with `crash`, which takes a message and stops the program with it, its location, and a trace:
+When a function deliberately refuses some values — the head of an empty list — say so by marking the lambda **partial**, with `{!` instead of `{`:
 
 ```thunky-static
-let head! = {
-  List h _ -> h,
-  Empty    -> crash "head!: empty list"
-}
+let head! = {! List h _ -> h } in …
 ```
 
-`crash` has type `String -> a`: it fits wherever the missing case's result would go, and like everything else it runs only if that case is reached.
+The compiler then accepts the missing case (and insists there is one). If a value no case matches does arrive, the program stops with the value, the function's name, its location and a trace: `head!: unhandled case: []`.
 
-A binding that can crash is named with a trailing `!`, like `head!`, and so is any named binding — a module's or a `let`'s — that uses one: the compiler checks the mark both ways, so a `!` always means "has cases nobody handled", and a name without one never does. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default. Two other ways to stop do not count as unhandled. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"`. For a case you *handle* by stopping — input your program refuses — use `abort "message"`, which prints just the message: `text.toNumber s > orAbort "not a number"` validates a number without marking anything.
+A binding that contains a partial lambda is named with a trailing `!`, like `head!`, and so is any named binding — a module's or a `let`'s — that uses one: the compiler checks the mark both ways, so a `!` always means "has cases nobody handled", and a name without one never does. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default. Two other ways to stop do not count as unhandled. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"`. For a case you *handle* by stopping — input your program refuses — use `abort "message"`, which prints just the message: `text.toNumber s > orAbort "not a number"` validates a number without marking anything.
 
 ---
 
@@ -253,7 +250,7 @@ The exhaustiveness check reads the three rows together: the first two cover ever
 - **`p as x`**: matches `p` and names the whole value.
 - Multi-case lambdas: `{ p1 -> e1, p2 -> e2, … }`, tried in order.
 - A multi-case lambda is a value; pipe into it with `>` just like any function.
-- Every match must be total and have no unreachable case; deliberate failures use `crash`.
+- Every match must be total and have no unreachable case, unless the lambda is marked partial with `{!`, deliberately.
 - Patterns nest arbitrarily.
 
 ---

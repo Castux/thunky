@@ -44,7 +44,7 @@ answer. Every failure is a diagnostic case:
 | 4 `types/` | they run the compiler with `--dump-types`, and expect the inferred signatures |
 | 2 `errors/` (`unbound-name`, `duplicate-binding`) | name resolution errors, which the compiler reports before running; here an unbound name is reported only if it is reached, and a duplicate binding is the later one |
 | 5 `lexing/`, 6 `parsing/` | the message text and format differ from the compiler's |
-| 9 `errors/` (`crash`, `crash-lazy-message`, `div-by-zero`, `mod-by-zero`, `partial-head`, two `bad-write-…`, two `bad-bwrite-…`) | the same run-time error stops the program, with the same message, but located in the interpreter's source rather than the interpreted program's |
+| 9 `errors/` (`partial-lambda`, `unreachable-lazy-message`, `div-by-zero`, `mod-by-zero`, `partial-head`, two `bad-write-…`, two `bad-bwrite-…`) | the same run-time error stops the program, with the same message, but located in the interpreter's source rather than the interpreted program's |
 
 No case that tests *language semantics* fails. Numbers, strings, tuples, lists,
 declared types and constructors (as values, as functions, in patterns, with
@@ -99,7 +99,7 @@ declared type — `Token`, `Expr`, `Pattern`, `Decl`, `Value`, `Primitive` — a
 every match on one is checked for exhaustiveness, so a new syntax form cannot
 be forgotten by the evaluator. Where a match is partial on purpose, the case it
 leaves out is a type error in the interpreted program, which the compiler would
-have rejected; it ends in `crash`.
+have rejected; it ends in `abort`, the interpreter refusing the program.
 
 Three representation decisions come from the compiler's own run time:
 
@@ -145,7 +145,8 @@ signature or an annotation is parsed and dropped.
 **Diagnostics.** The compiler reports errors with a source location, the
 offending line, a caret span and a reduction trace. This interpreter reports
 parse errors with a line and column, and stops on a run-time error with the
-host's `crash` — located in its own source, not the program's. Matching the
+host's `abort` or `unreachable` — the former located nowhere, the latter in
+its own source, not the program's. Matching the
 compiler's output would mean carrying positions through every value and every
 application, which is a bigger change than the evaluator itself.
 
@@ -190,5 +191,5 @@ property of the language rather than a slip:
 Failure is still a value in the parser: every parser returns `Ok value rest` or
 `Err message offset`, and `andThen` passes failures along. Thunky 1 had no way
 out of a computation, so the evaluator could only report a runtime error and
-carry on with an empty tuple; Thunky 2's `crash` gives it one, and it stops the
+carry on with an empty tuple; Thunky 2's `abort` gives it one, and it stops the
 way the compiled program would.

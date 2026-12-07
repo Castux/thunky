@@ -33,6 +33,7 @@ type Lowerer struct {
 	modSlots map[*syntax.Binding]int  // module public binding → its environment slot
 	current  *FrameBuilder
 	conInfos map[*syntax.Ctor]*value.ConInfo
+	owner    string // the innermost named binding being lowered
 }
 
 type localDef struct {
@@ -140,6 +141,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 			}
 			fb := &FrameBuilder{node: mod}
 			l.current = fb
+			l.owner = pb.Name.Value
 			body := l.lowerTail(pb.Expression)
 			binds = append(binds, Bind{
 				Slot: l.modSlots[pb],
@@ -380,7 +382,9 @@ func (l *Lowerer) lowerLet(let *syntax.Let) Expr {
 	}
 
 	binds := make([]Bind, len(let.Bindings))
+	saved := l.owner
 	for i, b := range let.Bindings {
+		l.owner = b.Name.Value
 		body := l.lowerTail(b.Expression)
 		binds[i] = Bind{
 			Slot: slots[i],
@@ -388,6 +392,7 @@ func (l *Lowerer) lowerLet(let *syntax.Let) Expr {
 			Body: Thunk{Body: body, Name: b.Name.Value, Pos: syntax.NodePos(b.Expression)},
 		}
 	}
+	l.owner = saved
 	return Let{Binds: binds, Body: l.lowerTail(let.Expression)}
 }
 
@@ -414,7 +419,7 @@ func (l *Lowerer) lowerLambda(lam *syntax.Lambda) Expr {
 	free := fb.free
 	freeNames := fb.freeNames
 	l.current = fb.parent
-	return Lambda{Cases: cases, Free: free, FreeNames: freeNames, Frame: maxSize, NoMatch: noMatchPos(lam)}
+	return Lambda{Cases: cases, Free: free, FreeNames: freeNames, Frame: maxSize, NoMatch: noMatchPos(lam), Owner: l.owner}
 }
 
 // noMatchPos is the source span covering a lambda's whole pattern set, used to

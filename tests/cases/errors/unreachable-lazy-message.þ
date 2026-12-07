@@ -1,0 +1,6 @@
+-- unreachable is located at its call even when forcing its message runs other builtins.
+import core, list in
+
+let
+  f = k -> unreachable (map (c -> if (equal [c] [k]) c c) "boom")
+in show (f 1)

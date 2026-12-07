@@ -1,6 +1,6 @@
 tests/cases/errors/no-pattern-match.þ:2:11: this match does not cover every value
   missing: _
-  (add a case for it; for a deliberate failure, end it with crash)
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 let f = { 1 -> 10, 2 -> 20 } in
           ^^^^^^^^^^
 Type checker found 1 error

@@ -30,7 +30,7 @@ length = {
 },
 
 -- Accessors. Each comes in two forms: the total one returns a Maybe, and the
--- partial one, marked with `!`, crashes with a message on the empty list (see
+-- partial one, marked with `!`, fails on the empty list (see
 -- the `!` rule in LANGUAGE.md §7). The `…Or` family below takes a default.
 
 -- head l: Some first element, or None for the empty list
@@ -42,10 +42,7 @@ head = {
 
 -- head! l: the first element of a non-empty list
 head! : List a -> a,
-head! = {
-	List h _ -> h,
-	Empty -> crash "head!: empty list"
-},
+head! = {! List h _ -> h },
 
 -- tail l: Some list of all elements but the first, or None for the empty list
 tail : List a -> Maybe (List a),
@@ -56,10 +53,7 @@ tail = {
 
 -- tail! l: everything but the first element of a non-empty list
 tail! : List a -> List a,
-tail! = {
-	List _ t -> t,
-	Empty -> crash "tail!: empty list"
-},
+tail! = tail *> value!,
 
 -- last l: Some last element, or None for the empty list
 last : List a -> Maybe a,
@@ -71,10 +65,7 @@ last = {
 
 -- last! l: the last element of a non-empty list
 last! : List a -> a,
-last! = l -> last l > {
-	Some x -> x,
-	None -> crash "last!: empty list"
-},
+last! = last *> value!,
 
 -- init l: Some list of all elements but the last, or None for the empty list
 init : List a -> Maybe (List a),
@@ -94,10 +85,7 @@ initCell = {
 
 -- init! l: everything but the last element of a non-empty list
 init! : List a -> List a,
-init! = {
-	List _ _ as l -> initCell l,
-	Empty -> crash "init!: empty list"
-},
+init! = init *> value!,
 
 -- uncons l: the head and tail together, or None if empty. The total destructor
 -- every partial accessor here can be written in terms of.
@@ -599,7 +587,7 @@ padRight = n -> fill -> l -> append (replicate (n > sub (length l) > max 0) fill
 has : a -> List a -> Bool,
 has = elem -> anyMatch (equal elem), -- True if the list contains elem
 
--- maximum l: largest element in list l (crashes on empty list)
+-- maximum l: largest element in list l, or None for the empty list
 maximum : List Number -> Maybe Number,
 maximum = {
 	Empty -> None,
@@ -608,10 +596,7 @@ maximum = {
 
 -- maximum! l: largest element of a non-empty list
 maximum! : List Number -> Number,
-maximum! = {
-	List h t -> foldlStrict max h t,
-	Empty -> crash "maximum!: empty list"
-},
+maximum! = maximum *> value!,
 
 -- maximumOr def l: largest element, or def for the empty list. Note this is not
 -- `foldlStrict max def`, which would fold the default in and report 0 as the
@@ -631,10 +616,7 @@ minimum = {
 
 -- minimum! l: smallest element of a non-empty list
 minimum! : List Number -> Number,
-minimum! = {
-	List h t -> foldlStrict min h t,
-	Empty -> crash "minimum!: empty list"
-},
+minimum! = minimum *> value!,
 
 -- minimumOr def l: smallest element, or def for the empty list
 minimumOr : Number -> List Number -> Number,
@@ -656,10 +638,7 @@ nth = n -> drop n *> head,
 -- carries the requirement. Reach for nth or nthOr instead unless the index is
 -- already known to be in range for a reason of your own.
 nth! : Number -> List a -> a,
-nth! = n -> l -> drop n l > {
-	List h _ -> h,
-	Empty -> crash "nth!: index out of range"
-},
+nth! = n -> drop n *> head!,
 
 -- nthOr def n l: the element at index n, or def if the list is shorter.
 nthOr : a -> Number -> List a -> a,
@@ -765,10 +744,7 @@ maximumBy = cmp -> {
 
 -- maximumBy! cmp l: the largest element of a non-empty list under cmp
 maximumBy! : (a -> a -> Ordering) -> List a -> a,
-maximumBy! = cmp -> l -> maximumBy cmp l > {
-	Some x -> x,
-	None -> crash "maximumBy!: empty list"
-},
+maximumBy! = cmp -> maximumBy cmp *> value!,
 
 -- minimumBy cmp l: Some smallest element under cmp (the first of equals), or
 -- None for the empty list
@@ -780,10 +756,7 @@ minimumBy = cmp -> {
 
 -- minimumBy! cmp l: the smallest element of a non-empty list under cmp
 minimumBy! : (a -> a -> Ordering) -> List a -> a,
-minimumBy! = cmp -> l -> minimumBy cmp l > {
-	Some x -> x,
-	None -> crash "minimumBy!: empty list"
-},
+minimumBy! = cmp -> minimumBy cmp *> value!,
 
 -- Infinite lists
 

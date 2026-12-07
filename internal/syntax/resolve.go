@@ -126,8 +126,8 @@ func Resolve(program *Program, modules map[string]*Module) *Resolution {
 			Overloads:    make(map[*Name][]ResolutionFact),
 			ConOverloads: make(map[*ConRef][]*Ctor),
 			BuiltinQuals: make(map[*QualifiedName]*Name),
-			Sigs:     make(map[*Binding]*Signature),
-			ModuleOf: make(map[*Binding]*Module),
+			Sigs:         make(map[*Binding]*Signature),
+			ModuleOf:     make(map[*Binding]*Module),
 		},
 		imported: make(map[string]bool),
 		defining: make(map[*Name]bool),
@@ -142,7 +142,7 @@ var KnownBuiltins = []string{
 	"add", "sub", "mul", "div", "fdiv", "mod", "fmod", "pow", "sqrt",
 	"eq", "lt", "lte", "gte", "gt", "neq",
 	"eval", "peek", "show", "write", "bwrite", "equal", "string", "hash", "stdin", "bstdin",
-	"seq", "crash", "unreachable", "abort",
+	"seq", "unreachable", "abort",
 }
 
 func (r *Resolver) errorf(msg string, pos source.SourcePos) {

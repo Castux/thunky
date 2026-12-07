@@ -77,7 +77,7 @@ Three things are worth slowing down for.
 
 **The subtraction and division entries are the ones to get right.** Thunky's arithmetic is threshold-first: `sub a b` is `b - a`, and `fdiv a b` is `b / a`. The operands come off the stack in reverse — for `10 2 -` the pattern binds `b = 2` (pushed last, on top) and `a = 10` — and the operator is called as `f a b`. We want `a - b = 8`, and `sub a b` would be `2 - 10`. `flip sub a b` is `sub b a`, which reads as "subtract `b`, from `a`" and evaluates to `10 - 2 = 8`. Likewise `20 4 /` wants `a / b = 5`, which is `flip fdiv a b`. The two reversals — stack order *and* threshold-first order — cancel only through the `flip`. `add` and `mul` are commutative so they hide the issue; `-` and `/` do not. Test them.
 
-**The pop is total.** `List b (List a rest)` matches a stack of at least two values. A match must cover every value of its type, so the compiler insists on the other case too — a stack with fewer than two values — and `abort "stack underflow"` is the honest answer to it: a malformed expression stops with that message rather than computing something. It is `abort`, not `crash`, because the case is handled — by refusing the input — so neither `apply` nor `operator` carries a `!` (Chapter 5). Written with `crash`, or with `maybe.value!` instead of `orAbort`, they would have to be named `apply!` and `operator!`, and every binding that uses them would inherit the mark.
+**The pop is total.** `List b (List a rest)` matches a stack of at least two values. A match must cover every value of its type, so the compiler insists on the other case too — a stack with fewer than two values — and `abort "stack underflow"` is the honest answer to it: a malformed expression stops with that message rather than computing something. It is `abort`, not a partial lambda, because the case is handled — by refusing the input — so neither `apply` nor `operator` carries a `!` (Chapter 5). Written as a partial lambda, or with `maybe.value!` instead of `orAbort`, they would have to be named `apply!` and `operator!`, and every binding that uses them would inherit the mark.
 
 ---
 
@@ -317,9 +317,8 @@ isNumber : String -> Bool,
 isNumber = tok -> allMatch text.isDigit tok,
 
 apply! : String -> Stack -> Stack,
-apply! = tok -> {
-  List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest,
-  _ -> crash "stack underflow"
+apply! = tok -> {!
+  List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest
 },
 
 step! : Stack -> String -> Stack,
@@ -356,7 +355,7 @@ Five things about this split are worth noting.
 
 **The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers.
 
-**The `!` says the module can crash.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` crashes on a stack underflow and on an unknown operator (through `maybe.value!`), `step!` calls it and `text.toNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
+**The `!` says the module can fail.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` leaves a stack underflow unhandled, and an unknown operator too (through `maybe.value!`), `step!` calls it and `text.toNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
 
 **The entry point is named `evalLine!`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
 

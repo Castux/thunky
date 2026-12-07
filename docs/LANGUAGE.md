@@ -45,7 +45,8 @@ the language from the start.
 - **Purity.** A name is bound once and never reassigned; functions have no
   effect other than the output of the output builtins.
 - **Pattern matching.** Every function is a lambda that matches its argument
-  against one or more patterns, and every match must be exhaustive.
+  against one or more patterns. Every match is exhaustive, unless it is
+  marked partial, and a partial function's name says so with `!`.
 - **Laziness.** An expression is evaluated only when its value is needed, at
   most once.
 
@@ -91,7 +92,7 @@ next occurrence of the opening quote. There are no escapes, so a string cannot
 contain its own quote character. A string literal denotes the list of its
 Unicode code points ([§6](#lists-and-strings)).
 
-**Symbols** are `->` `<*` `*>` `>` `<` `.` `=` `,` `;` `:` `|` `(` `)` `{` `}`
+**Symbols** are `->` `<*` `*>` `{!` `>` `<` `.` `=` `,` `;` `:` `|` `(` `)` `{` `}`
 `[` `]`.
 
 ## 3. Grammar
@@ -131,7 +132,7 @@ Application := Atom+
 Atom        := QualifiedName | ConRef | Name | Number | String
              | '(' Expr ':' Type ')' | '(' Expr ')'
              | '[' ']' | '[' Expr ( ',' Expr )+ ']' | '[' Expr ( ';' Expr )* ';'? ']'
-             | '{' Lambda ( ',' Lambda )* '}'
+             | ( '{' | '{!' ) Lambda ( ',' Lambda )* '}'
 QualifiedName := Name '.' Name
 ConRef      := Name '.' ConName | ConName
 
@@ -434,9 +435,11 @@ let fibs = prepend [1; 1] (zipWith add fibs (drop 1 fibs)) in
 ### Lambdas
 
 `p -> e` is a function with one case; `{ p1 -> e1, …, pn -> en }` a function
-with n cases. Applied to a value, it matches the value against the patterns in
-order and evaluates the body of the first case that matches, in the scope of
-that pattern's variables. All cases have one argument type and one result type.
+with n cases; `{! p1 -> e1, … }` a **partial lambda**, whose cases may leave
+values unhandled ([§7](#7-partial-functions)). Applied to a value, a lambda
+matches it against the patterns in order and evaluates the body of the first
+case that matches, in the scope of that pattern's variables. All cases have one
+argument type and one result type.
 
 ```
 { 0 -> 1, 1 -> 0, n -> add n 100 } 7       -- 107
@@ -475,12 +478,14 @@ let both = a -> b -> [a, b] > {
 
 ### Exhaustiveness
 
-**Every lambda must be exhaustive and have no unreachable case.** A lambda that
-some value of its argument type matches no case of, or that has a case every
-value matched by is matched by earlier cases, is a compile-time error naming a
-missing or the redundant case. A match on numbers or strings needs a case that
-matches any value. A case that is not meant to happen ends in `crash`
-([§7](#7-partial-functions)).
+**Every lambda must be exhaustive, except a partial one, and no lambda may
+have an unreachable case.** A lambda that some value of its argument type
+matches no case of is an error naming a missing case; a case every value
+matched by is matched by earlier cases is an error too. A match on numbers or
+strings needs a case that matches any value.
+
+A partial lambda `{! … }` is the reverse: it must leave some value unhandled,
+and one that covers every value is an error.
 
 ### Lists and strings
 
@@ -504,40 +509,54 @@ list function applies to strings; `write` prints one as text
 
 ## 7. Partial functions
 
-A case can be left unhandled deliberately, by ending it in `crash`. The `!` mark
-makes that visible in names:
+A **partial lambda** `{! p1 -> e1, … }` leaves the values its cases do not match
+unhandled, deliberately:
+
+```thunky-static
+head! = {! List h _ -> h }
+```
+
+Applied to an unhandled value, it stops the program with the value, the
+innermost named binding it is in, the location of its patterns and a reduction
+trace:
+
+```text
+core/list.þ:45:12: head!: unhandled case: []
+```
+
+The `!` mark makes partiality visible in names:
 
 - A **named binding** (a module or `let` binding) **is partial** when its
-  definition mentions `crash`, or a partial binding, anywhere inside it.
+  definition contains a partial lambda, or mentions a partial binding,
+  anywhere inside it.
 - **A partial binding must be named with a trailing `!`, and a binding so named
   must be partial.** Either mismatch is a compile-time error:
 
   ```text
-  first can crash (through crash): name it first!
-  second can crash (through list.head!): name it second!
-  safe! cannot crash: name it safe
+  first is partial (through a partial lambda): name it first!
+  second is partial (through list.head!): name it second!
+  safe! is not partial: name it safe
   ```
 
 `!` therefore means "contains a case nobody handled, assumed not to happen".
 The library pairs a total form with a partial one: `head` returns a `Maybe`,
-`head!` crashes on the empty list.
+`head!` fails on the empty list.
 
-Three builtins stop a program; only `crash` marks its caller:
+Two builtins stop a program without making their caller partial:
 
-| Builtin | Meaning | Marks | Prints |
-| --- | --- | --- | --- |
-| `crash msg` | a case left unhandled | yes | the message, its location and a reduction trace |
-| `unreachable msg` | a case that cannot happen, though no check can see why | no | `reached the unreachable: msg`, location and trace |
-| `abort msg` | a case handled by stopping: input the program refuses | no | the message alone; exit status 1 |
+| Builtin | Meaning | Prints |
+| --- | --- | --- |
+| `unreachable msg` | a case that cannot happen, though no check can see why | `reached the unreachable: msg`, location and trace |
+| `abort msg` | a case handled by stopping: input the program refuses | the message alone; exit status 1 |
 
 - The mark is checked on named bindings only. A pattern variable never needs
   it, and the program's body has no name.
 - A function is blamed where it is named: `map head! l` makes the binding that
   writes it partial, not `map`.
-- Partial means "may crash *when forced*": `let x! = head! [] in 0` does not
-  crash.
+- Partial means "may fail *when forced*": `let x! = head! [] in 0` does not
+  fail.
 - The check is syntactic and conservative: `if (isEmpty l) 0 (head! l)` cannot
-  crash but is partial. Write the match it stands for (`{ [] -> 0, List h _ ->
+  fail but is partial. Write the match it stands for (`{ [] -> 0, List h _ ->
   h }`), use a total form (`headOr 0 l`), or `unreachable`.
 - The run-time errors of other builtins (division by zero, …) are not tracked.
 
@@ -702,7 +721,8 @@ would without its types.
 A well-typed program stops with an error, a source location and a reduction
 trace on:
 
-- `crash` and `unreachable`; `abort`, which prints only its message;
+- a partial lambda applied to a value it leaves unhandled;
+- `unreachable`; `abort`, which prints only its message;
 - `div` or `mod` with a divisor that truncates to zero, or an operand that is
   not finite or beyond ±2⁶³;
 - `write` given a number that is not a Unicode code point, `bwrite` one that is
@@ -710,7 +730,7 @@ trace on:
 - `hash` of a value containing a function;
 - `stdin` reading input that is not valid UTF-8.
 
-A failed match cannot happen, since matches are exhaustive. A value that
+No other match can fail, since every other lambda is exhaustive. A value that
 depends on itself without progress (`let x = add 1 x in x`) is not detected: its
 evaluation does not terminate.
 
@@ -753,7 +773,6 @@ library follows the same order ([STDLIB.md](STDLIB.md#conventions)).
 | `bwrite l` | `List Number -> List Number` | `l`, after writing its elements as bytes |
 | `stdin` | `String` | the standard input, decoded from UTF-8 |
 | `bstdin` | `List Number` | the standard input, as bytes |
-| `crash msg` | `String -> a` | stops the program ([§7](#7-partial-functions)) |
 | `unreachable msg` | `String -> a` | stops the program ([§7](#7-partial-functions)) |
 | `abort msg` | `String -> a` | stops the program with exit status 1 ([§7](#7-partial-functions)) |
 

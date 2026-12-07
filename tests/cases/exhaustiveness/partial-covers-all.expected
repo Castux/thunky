@@ -1,0 +1,4 @@
+tests/cases/exhaustiveness/partial-covers-all.þ:2:13: this partial lambda covers every value: write { … }
+let f! = {! True -> 1, False -> 0 } in
+            ^^^^^^^^^^^^^^^^
+Type checker found 1 error

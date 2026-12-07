@@ -128,7 +128,7 @@ func (c *converter) expr(e syntax.Expression) Term {
 			cases[i] = Case{p, c.expr(lc.Expression)}
 			c.pop()
 		}
-		return Lam{cases}
+		return Lam{Cases: cases, Partial: e.Partial}
 	case *syntax.Operation:
 		return c.operation(e)
 	case *syntax.Let:
@@ -248,7 +248,7 @@ func desugarLet(binds []Bind, body Term) Term {
 		b := group[0]
 		rhs := b.Expr
 		if occurs(b.Name, rhs) {
-			rhs = App{comb("fix"), Lam{[]Case{{PVar{b.Name}, rhs}}}}
+			rhs = App{comb("fix"), Lam{Cases: []Case{{PVar{b.Name}, rhs}}}}
 		}
 		n, inLam := countUses(b.Name, result, false)
 		switch {
@@ -257,7 +257,7 @@ func desugarLet(binds []Bind, body Term) Term {
 		case n == 1 && !inLam:
 			result = subst(b.Name, rhs, result)
 		default:
-			result = App{Lam{[]Case{{PVar{b.Name}, result}}}, rhs}
+			result = App{Lam{Cases: []Case{{PVar{b.Name}, result}}}, rhs}
 		}
 	}
 	return result

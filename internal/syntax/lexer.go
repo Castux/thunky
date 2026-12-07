@@ -16,9 +16,9 @@ var (
 	// A comment runs to the end of the line, or to the end of the file when the
 	// last line has no terminator (a file — or an editor buffer — may end on a
 	// comment with no trailing newline).
-	reComment    = regexp.MustCompile(`^--[^\n\r]*(\r?\n|$)`)
+	reComment = regexp.MustCompile(`^--[^\n\r]*(\r?\n|$)`)
 	// A value name may end in `!`, the mark of a partial function (one that
-	// can reach crash); see types/partial.go.
+	// can reach a partial lambda); see types/partial.go.
 	reIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*!?`)
 	reString     = regexp.MustCompile(`^('[^']*'|"[^"]*")`)
 	reNumber     = regexp.MustCompile(`^\d+(\.\d+)?`)
@@ -51,7 +51,7 @@ var keywords = map[string]bool{
 }
 
 var symbols = []string{
-	"->", "<*", "*>",
+	"->", "<*", "*>", "{!",
 	">", "<", ".", "=", ",", ";", ":", "|",
 	"(", ")", "{", "}", "[", "]",
 }

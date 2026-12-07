@@ -47,17 +47,17 @@ insert = x -> { Heap cmp tree -> Heap cmp (merge cmp (Node 1 x Leaf Leaf) tree) 
 top : Heap a -> Maybe a,
 top = { Heap _ Leaf -> None, Heap _ (Node _ x _ _) -> Some x },
 
--- top! h: the first element; crashes on an empty heap
+-- top! h: the first element; fails on an empty heap
 top! : Heap a -> a,
-top! = h -> top h > { Some x -> x, None -> crash "top!: empty heap" },
+top! = top *> value!,
 
 -- pop h: Some heap without its first element, or None if h is empty
 pop : Heap a -> Maybe (Heap a),
 pop = h -> uncons h > fmap second,
 
--- pop! h: h without its first element; crashes on an empty heap
+-- pop! h: h without its first element; fails on an empty heap
 pop! : Heap a -> Heap a,
-pop! = h -> pop h > { Some rest -> rest, None -> crash "pop!: empty heap" },
+pop! = pop *> value!,
 
 -- uncons h: Some [first element, the rest], or None if h is empty; top and pop
 -- in one step

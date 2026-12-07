@@ -1,11 +1,11 @@
--- Correctly marked: first! can crash, safeFirst cannot, firstOfAll! reaches
+-- Correctly marked: first! is partial, safeFirst is not, firstOfAll! reaches
 -- head! through map (blamed where head! is named), and nonEmpty uses
 -- unreachable, which does not make it partial.
 import list, maybe in
 module
 
 first! : List a -> a,
-first! = { List x _ -> x, Empty -> crash "first!: empty" },
+first! = {! List x _ -> x },
 
 safeFirst : List a -> Maybe a,
 safeFirst = { List x _ -> Some x, Empty -> None },

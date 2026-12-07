@@ -156,8 +156,12 @@ type Let struct {
 	Start source.SourcePos
 }
 
+// A Lambda is `p -> e` or `{ p1 -> e1, … }`. Partial marks the `{! … }`
+// form: its cases may leave values unhandled, which fail at run time, and the
+// binding it is in must be named with a `!` (types/partial.go).
 type Lambda struct {
-	Cases []*LambdaCase
+	Cases   []*LambdaCase
+	Partial bool
 
 	Start, End source.SourcePos
 }

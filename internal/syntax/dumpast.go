@@ -137,7 +137,11 @@ func writeASTExpr(sb *strings.Builder, expr Expression, prefix string, isLast bo
 		}
 
 	case *Lambda:
-		astLine(sb, prefix, isLast, "lambda (%d case(s))", len(e.Cases))
+		kind := "lambda"
+		if e.Partial {
+			kind = "partial lambda"
+		}
+		astLine(sb, prefix, isLast, "%s (%d case(s))", kind, len(e.Cases))
 		nextPrefix := prefix
 		if isLast {
 			nextPrefix += "    "

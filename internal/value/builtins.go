@@ -60,14 +60,11 @@ func EvalStructuralBuiltin(op PrimOp, args []Value) Value {
 		})
 		panic(&source.RuntimeError{Message: string(msg), Plain: true})
 
-	case PrimCrash, PrimUnreachable:
-		var msg []rune
+	case PrimUnreachable:
+		msg := []rune("reached the unreachable: ")
 		walkList(args[0], PrimNames[op], "string", func(num float64) {
 			msg = append(msg, rune(num))
 		})
-		if op == PrimUnreachable {
-			msg = append([]rune("reached the unreachable: "), msg...)
-		}
 		RaiseBuiltinError(string(msg))
 		return args[0] // unreachable
 

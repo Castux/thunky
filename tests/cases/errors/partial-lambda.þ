@@ -1,0 +1,6 @@
+-- A value a partial lambda leaves unhandled stops the program at run time,
+-- located at the lambda's patterns and naming the binding it is in.
+let
+  digit! = {! 0 -> "zero", 1 -> "one" },
+  result! = digit! 2
+in write result!

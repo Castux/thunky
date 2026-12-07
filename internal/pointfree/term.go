@@ -34,7 +34,12 @@ type App struct{ F, X Term }
 
 // Lam is a lambda with one or more cases. Only a single case whose pattern is a
 // name (or a 2-tuple of such, via uncurry) is eliminated.
-type Lam struct{ Cases []Case }
+// Lam is a lambda; Partial marks the `{! … }` form, whose cases may leave
+// values unhandled.
+type Lam struct {
+	Cases   []Case
+	Partial bool
+}
 
 type Case struct {
 	Pat  Pattern
@@ -256,7 +261,7 @@ func subst(x string, r, t Term) Term {
 		for i, c := range t.Cases {
 			cases[i] = Case{c.Pat, subst(x, r, c.Body)}
 		}
-		return Lam{cases}
+		return Lam{Cases: cases, Partial: t.Partial}
 	case Tuple:
 		return Tuple{substAll(x, r, t.Elems)}
 	case List:

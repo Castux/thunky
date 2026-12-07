@@ -130,7 +130,7 @@ How does this work?
 
 No recursion call stack. No recomputation. Each Fibonacci number is computed exactly once.
 
-`list.drop 1` skips the first element, and is total: on an empty list it returns the empty list. `list.tail! fibonacci` would compute the same thing, since `fibonacci` is never empty, but `tail!` crashes on the empty list, and using it would make the binding partial, to be named `fibonacci!` (Chapter 5).
+`list.drop 1` skips the first element, and is total: on an empty list it returns the empty list. `list.tail! fibonacci` would compute the same thing, since `fibonacci` is never empty, but `tail!` fails on the empty list, and using it would make the binding partial, to be named `fibonacci!` (Chapter 5).
 
 This pattern — using a lazy stream defined in terms of itself — is one of the signature techniques of lazy functional programming.
 

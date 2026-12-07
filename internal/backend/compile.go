@@ -348,7 +348,7 @@ func (c *compiler) declareLambda(lam core.Lambda) int32 {
 		}
 		captures = append(captures, Capture{FromUpvalue: addr.Kind == core.AddrUpvalue, Slot: addr.Slot, Name: name})
 	}
-	c.prog.Closures = append(c.prog.Closures, ClosureTemplate{Frame: lam.Frame, Capture: captures, NoMatch: lam.NoMatch})
+	c.prog.Closures = append(c.prog.Closures, ClosureTemplate{Frame: lam.Frame, Capture: captures, NoMatch: lam.NoMatch, Owner: lam.Owner})
 
 	c.pending = append(c.pending, func() {
 		c.prog.Closures[idx].Code = c.pc()
@@ -365,7 +365,7 @@ func (c *compiler) declareLambda(lam core.Lambda) int32 {
 				failTarget = c.pc()
 			} else {
 				failTarget = c.pc()
-				c.emit(NoMatch, 0)
+				c.emit(NoMatch, idx) // the closure, for its Owner
 			}
 			for _, slot := range failSlots {
 				c.patchB(slot, failTarget)

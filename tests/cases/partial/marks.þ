@@ -1,6 +1,6 @@
--- A named binding that can reach crash, a module binding (good.th) or a let
--- binding (helper!), is named with a trailing `!`, and one so named can reach
--- crash: the compiler checks both.
+-- A named binding that can reach a partial lambda, a module binding (good.th)
+-- or a let binding (helper!), is named with a trailing `!`, and one so named
+-- can reach one: the compiler checks both.
 import list, maybe, good in
 let helper! = l -> good.first! l in
 show [helper! [1; 2], good.first! [3], good.safeFirst [] > maybe.withDefault 0,

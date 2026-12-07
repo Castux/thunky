@@ -2,7 +2,7 @@
 
 You can now write real programs, which means you will start breaking them. This chapter is about reading what Thunky tells you when you do.
 
-Most mistakes are caught before the program runs: the type checker rejects a value of the wrong kind where it is used, and a match that forgets a case where it is written. What is left for run time — a deliberate `crash`, such as the head of an empty list, or a division by zero — has one trait worth knowing in advance: it often points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of mistakes that account for most of the errors beginners meet.
+Most mistakes are caught before the program runs: the type checker rejects a value of the wrong kind where it is used, and a match that forgets a case where it is written. What is left for run time — a case deliberately left unhandled, such as the head of an empty list, or a division by zero — has one trait worth knowing in advance: it often points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of mistakes that account for most of the errors beginners meet.
 
 ---
 
@@ -15,7 +15,7 @@ A program passes through four stages, and each can reject it:
 | **Lexer / parser** | Malformed syntax | `expected X, found Y instead` |
 | **Analyzer** | Names that resolve to nothing | `no definition for x`, then `Analyzer found N errors` |
 | **Type checker** | Values of the wrong type, matches that miss a case | `type mismatch in …`, `this match does not cover every value`, then `Type checker found N errors` |
-| **Runtime** | A deliberate `crash`, a division by zero | the message, then `while reducing: …` |
+| **Runtime** | A deliberately unhandled case, a division by zero | the message, then `while reducing: …` |
 
 All four print `file:line:column:` followed by the message, then quote the offending line with a caret underline. All four exit with status `1`.
 
@@ -132,7 +132,7 @@ The type checker reports every error it can find independently, so fixing them o
 
 ### Runtime errors
 
-What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`, a division by zero. The standard library's partial functions end in a `crash` case for exactly these (Chapter 5), and `crash` stops the program with its message:
+What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`, a division by zero. The standard library's partial functions are partial lambdas for exactly these (Chapter 5), and a value they leave unhandled stops the program:
 
 ```thunky-static
 import list in
@@ -145,13 +145,13 @@ in
 ```
 
 ```text
-core/list.þ:47:11: head!: empty list
-	Empty -> crash "head!: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^^
+core/list.þ:45:12: head!: unhandled case: []
+head! = {! List h _ -> h },
+           ^^^^^^^^
 while reducing: priciest!
 ```
 
-The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `priciest!`, and that is where it broke." (The binding carries a `!` because it uses `head!`, which can crash; the compiler requires it, as explained below.) With more named steps between, it reads `a → b → c`: `a` needed `b`, which needed `c`.
+The last line is the **reduction trace**, and it is the closest thing a lazy language has to a stack trace. Read it left to right as "I was asked for `priciest!`, and that is where it broke." (The binding carries a `!` because it uses `head!`, which is partial; the compiler requires it, as explained below.) With more named steps between, it reads `a → b → c`: `a` needed `b`, which needed `c`.
 
 There is no ordinary call stack to report. A thunk is *built* in one place and *forced* in a completely different one, so the machine's own stack does not mirror your program's structure at all. Instead the runtime records the names of the bindings whose evaluation was in progress. Anonymous intermediate values are skipped, which is why the trace is a short skeleton of named steps rather than a hundred frames.
 
@@ -167,7 +167,7 @@ In the example above, your program is not mentioned in the location at all. The 
 
 **When a location points into `core/`, the bug is in the value you passed in, not in the library.** Work backwards:
 
-1. Read the *message*, not the location. `head!: empty list` names the function and what it was given.
+1. Read the *message*, not the location. `head!: unhandled case: []` names the function and what it was given.
 2. Read the trace, if there is one. It names the bindings in your code that led here.
 3. Ask which of *your* values the library function was chewing on.
 
@@ -179,14 +179,14 @@ show (head! (filter (gt 100) [10; 20]))
 ```
 
 ```text
-core/list.þ:47:11: head!: empty list
-	Empty -> crash "head!: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^^
+core/list.þ:45:12: head!: unhandled case: []
+head! = {! List h _ -> h },
+           ^^^^^^^^
 ```
 
 Everything here is an anonymous subexpression, so there is nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
 
-The other way out is not to crash at all. `head` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake. The `!` in `head!` is the warning: every binding that can crash is named with one, and the compiler checks it — a binding that uses `head!` must be named with a `!` itself. When an empty list means the *input* is wrong, say so and stop: `abort "no prices given"` (or `maybe.orAbort "no prices given"` on a `Maybe`) prints just that message and exits, and marks nothing, because the case is handled.
+The other way out is not to fail at all. `head` returns a `Maybe`, and `headOr` takes a default: reach for them whenever an empty list is a possibility rather than a mistake. The `!` in `head!` is the warning: every partial binding is named with one, and the compiler checks it — a binding that uses `head!` must be named with a `!` itself. When an empty list means the *input* is wrong, say so and stop: `abort "no prices given"` (or `maybe.orAbort "no prices given"` on a `Maybe`) prints just that message and exits, and marks nothing, because the case is handled.
 
 ---
 
@@ -201,10 +201,10 @@ Nearly every error a beginner hits is one of these.
 | `expected: Number, found: List Number` in `eq` | `eq` is arithmetic | use `equal` |
 | `no sort fits here` on a list of strings | `list.sort` compares numbers | import `text`, whose `sort` (and `compare`) is for strings |
 | `… is applied to too many arguments` | two expressions juxtaposed | combine them into one |
-| `this match does not cover every value` | a missing case | add it, or end with `crash` |
+| `this match does not cover every value` | a missing case | add it, or mark the lambda partial: `{! … }` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
-| a `crash` message from `core/` | a `!` function given the value it rejects | use the plain (`Maybe`) or `…Or` variant |
-| `f can crash (through …): name it f!` | a binding reaches `crash` or a `!` binding | handle the case (a match, `orAbort`, `unreachable`), or name it `f!` |
+| an `unhandled case` from `core/` | a `!` function given the value it rejects | use the plain (`Maybe`) or `…Or` variant |
+| `f is partial (through …): name it f!` | a binding contains a partial lambda or uses a `!` binding | handle the case (a match, `orAbort`, `unreachable`), or name it `f!` |
 | *hangs, no message at all* | a `let` binding defined in terms of itself | rename the binding |
 
 The last one has no diagnostic and gets its own section below. The rest, in order:
@@ -308,7 +308,7 @@ let describe = { 0 -> "none", 1 -> "one" } in
 ```text
 prog.th:1:18: this match does not cover every value
   missing: _
-  (add a case for it; for a deliberate failure, end it with crash)
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 let describe = { 0 -> "none", 1 -> "one" } in
                  ^^^^^^^^^^^^^^
 ```
@@ -462,7 +462,7 @@ When a program is wrong rather than merely broken, work in this order.
 - Four stages can reject a program — parser, analyzer, type checker, runtime — and all four exit with status `1`. Only a runtime error can happen after output has already been printed.
 - `found eof` means an opener was never closed; the real mistake is above the reported position.
 - The analyzer reports every unresolved name; the type checker reports every type error and missed case, with what it expected and what it found.
-- A runtime error is a `crash` (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
+- A runtime error is an unhandled case (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
 - `while reducing: a → b → c` is the reduction trace: the named bindings that were being forced. Naming intermediates with `let` makes it informative.
 - The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `list.sort` on strings, two expressions juxtaposed, a missing case, and a missing `import`.
 - A `let` binding whose right-hand side mentions its own name hangs with no diagnostic at all.
@@ -549,13 +549,13 @@ in
 <summary>Solution</summary>
 
 ```text
-core/list.þ:613:11: maximum!: empty list
-	Empty -> crash "maximum!: empty list"
-	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/maybe.þ:35:13: value!: unhandled case: None
+value! = {! Some x -> x },
+            ^^^^^^
 while reducing: peak!
 ```
 
-The location is in `core/list.þ`, but the trace names `peak!`, and `peak!` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default, and `peak` loses its `!`:
+The location is in `core/maybe.þ` — `maximum!` is `maximum` followed by `maybe.value!`, which met the `None` of an empty list — but the trace names `peak!`, and `peak!` is defined in terms of `high` — that is the path back to the real situation: no reading exceeds 10. An empty list is a legitimate case here, not a mistake, so use the total variant with a default, and `peak` loses its `!`:
 
 ```
 import list in

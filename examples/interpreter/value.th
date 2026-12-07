@@ -29,7 +29,7 @@ type Value =
 -- The builtins the evaluator implements, one constructor each.
 type Primitive = Add | Sub | Mul | Div | Fdiv | Mod | Fmod | Pow | Sqrt
 	| Eq | Lt | Lte | Gte | Gt | Neq | Equal | Seq | Eval | Peek | Show
-	| Write | Bwrite | ToString | Hash | Crash | Unreachable,
+	| Write | Bwrite | ToString | Hash | Unreachable,
 
 -- An environment: a short list of the names bound by patterns, most recent
 -- first, in front of a table of everything else. Values in it may be

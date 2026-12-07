@@ -1,0 +1,3 @@
+-- A partial lambda must leave some value unhandled.
+let f! = {! True -> 1, False -> 0 } in
+show (f! True)

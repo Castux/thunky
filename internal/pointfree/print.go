@@ -112,13 +112,17 @@ func (p *printer) term(t Term, level int) {
 			p.elems(t.Elems, "; ", "")
 		}
 	case Lam:
-		if len(t.Cases) == 1 {
+		if len(t.Cases) == 1 && !t.Partial {
 			p.open(level > levelTop)
 			p.lamCase(t.Cases[0])
 			p.close(level > levelTop)
 			return
 		}
-		p.w("{ ")
+		if t.Partial {
+			p.w("{! ")
+		} else {
+			p.w("{ ")
+		}
 		for i, c := range t.Cases {
 			if i > 0 {
 				p.w(", ")

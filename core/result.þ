@@ -48,6 +48,6 @@ fromMaybe = e -> { Some x -> Ok x, None -> Err e },
 orAbort : Result a String -> a,
 orAbort = { Ok x -> x, Err e -> abort e },
 
--- value! r: the value of Ok; crashes with the reason for Err
+-- value! r: the value of Ok; fails on Err, showing it with its reason
 value! : Result a String -> a,
-value! = { Ok x -> x, Err e -> crash e }
+value! = {! Ok x -> x }

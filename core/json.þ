@@ -96,7 +96,7 @@ parse = text -> parseValue text
 		([reason, at] -> Err (flatten ["invalid JSON at offset "; string (sub (length at) (length text)); ": "; reason]))
 		([value, _] -> Ok value),
 
--- parse! text: the JSON document in text; crashes with parse's reason if it is
+-- parse! text: the JSON document in text; fails, showing parse's reason, if it is
 -- not one.
 parse! : String -> Json,
 parse! = parse *> value!,

@@ -264,7 +264,8 @@ func patString(p *pat, atom bool) string {
 }
 
 // checkExhaustive reports a lambda that does not cover its argument type, and
-// each case no value can reach.
+// each case no value can reach. A partial lambda (`{! … }`) is the reverse: it
+// must leave some value unhandled, which fails at run time.
 func (c *Checker) checkExhaustive(lam *syntax.Lambda) {
 	var rows [][]*pat
 	for _, lc := range lam.Cases {
@@ -274,8 +275,13 @@ func (c *Checker) checkExhaustive(lam *syntax.Lambda) {
 		}
 		rows = append(rows, row)
 	}
-	if w, ok := witness(rows, 1); ok {
-		c.report(lam.Cases[0].Pattern.FirstPos().To(lam.Cases[len(lam.Cases)-1].Pattern.LastPos()), "this match does not cover every value\n  missing: "+patString(w[0], false)+
-			"\n  (add a case for it; for a deliberate failure, end it with crash)")
+	span := lam.Cases[0].Pattern.FirstPos().To(lam.Cases[len(lam.Cases)-1].Pattern.LastPos())
+	w, ok := witness(rows, 1)
+	switch {
+	case ok && !lam.Partial:
+		c.report(span, "this match does not cover every value\n  missing: "+patString(w[0], false)+
+			"\n  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })")
+	case !ok && lam.Partial:
+		c.report(span, "this partial lambda covers every value: write { … }")
 	}
 }

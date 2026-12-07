@@ -443,7 +443,8 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 		return &List{SubExpressions: exprs, Start: start, End: p.PrevPos()}
 	}
 
-	if p.Accept("{") {
+	if p.Is("{") || p.Is("{!") {
+		partial := p.Consume().Kind == "{!"
 		cases := []*LambdaCase{}
 		for {
 			cases = append(cases, p.ParseLambdaCase())
@@ -453,7 +454,7 @@ func (p *Parser) ParseAtomic(mandatory bool) Expression {
 		}
 		p.Expect("}")
 
-		return &Lambda{Cases: cases, Start: start, End: p.PrevPos()}
+		return &Lambda{Cases: cases, Partial: partial, Start: start, End: p.PrevPos()}
 	}
 
 	if mandatory {

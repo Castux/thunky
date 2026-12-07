@@ -513,7 +513,7 @@ func shallowWHNF(v value.Value) (value.Value, bool) {
 func isStructural(op value.PrimOp) bool {
 	switch op {
 	case value.PrimEqual, value.PrimEval, value.PrimPeek, value.PrimShow,
-		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash, value.PrimCrash, value.PrimUnreachable, value.PrimAbort:
+		value.PrimWrite, value.PrimBwrite, value.PrimString, value.PrimHash, value.PrimUnreachable, value.PrimAbort:
 		return true
 	}
 	return false
@@ -528,7 +528,7 @@ func isStructural(op value.PrimOp) bool {
 func (m *Machine) finishBuiltin(op value.PrimOp, args []value.Value, pos source.SourcePos, stack []StackFrame) value.Value {
 	if isStructural(op) {
 		// A structural kernel may force deeper structure, which may run another
-		// builtin (crash's message may call equal); that one must not leave its
+		// builtin (unreachable's message may call equal); that one must not leave its
 		// location behind for this one's errors, so it is restored on return.
 		savedPos, savedStack := m.builtinPos, m.builtinStack
 		m.builtinPos = pos
@@ -738,9 +738,11 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			})
 
 		case NoMatch:
-			m.raiseRuntimeError(
-				"no pattern matched value "+value.StringifyValue(arg),
-				noMatch, stack)
+			msg := "unhandled case: " + value.StringifyValue(arg)
+			if owner := m.Prog.Closures[in.A].Owner; owner != "" {
+				msg = owner + ": " + msg
+			}
+			m.raiseRuntimeError(msg, noMatch, stack)
 
 		// --- Build instructions ---
 		case PushConst:

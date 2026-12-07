@@ -1,6 +1,6 @@
 tests/cases/exhaustiveness/missing-nested.þ:3:3: this match does not cover every value
   missing: [List _ (List _ _), List _ _]
-  (add a case for it; for a deliberate failure, end it with crash)
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
   [Empty, _] -> 0,
   ^^^^^^^^^^^^^^^^
 Type checker found 1 error

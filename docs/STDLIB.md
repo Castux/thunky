@@ -186,7 +186,7 @@ directly — `{ None -> …, Some x -> … }` — or use the functions below.
 | `andThen f m` | `(a -> Maybe b) -> Maybe a -> Maybe b` | apply `f` to the wrapped value and return its result; propagate `None`: chains steps that may each fail |
 | `orElse other m` | `Maybe a -> Maybe a -> Maybe a` | `m` if it is `Some`, otherwise `other` |
 | `when cond x` | `Bool -> a -> Maybe a` | `Some x` if `cond` holds, `None` otherwise |
-| `value! m` | `Maybe a -> a` | the wrapped value; crashes on `None` |
+| `value! m` | `Maybe a -> a` | the wrapped value; fails on `None` |
 | `orAbort msg m` | `String -> Maybe a -> a` | the wrapped value; for `None`, stops the program with `msg` (`abort`: a handled case, so the caller is not partial) |
 | `withDefault def m` | `a -> Maybe a -> a` | the wrapped value, or `def` if `None` |
 | `fold def f m` | `b -> (a -> b) -> Maybe a -> b` | `f` applied to the wrapped value, or `def` if `None` |
@@ -228,7 +228,7 @@ overload them by type.
 | `fold onErr onOk r` | `(e -> b) -> (a -> b) -> Result a e -> b` | one function for each case |
 | `toMaybe r` | `Result a e -> Maybe a` | `Some` value, or `None` (the reason is dropped) |
 | `fromMaybe e m` | `e -> Maybe a -> Result a e` | `Ok` of the value, or `Err e` for `None` |
-| `value! r` | `Result a String -> a` | the value; crashes with the reason for `Err` |
+| `value! r` | `Result a String -> a` | the value; fails on `Err`, showing it with its reason |
 | `orAbort r` | `Result a String -> a` | the value; for `Err`, stops the program with the reason (`abort`) |
 
 ---
@@ -297,7 +297,7 @@ List Number`, which the builtin module declares
 | `lookup key l` | `a -> List [a, b] -> Maybe b` | search an association list `[[k1, v1]; …]`; `Some v` for the first matching key, or `None` |
 
 **Accessors.** Each comes in three forms: the plain name returns a `Maybe`, the
-`!` form crashes on the empty list or an index past the end
+`!` form fails on the empty list or an index past the end
 ([§7](LANGUAGE.md#7-partial-functions)), and the `…Or` form takes a default.
 
 | Name | Type | Description |
@@ -310,9 +310,9 @@ List Number`, which the builtin module declares
 | `maximum l` | `List Number -> Maybe Number` | `Some` largest element, or `None` |
 | `minimum l` | `List Number -> Maybe Number` | `Some` smallest element, or `None` |
 | `uncons l` | `List a -> Maybe [a, List a]` | `Some [h, t]`, or `None` if `l` is empty |
-| `head! l`, `tail! l`, `last! l`, `init! l` | `List a -> a`, `List a -> List a`, … | the same without the `Maybe`; crash on `[]` |
-| `nth! n l` | `Number -> List a -> a` | element at index `n`; crashes if `l` is too short |
-| `maximum! l`, `minimum! l` | `List Number -> Number` | largest / smallest element; crash on `[]` |
+| `head! l`, `tail! l`, `last! l`, `init! l` | `List a -> a`, `List a -> List a`, … | the same without the `Maybe`; fail on `[]` |
+| `nth! n l` | `Number -> List a -> a` | element at index `n`; fails if `l` is too short |
+| `maximum! l`, `minimum! l` | `List Number -> Number` | largest / smallest element; fail on `[]` |
 | `headOr def l` | `a -> List a -> a` | first element, or `def` if `l` is empty |
 | `lastOr def l` | `a -> List a -> a` | last element, or `def` if `l` is empty |
 | `nthOr def n l` | `a -> Number -> List a -> a` | element at index `n`, or `def` if `l` is too short |
@@ -446,7 +446,7 @@ These work on any list; on strings they are the usual text operations.
 | `sort l` | `List Number -> List Number` | `sortBy compare` on numbers (`text.sort` on strings) |
 | `sortOn key l` | `(a -> Number) -> List a -> List a` | ascending by a numeric key, computed once per element; stable. For a key of another ordered type, `sortBy (on compare key)` |
 | `maximumBy cmp l`, `minimumBy cmp l` | `(a -> a -> Ordering) -> List a -> Maybe a` | the largest / smallest element under `cmp` (the first of equals), or `None` |
-| `maximumBy! cmp l`, `minimumBy! cmp l` | `(a -> a -> Ordering) -> List a -> a` | the same, crashing on `[]` |
+| `maximumBy! cmp l`, `minimumBy! cmp l` | `(a -> a -> Ordering) -> List a -> a` | the same, failing on `[]` |
 
 ```
 import core, list, text in
@@ -534,7 +534,7 @@ the functions below rather than the constructors.
 | `top h` | `Heap a -> Maybe a` | `Some` first element, or `None` if empty |
 | `pop h` | `Heap a -> Maybe (Heap a)` | `Some` heap without its first element, or `None` |
 | `uncons h` | `Heap a -> Maybe [a, Heap a]` | `top` and `pop` in one step |
-| `top! h`, `pop! h` | `Heap a -> a`, `Heap a -> Heap a` | the same, crashing on an empty heap |
+| `top! h`, `pop! h` | `Heap a -> a`, `Heap a -> Heap a` | the same, failing on an empty heap |
 | `union h1 h2` | `Heap a -> Heap a -> Heap a` | the elements of both, ordered by `h1`'s comparator |
 
 ```
@@ -981,7 +981,7 @@ hands the pairs to the `table` module.
 | Name | Type | Description |
 |------|------|-------------|
 | `parse text` | `String -> Result Json String` | `Ok value`, or `Err` with the offset and reason of the first error |
-| `parse! text` | `String -> Json` | the document; crashes with `parse`'s reason if it is not valid JSON |
+| `parse! text` | `String -> Json` | the document; fails on invalid JSON, showing `parse`'s `Err` and reason |
 | `stringify value` | `Json -> String` | compact text |
 | `stringifyPretty indent value` | `Number -> Json -> String` | one member or element per line, indented |
 | `isNull value` | `Json -> Bool` | |
@@ -1014,7 +1014,7 @@ normally be written as `\t`, `\n`, etc. must be expressed as integers.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `char s` | `List a -> a` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than a crash, and `char` is not partial |
+| `char s` | `List a -> a` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than unhandled, and `char` is not partial |
 
 The named constants cover the characters that cannot be written literally:
 
@@ -1075,7 +1075,7 @@ All functions below take a Unicode code point (an integer, as found in a Thunky 
 | Name | Type | Description |
 |------|------|-------------|
 | `toNumber s` | `String -> Maybe Number` | `Some` number written in `s`, or `None` if `s` is not exactly one decimal number: an optional sign, digits, optionally a fraction (`.` and digits) and an exponent (`e`/`E`, optional sign, digits). Nothing else is accepted, not even surrounding spaces |
-| `toNumber! s` | `String -> Number` | the same, crashing (and quoting `s`) if it is not a number |
+| `toNumber! s` | `String -> Number` | the same, failing if it is not a number |
 
 The digits are read as one integer and scaled by a power of ten once, so
 `toNumber "2.0025"` is the same number as the literal `2.0025`.

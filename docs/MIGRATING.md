@@ -25,14 +25,14 @@ misbehaving, so the compiler finds every place to change.
 | string-literal patterns `"abc" -> …` | unchanged, but the match needs a case for every other string (`_ -> …`) |
 | a list of mixed values `[1; "a"]` | a tuple `[1, "a"]` |
 | a tagged tuple `["circle", r]` | a declared type: `type Shape = Circle Number \| …` |
-| a match with no case for some values | add the case; for a deliberate failure, `_ -> crash "message"` |
+| a match with no case for some values | add the case, or make the lambda partial on purpose, `{! … }` |
 | a redundant catch-all after complete cases | remove it (an unreachable case is an error) |
 | an identifier with an uppercase initial | rename it: uppercase names are types and constructors |
 | `as` as an identifier | rename it: `as`, `type`, `alias` are keywords |
 | `_` used as a variable | `_` is a wildcard: it binds nothing |
-| `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `maybe.value`, `heap.top`, `heap.pop` (crashing) | `head!`, `tail!`, …, `value!`, `top!`, `pop!`; the plain names now return a `Maybe` |
+| `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `maybe.value`, `heap.top`, `heap.pop` (failing) | `head!`, `tail!`, …, `value!`, `top!`, `pop!`; the plain names now return a `Maybe` |
 | `headSafe`, `tailSafe`, `lastSafe`, `initSafe`, `nthSafe`, `topSafe`, `popSafe` | `head`, `tail`, `last`, `init`, `nth`, `top`, `pop` |
-| a binding (module or `let`) that can crash | handle the case (a total form, `maybe.orAbort` / `abort` for bad input, `unreachable` for an impossible case), or name it with a trailing `!` (the compiler says which ones) |
+| a binding (module or `let`) that can fail on a case it leaves unhandled | handle the case (a total form, `maybe.orAbort` / `abort` for bad input, `unreachable` for an impossible case), or name it with a trailing `!` (the compiler says which ones) |
 
 List literals still build lists: `[]`, `[a]`, `[a; b; c]`, and a trailing `;`
 is accepted (`[a;]`). Commas build tuples of two fields or more.
@@ -51,7 +51,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   A match on numbers always needs a catch-all case.
 - **"unreachable case"**: the cases before it already match everything it
   matches; remove it.
-- **"f can crash (through …): name it f!"**: `f` reaches `crash` or a `!`
+- **"f is partial (through …): name it f!"**: `f` contains a partial lambda or a `!`
   binding such as `head!`; this applies to `let` bindings too. Use a total
   form (`head`, `headOr`, `drop 1` for `tail!`), `orAbort` to refuse bad input,
   `unreachable` for a case that cannot happen, or rename it `f!`.
@@ -69,7 +69,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   type has an overloaded `compare`.
 - `list`: `isList`, `cons` (use `List`) and `emptyList` (use `[]`) are gone;
   predicates return `Bool`; `head`, `tail`, `last`, `init`, `nth`, `maximum`,
-  `minimum` return a `Maybe` (the `!` forms crash). `sortWith` is replaced by
+  `minimum` return a `Maybe` (the `!` forms fail). `sortWith` is replaced by
   `sortBy` with an `Ordering` comparator (`sortWith lt` → `sortBy compare`,
   `sortWith gt` → `sortBy (flip compare)`, `sortWith (on lt f)` → `sortOn f`),
   a stable merge sort; new `sortOn`, `maximumBy`, `minimumBy`, `size`.
@@ -102,7 +102,7 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   constructor functions (`jsonNull`, …) are gone; `path` takes a
   `List Step` with `type Step = Key String | Index Number`. `parse` returns a
   `Result Json String` with the offset and reason of an error; `parse!`
-  crashes with them. `typeOf` is gone.
+  fails on them. `typeOf` is gone.
 - `table`: `type Table k v = Table (List [k, v])`, a type of its own:
   `table.fromList [[k, v]; …]` builds one. `containsKey`/`containsValue` are
   `hasKey`/`hasValue`, `merge` is `union`.

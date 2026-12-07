@@ -8,7 +8,7 @@
 --
 -- Failure is a value that every combinator has to pass along; `andThen` is what
 -- does the passing, and it is the reason this file reads as a chain rather than
--- as a sequence of statements. `crash` could stop the interpreter outright, but
+-- as a sequence of statements. `abort` could stop the interpreter outright, but
 -- then a parse error would be reported at its place in *this* file.
 --
 -- Three things are desugared here rather than in the evaluator, because they
@@ -317,7 +317,7 @@ startsAtom = lex.lexemeOf *> {
 	LUpper _ -> True,
 	LString _ -> True,
 	LWildcard -> True,
-	LSymbol s -> has s ["("; "["; "{"],
+	LSymbol s -> has s ["("; "["; "{"; "{!"],
 	_ -> False
 },
 
@@ -334,6 +334,7 @@ parseAtom = tokens -> let rest = advance tokens in tokens > current > lex.lexeme
 		if (equal s "(")   (parseParenthesised rest)
 		< if (equal s "[") (parseBracketed rest)
 		< if (equal s "{") (parseBraceLambda rest)
+		< if (equal s "{!") (parseBraceLambda rest)
 		< Err "expected an expression" (offsetAt tokens),
 	_           -> Err "expected an expression" (offsetAt tokens)
 },

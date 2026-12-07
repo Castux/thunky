@@ -1,7 +1,7 @@
 -- let bindings are checked like module bindings, at any depth: second and the
--- inner binding reach crash through head! and are not marked; outer! is
+-- inner binding are partial through head! and are not marked; outer! is
 -- rightly marked, since its definition contains inner's; safe! is marked but
--- cannot crash. Pattern variables (x) are free.
+-- is not partial. Pattern variables (x) are free.
 import list in
 let
   second = l -> head! (tail! l),

@@ -30,12 +30,9 @@ andThen = f -> {
 	Some x -> f x
 },
 
--- value! m: the value in Some x; crashes on None.
+-- value! m: the value in Some x; fails on None.
 value! : Maybe a -> a,
-value! = {
-	Some x -> x,
-	None -> crash "value!: None"
-},
+value! = {! Some x -> x },
 
 -- orAbort message m: the value in Some x; for None, the program stops with
 -- message (abort): a handled case, for input a program validates and refuses,

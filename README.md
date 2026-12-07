@@ -179,7 +179,7 @@ Delete the `Rect` case from `area` and the program does not compile:
 ```text
 prog.þ:23:12: this match does not cover every value
   missing: Rect _ _
-  (add a case for it; for a deliberate failure, end it with crash)
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 ```
 
 ## Documentation

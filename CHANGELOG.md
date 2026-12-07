@@ -27,6 +27,17 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
+- **Breaking:** `crash` is removed, replaced by **partial lambdas**:
+  `{! p1 -> e1, … }` may leave values unhandled, and must leave at least one.
+  A value it does not handle stops the program with
+  `head!: unhandled case: []`: the innermost named binding, the value, the
+  location of the lambda's patterns and the trace. A binding is partial (and
+  named with `!`) when it contains a partial lambda or mentions a partial
+  binding. The library's `!` accessors are now compositions with `list.head!`
+  and `maybe.value!` (`last! = last *> value!`), so their failures name those
+  two; `text.toNumber!` and `result.value!` no longer print a custom message.
+  The partiality messages read "f is partial (through …)" and "f! is not
+  partial".
 - LANGUAGE.md restructured as a reference: lexical elements, grammar, types,
   declarations and scope, expressions, partial functions, modules, evaluation,
   builtins, the command. The grammar is now complete (list and string

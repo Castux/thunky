@@ -39,7 +39,7 @@ keywords = ["let"; "in"; "module"; "import"; "type"; "alias"; "as"],
 -- The multi-character symbols come first: the language matches them before
 -- their prefixes, so `->` is never a `-` followed by a `>`.
 symbols : List String,
-symbols = ["->"; "<*"; "*>"; ">"; "<"; "."; "="; ","; ";"; ":"; "|";
+symbols = ["->"; "<*"; "*>"; "{!"; ">"; "<"; "."; "="; ","; ";"; ":"; "|";
 	"("; ")"; "{"; "}"; "["; "]"],
 
 isIdentifierStart : Number -> Bool,

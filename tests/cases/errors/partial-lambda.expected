@@ -1,0 +1,4 @@
+tests/cases/errors/partial-lambda.þ:4:15: digit!: unhandled case: 2
+  digit! = {! 0 -> "zero", 1 -> "one" },
+              ^^^^^^^^^^^^^^
+while reducing: result!

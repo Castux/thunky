@@ -42,7 +42,7 @@ func step(t Term) (Term, bool) {
 			cases[i] = Case{cs.Pat, b}
 			changed = changed || c
 		}
-		t = Lam{cases}
+		t = Lam{Cases: cases, Partial: u.Partial}
 	case Let:
 		binds := make([]Bind, len(u.Binds))
 		for i, b := range u.Binds {
