@@ -1,4 +1,5 @@
--- There is no infix minus and no unary minus token: '-' alone is a lexing error
--- (subtraction is the builtin sub; negation is math.negate).
+-- There is no infix minus and no unary minus operator: a minus sign is only
+-- part of a number literal when glued to its digits, and alone it is a lexing
+-- error (subtraction is the builtin sub; negation is math.negate).
 import core in
 show (sub 5 - 2)

@@ -1009,25 +1009,27 @@ specific to text: characters, lines and words, formatting, and parsing.
 
 **Characters**
 
-Thunky string literals have no escape sequences, so characters that would
-normally be written as `\t`, `\n`, etc. must be expressed as integers.
+A character is its code point, a `Number`. A `"…"` literal writes any of them
+with an escape (`"\t"`, `"\u{1b}"`); `char` and the constants below give the
+code point itself.
 
 | Name | Type | Description |
 |------|------|-------------|
 | `char s` | `List a -> a` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than unhandled, and `char` is not partial |
 
-The named constants cover the characters that cannot be written literally:
+Named constants for the code points of characters that need an escape or are
+invisible:
 
-| Constant | Value | Usual escape |
+| Constant | Value | In a `"…"` literal |
 |----------|-------|--------------|
-| `nul` | 0 | `\0` |
+| `nul` | 0 | `\u{0}` |
 | `tab` | 9 | `\t` |
 | `lf` | 10 | `\n` |
 | `cr` | 13 | `\r` |
-| `esc` | 27 | `\e` |
+| `esc` | 27 | `\u{1b}` |
 | `space` | 32 | |
 | `dquote` | 34 | `\"` |
-| `quote` | 39 | `\'` (string delimiter — cannot appear in a literal) |
+| `quote` | 39 | `\'` |
 | `backslash` | 92 | `\\` |
 
 **Formatting**

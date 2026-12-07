@@ -33,6 +33,8 @@ misbehaving, so the compiler finds every place to change.
 | `head`, `tail`, `last`, `init`, `nth`, `maximum`, `minimum`, `maybe.value`, `heap.top`, `heap.pop` (failing) | `head!`, `tail!`, …, `value!`, `top!`, `pop!`; the plain names now return a `Maybe` |
 | `headSafe`, `tailSafe`, `lastSafe`, `initSafe`, `nthSafe`, `topSafe`, `popSafe` | `head`, `tail`, `last`, `init`, `nth`, `top`, `pop` |
 | a binding (module or `let`) that can fail on a case it leaves unhandled | handle the case (a total form, `maybe.orAbort` / `abort` for bad input, `unreachable` for an impossible case), or name it with a trailing `!` (the compiler says which ones) |
+| a backslash in a `"…"` string (`"C:\dev"`) | `"C:\\dev"`, or the raw `'C:\dev'`: `"…"` has escapes (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\u{…}`), any other is an error |
+| `math.negate 3`, `sub 3 0` for a negative constant | `-3` (optional: the sign glued to the digits is part of the literal) |
 
 List literals still build lists: `[]`, `[a]`, `[a; b; c]`, and a trailing `;`
 is accepted (`[a;]`). Commas build tuples of two fields or more.

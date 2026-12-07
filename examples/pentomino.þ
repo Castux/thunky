@@ -109,7 +109,7 @@ let
   -- masksOf positions: one 3-bit mask per column from 0 to the rightmost
   -- column, with bit dy set when positions contains [dx, dy] (none for no
   -- positions).
-  masksOf = positions -> let maxDx = positions > map first > maximumOr (negate 1) in
+  masksOf = positions -> let maxDx = positions > map first > maximumOr -1 in
     rangeIncl 0 maxDx
     > map (dx ->
         positions

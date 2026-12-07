@@ -44,7 +44,7 @@ let
   alwaysFive = core.const 5,
   compareByAbs = core.on lt math.abs    -- compare by absolute value
 in
-  show [alwaysFive 100, alwaysFive "anything", compareByAbs (math.negate 3) 2]
+  show [alwaysFive 100, alwaysFive "anything", compareByAbs -3 2]
 ```
 
 - `const c x = c` — ignores its second argument.
@@ -146,7 +146,7 @@ import math in
 show [
   math.succ 5,        -- 6  (add 1)
   math.pred 5,        -- 4  (sub 1)
-  math.abs (negate 7),-- 7
+  math.abs -7,-- 7
   math.max 3 7,       -- 7
   math.min 3 7,       -- 3
   math.clamp 0 10 15, -- 10 (clamped to upper bound)
@@ -345,7 +345,7 @@ Strings are lists of code points. `text` adds higher-level operations.
 
 ### Character literals
 
-There are no escape sequences in Thunky strings. Use `text.char` and named constants:
+A character is its code point. A `"…"` string writes special characters with escapes (`"\n"`, `"\t"`, `"\u{e9}"`); for the code point itself, use `text.char` and the named constants:
 
 ```
 import text in
@@ -753,8 +753,8 @@ let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > result.orAbort in
 ] > text.unlines > write
 ```
 
-Note the single quotes around the document: Thunky strings have no escape
-sequences, so a string holding double quotes is written with single ones.
+Note the single quotes around the document: a `'…'` string is raw, so double
+quotes need no escape inside it (in `"…"`, each would be `\"`).
 
 The full interface of all three is in
 [the language reference](../STDLIB.md).
@@ -795,11 +795,11 @@ Write a function `safeSqrt` that returns `Some (sqrt x)` if `x ≥ 0`, `None` ot
 <summary>Solution</summary>
 
 ```
-import core, list, maybe, math in
+import core, list, maybe in
 let
   safeSqrt = x -> if (gte 0 x) (Some (sqrt x)) None
 in
-  map (x -> safeSqrt x > maybe.fmap (mul 10)) [4; math.negate 1; 9; math.negate 4] > show
+  map (x -> safeSqrt x > maybe.fmap (mul 10)) [4; -1; 9; -4] > show
 ```
 
 Output: `[Some 20; None; Some 30; None]`

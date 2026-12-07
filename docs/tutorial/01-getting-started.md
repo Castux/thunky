@@ -301,26 +301,26 @@ Output: `7`
 
 ---
 
-### Exercise 1.6 — There are no negative literals
+### Exercise 1.6 — There is no minus operator
 
-There is no unary minus in Thunky, and `-` is not part of a number token, so this does not even lex:
+`-` only exists as the sign of a number literal: `-3` is a literal, but there is no subtraction or negation operator, so this does not even lex:
 
 ```thunky-static
-show -273.15
+let t = 273.15 in show (0 - t)
 ```
 
-Produce the tuple `[-273.15, -3, 3]` anyway.
+With `t = 273.15`, produce the tuple `[-273.15, -3, 3]`, computing the first field from `t`.
 
 <details>
 <summary>Solution</summary>
 
 ```
-show [sub 273.15 0, sub 3 0, 3]
+let t = 273.15 in show [sub t 0, -3, 3]
 ```
 
 Output: `[-273.15, -3, 3]`
 
-`sub a b` is `b - a`, so `sub 273.15 0` is `0 - 273.15`. Negative *values* are perfectly ordinary; it is only the negative *literal* that is missing. (`import math in ...` also gives you `math.negate`.)
+`sub a b` is `b - a`, so `sub t 0` is `0 - t`. The sign is part of the literal only when glued to the digits: `- 3` is an error. (`import math in ...` also gives you `math.negate`.)
 
 </details>
 

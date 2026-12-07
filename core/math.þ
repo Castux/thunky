@@ -21,7 +21,7 @@ negate = n -> sub n 0, -- arithmetic negation: negate n = 0 - n
 
 -- signum n: sign of n (-1, 0, or 1)
 signum : Number -> Number,
-signum = n -> if (eq n 0) 0 (if (lt 0 n) (negate 1) 1),
+signum = n -> if (eq n 0) 0 (if (lt 0 n) -1 1),
 
 -- abs n: absolute value of n
 abs : Number -> Number,

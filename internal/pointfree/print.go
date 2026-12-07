@@ -246,9 +246,14 @@ func (p *printer) pattern(pat Pattern) {
 
 // quote picks a delimiter the string does not contain; the lexer has no
 // escapes, and the parser accepted the literal, so one of the two works.
+// quote writes a string literal: "…" when no character needs escaping, the raw
+// '…' when it has no ', and "…" with \\ and \" escapes otherwise.
 func quote(s string) string {
-	if strings.Contains(s, `"`) {
+	switch {
+	case !strings.ContainsAny(s, `"\`):
+		return `"` + s + `"`
+	case !strings.Contains(s, "'"):
 		return "'" + s + "'"
 	}
-	return `"` + s + `"`
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }

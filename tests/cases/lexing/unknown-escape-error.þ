@@ -1,0 +1,2 @@
+-- An escape the language does not define is an error, not a literal backslash.
+write "C:\dev\thunky"

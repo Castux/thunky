@@ -10,8 +10,8 @@ syntax "thunky" "\.(th|þ)$"
 # (nano applies the last matching rule, so put strings after comments to win)
 color brightblack "--.*$"
 
-# String literals (no escape sequences; strings cannot span lines)
-color green "\"[^\"]*\""
+# String literals: "…" with backslash escapes, raw '…' (matched within a line)
+color green "\"(\\.|[^\"\\])*\""
 color green "'[^']*'"
 
 # Keywords
@@ -23,8 +23,8 @@ color brightblue "\<[A-Z][A-Za-z0-9_]*\>"
 # Built-in functions
 color magenta "\<(add|mul|sub|div|fdiv|mod|fmod|pow|sqrt|eq|lt|lte|gte|gt|neq|equal|eval|peek|show|write|bwrite|stdin|bstdin|seq|hash|string|unreachable|abort)\>"
 
-# Numeric literals (integer and fractional)
-color yellow "\<[0-9]+(\.[0-9]+)?\>"
+# Numeric literals: signed; decimal with fraction and exponent, hex, binary
+color yellow "-?\<(0x[0-9a-fA-F]+|0b[01]+|[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?)\>"
 
 # Lambda arrow and pipe/compose operators
 color red "(->|<\*|\*>|>|<|\|)"

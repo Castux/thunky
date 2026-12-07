@@ -39,6 +39,7 @@
 ; ----------------------------------------------------------------- literals
 (number) @number
 (string) @string
+(escape_sequence) @string.escape
 (comment) @comment
 
 ; ----------------------------------------------------------------- names

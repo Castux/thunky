@@ -63,12 +63,12 @@ its value.
 Source text is UTF-8. It is split into tokens from left to right, each the
 longest prefix that forms a token; whitespace (space, tab, carriage return,
 line feed, form feed) and comments separate tokens and are otherwise ignored.
-Tokens need no separator when the boundary is unambiguous: `1e3` is the number
-`1` followed by the name `e3`. A character that starts no token is an error.
+Tokens need no separator when the boundary is unambiguous: `f(x)` is `f`, `(`,
+`x`, `)`. A character that starts no token is an error.
 
-**Comments** start with `--` and run to the end of the line. There is no minus
-sign: `-` alone is not a token, so there are no negative literals
-(`math.negate 1`, `sub 1 0`).
+**Comments** start with `--` and run to the end of the line. `-` is otherwise
+only the sign of a number literal: there is no minus operator (subtraction is
+`sub`, negation `math.negate`), and a `-` not glued to digits is an error.
 
 **Identifiers** are `[a-zA-Z_][a-zA-Z0-9_]*`. The case of the first character
 decides the class, everywhere:
@@ -84,13 +84,36 @@ decides the class, everywhere:
 **Keywords** are reserved and are not names: `alias`, `as`, `import`, `in`,
 `let`, `module`, `type`.
 
-**Numbers** are `[0-9]+(\.[0-9]+)?`, read as the nearest 64-bit floating-point
-value. A literal beyond the largest finite one is an error.
+**Numbers** are an optional `-` glued to the digits, then a decimal,
+hexadecimal or binary literal:
 
-**Strings** are `'…'` or `"…"`: any characters, newlines included, up to the
-next occurrence of the opening quote. There are no escapes, so a string cannot
-contain its own quote character. A string literal denotes the list of its
-Unicode code points ([§6](#lists-and-strings)).
+| Form | Pattern | Examples |
+| --- | --- | --- |
+| decimal | `[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?` | `42`, `3.14`, `1e9`, `2.5e-3` |
+| hexadecimal | `0x[0-9a-fA-F]+` | `0xFF`, `0x1f` |
+| binary | `0b[01]+` | `0b1010` |
+
+`-3`, `-0x10` and `-1e3` are literals, also as patterns (`{ -1 -> … }`). A
+literal is read as the nearest 64-bit floating-point value; one beyond the
+largest finite value is an error. A letter, digit or `_` glued to a literal
+makes it malformed (`0x`, `1e`, `0b2`, `12ab`). Because the sign belongs to the
+literal, `f x-1` is `f x (-1)`.
+
+**Strings** are `"…"` or `'…'`, and may span lines. A string literal denotes
+the list of its Unicode code points ([§6](#lists-and-strings)).
+
+- `"…"` runs to the next unescaped `"` and decodes escapes. A backslash
+  followed by anything else is an error.
+
+  | Escape | Code point |
+  | --- | --- |
+  | `\n` `\t` `\r` | line feed, tab, carriage return |
+  | `\\` `\"` `\'` | backslash, double quote, apostrophe |
+  | `\u{X…}` | the Unicode scalar value written with 1 to 6 hexadecimal digits (`\u{e9}` is `é`) |
+
+- `'…'` is raw: it runs to the next `'`, and a backslash is an ordinary
+  character, which suits text full of backslashes (`'C:\dev'`, patterns). It
+  cannot contain `'`.
 
 **Symbols** are `->` `<*` `*>` `{!` `>` `<` `.` `=` `,` `;` `:` `|` `(` `)` `{` `}`
 `[` `]`.

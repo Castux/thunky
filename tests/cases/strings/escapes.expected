@@ -1,0 +1,7 @@
+tab:	here
+quote: " apostrophe: ' backslash: \
+unicode: é😀A
+raw: \n \t \u{41} "quoted"
+first
+second
+[[13; 10], [97; 92; 98], [0]]

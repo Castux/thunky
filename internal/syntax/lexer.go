@@ -2,6 +2,8 @@ package syntax
 
 import (
 	"fmt"
+	"math"
+	"math/big"
 	"os"
 	"regexp"
 	"strconv"
@@ -20,9 +22,45 @@ var (
 	// A value name may end in `!`, the mark of a partial function (one that
 	// can reach a partial lambda); see types/partial.go.
 	reIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*!?`)
-	reString     = regexp.MustCompile(`^('[^']*'|"[^"]*")`)
-	reNumber     = regexp.MustCompile(`^\d+(\.\d+)?`)
+	// A '…' string is raw: it runs to the next quote, and a backslash is an
+	// ordinary character. A "…" string is scanned by lexEscaped.
+	reRawString = regexp.MustCompile(`^'[^']*'`)
+	// A number literal: an optional minus sign glued to the digits, then a
+	// hexadecimal (0x), binary (0b) or decimal literal, the last with an
+	// optional fraction and exponent.
+	reNumber = regexp.MustCompile(`^-?(0x[0-9a-fA-F]+|0b[01]+|[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?)`)
 )
+
+// ParseNumber returns the value of a number literal as reNumber admits it, or
+// an error when it is out of range for a 64-bit float. Hexadecimal and binary
+// literals are integers, rounded to the nearest float like decimal ones.
+func ParseNumber(text string) (float64, error) {
+	digits, negative := strings.CutPrefix(text, "-")
+	var v float64
+	if len(digits) > 2 && (digits[1] == 'x' || digits[1] == 'b') {
+		base := 16
+		if digits[1] == 'b' {
+			base = 2
+		}
+		n, ok := new(big.Int).SetString(digits[2:], base)
+		if !ok {
+			return 0, strconv.ErrSyntax
+		}
+		v, _ = new(big.Float).SetInt(n).Float64()
+		if math.IsInf(v, 0) {
+			return 0, strconv.ErrRange
+		}
+	} else {
+		var err error
+		if v, err = strconv.ParseFloat(digits, 64); err != nil {
+			return 0, err
+		}
+	}
+	if negative {
+		v = -v
+	}
+	return v, nil
+}
 
 type Token struct {
 	Kind  string
@@ -33,7 +71,7 @@ type Token struct {
 // Number returns a number token's value. LexContent validates every literal it
 // admits, so this cannot fail on a token the lexer produced.
 func (t Token) Number() float64 {
-	v, err := strconv.ParseFloat(t.Value, 64)
+	v, err := ParseNumber(t.Value)
 	if err != nil {
 		panic("Token.Number: not a valid number literal: " + t.Value)
 	}
@@ -133,8 +171,8 @@ lexLoop:
 			}
 		}
 
-		// 5. String literals
-		if match := reString.FindString(src[head:]); len(match) > 0 {
+		// 5. String literals: '…' raw, "…" with escapes.
+		if match := reRawString.FindString(src[head:]); len(match) > 0 {
 			pos := source.SourcePos{File: file, Start: head, Length: len(match)}
 			token := Token{Kind: "string", Value: match[1 : len(match)-1], Pos: pos}
 
@@ -142,18 +180,37 @@ lexLoop:
 			head += len(match)
 			continue lexLoop
 		}
+		if src[head] == '"' {
+			value, length, ok := lexEscaped(file, src, head)
+			if !ok {
+				return nil
+			}
+			pos := source.SourcePos{File: file, Start: head, Length: length}
+			tokens = append(tokens, Token{Kind: "string", Value: value, Pos: pos})
+			head += length
+			continue lexLoop
+		}
 
 		// 6. Number literals
 		if match := reNumber.FindString(src[head:]); len(match) > 0 {
 			pos := source.SourcePos{File: file, Start: head, Length: len(match)}
 
-			// The literal is well-formed by construction (reNumber admits only
-			// digits and one dot), so the only way ParseFloat can fail is
-			// ErrRange — a literal too large for a float64. Catch it here, where
-			// there is a position to report: Token.Number() has none, and its
-			// assertion panic is not the parser's "expect" sentinel, so
-			// Recover() would re-raise it as a Go stack dump.
-			if _, err := strconv.ParseFloat(match, 64); err != nil {
+			// A letter, digit or underscore glued to a literal makes it
+			// malformed (0x, 1e, 0b2, 12ab), rather than a literal followed by
+			// a name.
+			if end := head + len(match); end < len(src) && isNameByte(src[end]) {
+				pos.Length = len(match) + len(reIdentifier.FindString(src[end:]))
+				source.Log("malformed number literal", pos, source.SeverityError)
+				return nil
+			}
+
+			// The literal is well-formed by construction, so the only way
+			// ParseNumber can fail is ErrRange — a literal too large for a
+			// float64. Catch it here, where there is a position to report:
+			// Token.Number() has none, and its assertion panic is not the
+			// parser's "expect" sentinel, so Recover() would re-raise it as a Go
+			// stack dump.
+			if _, err := ParseNumber(match); err != nil {
 				source.Log("number literal out of range for a 64-bit float", pos, source.SeverityError)
 				return nil
 			}
@@ -165,9 +222,9 @@ lexLoop:
 			continue lexLoop
 		}
 
-		// 7. Fail state. A quote here means reString found no closing one:
+		// 7. Fail state. A quote here means reRawString found no closing one:
 		// naming that beats reporting the quote as an unexpected character.
-		if c := src[head]; c == '\'' || c == '"' {
+		if src[head] == '\'' {
 			pos := source.SourcePos{File: file, Start: head, Length: 1}
 			source.Log("unterminated string literal", pos, source.SeverityError)
 			return nil
@@ -190,4 +247,69 @@ lexLoop:
 	tokens = append(tokens, Token{Kind: "eof", Pos: eofLoc})
 
 	return tokens
+}
+
+func isNameByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+const escapeU = `malformed escape: \u is written \u{X…}, with one to six hexadecimal digits`
+
+// lexEscaped scans the "…" string literal starting at src[head], which may
+// span lines, and decodes its escapes: \n, \t, \r, \\, \", \' and \u{X…} (one
+// to six hexadecimal digits naming a Unicode scalar value). It returns the
+// decoded text and the literal's length in bytes, or logs an error and returns
+// false.
+func lexEscaped(file *source.Source, src string, head int) (string, int, bool) {
+	var sb strings.Builder
+	i := head + 1
+	fail := func(start, length int, msg string) (string, int, bool) {
+		source.Log(msg, source.SourcePos{File: file, Start: start, Length: length}, source.SeverityError)
+		return "", 0, false
+	}
+	for i < len(src) {
+		c := src[i]
+		if c == '"' {
+			return sb.String(), i + 1 - head, true
+		}
+		if c != '\\' {
+			sb.WriteByte(c)
+			i++
+			continue
+		}
+		if i+1 >= len(src) {
+			break
+		}
+		switch e := src[i+1]; e {
+		case 'n':
+			sb.WriteByte('\n')
+		case 't':
+			sb.WriteByte('\t')
+		case 'r':
+			sb.WriteByte('\r')
+		case '\\', '"', '\'':
+			sb.WriteByte(e)
+		case 'u':
+			end := strings.IndexByte(src[i:], '}')
+			if !strings.HasPrefix(src[i+2:], "{") || end < 0 {
+				return fail(i, 2, escapeU)
+			}
+			hex := src[i+3 : i+end]
+			r, err := strconv.ParseUint(hex, 16, 32)
+			if err != nil || len(hex) == 0 || len(hex) > 6 {
+				return fail(i, end+1, escapeU)
+			}
+			if r > utf8.MaxRune || r >= 0xD800 && r <= 0xDFFF {
+				return fail(i, end+1, fmt.Sprintf(`\u{%s} is not a Unicode scalar value`, hex))
+			}
+			sb.WriteRune(rune(r))
+			i += end + 1
+			continue
+		default:
+			r, size := utf8.DecodeRuneInString(src[i+1:])
+			return fail(i, 1+size, fmt.Sprintf(`unknown escape sequence \%c: a backslash is written \\, or the string quoted '…', which has no escapes`, r))
+		}
+		i += 2
+	}
+	return fail(head, 1, "unterminated string literal")
 }

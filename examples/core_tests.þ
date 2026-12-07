@@ -69,7 +69,7 @@ runTests [
 	assert "math.negate-direct" (add (math.negate 5) 5) 0;
 	assert "math.negate-double" (5 > math.negate > math.negate) 5;
 	assert "math.signum-pos" (math.signum 5) 1;
-	assert "math.signum-neg" (5 > math.negate > math.signum) (math.negate 1);
+	assert "math.signum-neg" (5 > math.negate > math.signum) -1;
 	assert "math.signum-zero" (math.signum 0) 0;
 	assert "math.abs-pos" (math.abs 5) 5;
 	assert "math.abs-neg" (5 > math.negate > math.abs) 5;
@@ -78,18 +78,18 @@ runTests [
 	assert "math.max-equal" (math.max 10 10) 10;
 	assert "math.min" (math.min 5 10) 5;
 	assert "math.min-equal" (math.min 10 10) 10;
-	assert "math.clamp-lo" (math.clamp 0 10 (math.negate 5)) 0;
+	assert "math.clamp-lo" (math.clamp 0 10 -5) 0;
 	assert "math.clamp-mid" (math.clamp 0 10 5) 5;
 	assert "math.clamp-hi" (math.clamp 0 10 15) 10;
 	assert "math.trunc" (math.trunc 3.14) 3;
 	assert "math.floor-pos" (math.floor 3.14) 3;
-	assert "math.floor-neg" (3.14 > math.negate > math.floor) (math.negate 4);
+	assert "math.floor-neg" (3.14 > math.negate > math.floor) -4;
 	assert "math.floor-int" (math.floor 5) 5;
 	assert "math.ceil-pos" (math.ceil 3.14) 4;
-	assert "math.ceil-neg" (3.14 > math.negate > math.ceil) (math.negate 3);
+	assert "math.ceil-neg" (3.14 > math.negate > math.ceil) -3;
 	assert "math.ceil-int" (math.ceil 5) 5;
 	assert "math.round" (math.round 3.5) 4;
-	assert "math.round-neg" (2.5 > math.negate > math.round) (math.negate 2);
+	assert "math.round-neg" (2.5 > math.negate > math.round) -2;
 	assert "math.pow-exp-0" (pow 0 5) 1;
 	assert "math.pow-base-0" (pow 3 0) 0;
 	assert "math.pow-float" (pow 0.5 9) 3;
@@ -100,11 +100,11 @@ runTests [
 	assert "math.gcd-zero-second" (math.gcd 5 0) 5;
 	assert "math.lcm" (math.lcm 4 6) 12;
 	assert "math.lcm-zero" (math.lcm 0 5) 0;
-	assert "math.floorMod-negative" (math.floorMod 100 (negate 50)) 50;
+	assert "math.floorMod-negative" (math.floorMod 100 -50) 50;
 	assert "math.floorMod-positive" (math.floorMod 100 150) 50;
 	assert "math.floorMod-zero" (math.floorMod 100 0) 0;
-	assert "math.floorMod-exact-negative" (math.floorMod 100 (negate 100)) 0;
-	assert "math.floorMod-vs-mod" (math.floorMod 7 (negate 1)) 6;
+	assert "math.floorMod-exact-negative" (math.floorMod 100 -100) 0;
+	assert "math.floorMod-vs-mod" (math.floorMod 7 -1) 6;
 	assert "math.digits-0" (math.digits 0) [0;];
 	assert "math.digits" (math.digits 123) [1; 2; 3];
 	assert "math.digitsBase-2" (math.digitsBase 2 6) [1; 1; 0];
@@ -115,10 +115,10 @@ runTests [
 	assert "math.fromDigitsBase" (math.fromDigitsBase 16 [15; 15]) 255;
 	assert "math.fromDigits-inverse" (math.fromDigits (math.digits 9081726354)) 9081726354;
 	assert "math.isInteger-int" (math.isInteger 123) True;
-	assert "math.isInteger-neg" (math.isInteger (math.negate 123)) True;
+	assert "math.isInteger-neg" (math.isInteger -123) True;
 	assert "math.isInteger-zero" (math.isInteger 0) True;
 	assert "math.isInteger-float" (math.isInteger 0.5) False;
-	assert "math.isInteger-negfloat" (math.isInteger (negate 0.5)) False;
+	assert "math.isInteger-negfloat" (math.isInteger -0.5) False;
 
 
 	-- list.mf
@@ -293,7 +293,7 @@ runTests [
 	assert "list.maximumOr-empty" (list.maximumOr 42 []) 42;
 	-- The default must not take part in the comparison, as `foldlStrict max def`
 	-- would have it do.
-	assert "list.maximumOr-negative" (list.maximumOr 0 [sub 5 0; sub 3 0]) (sub 3 0);
+	assert "list.maximumOr-negative" (list.maximumOr 0 [-5; -3]) -3;
 	assert "list.minimumOr" (list.minimumOr 0 [3; 1; 2]) 1;
 	assert "list.minimumOr-empty" (list.minimumOr 42 []) 42;
 	assert "list.minimumOr-positive" (list.minimumOr 0 [3; 1]) 1;
@@ -308,7 +308,7 @@ runTests [
 	assert "list.times" (list.times 3 (add 1) 0) 3;
 	assert "list.times-0" (list.times 0 (add 1) 5) 5;
 	-- n <= 0 yields x itself.
-	assert "list.times-negative" (list.times (sub 2 0) (add 1) 5) 5;
+	assert "list.times-negative" (list.times -2 (add 1) 5) 5;
 	assert "list.lookup-found" (list.lookup 2 [[1, 10]; [2, 20]; [3, 30]]) (Some 20);
 	assert "list.lookup-missing" (list.lookup 5 [[1, 10]; [2, 20]]) None;
 	assert "list.count" (list.count (gt 2) [1; 2; 3; 4; 5]) 3;
@@ -352,17 +352,17 @@ runTests [
 	assert "text.stringToUpper" (text.stringToUpper "hello") "HELLO";
 	assert "text.stringToLower" (text.stringToLower "HELLO") "hello";
 	assert "text.toNumber" (text.toNumber "42") (Some 42);
-	assert "text.toNumber-neg" (text.toNumber "-17") (Some (math.negate 17));
+	assert "text.toNumber-neg" (text.toNumber "-17") (Some -17);
 	assert "text.toNumber-plus" (text.toNumber "+5") (Some 5);
 	assert "text.toNumber-empty" (text.toNumber "") None;
 	assert "text.toNumber-junk" [text.toNumber "12x", text.toNumber " 1", text.toNumber "1.", text.toNumber "-"] [None, None, None, None];
 	assert "text.toNumber-float" (text.toNumber "3.14") (Some 3.14);
-	assert "text.toNumber-float-neg" (text.toNumber "-2.5") (Some (math.negate 2.5));
+	assert "text.toNumber-float-neg" (text.toNumber "-2.5") (Some -2.5);
 	assert "text.toNumber-trail" (text.toNumber "2.2500") (Some 2.25);
 	assert "text.toNumber-exact" (text.toNumber "2.0025") (Some 2.0025);
 	assert "text.toNumber-leading-zeros" (text.toNumber "002.25") (Some 2.25);
 	assert "text.toNumber-exponent" [text.toNumber "6.02e23", text.toNumber "15E-1", text.toNumber "1e+2"] [Some (mul (pow 21 10) 602), Some 1.5, Some 100];
-	assert "text.toNumber!" (text.toNumber! "-0.5") (math.negate 0.5);
+	assert "text.toNumber!" (text.toNumber! "-0.5") -0.5;
 	assert "list.startsWith-True" (list.startsWith "abc" "abcdef") True;
 	assert "list.startsWith-False" (list.startsWith "def" "abcdef") False;
 	assert "list.stripPrefix" (list.stripPrefix "ab" "abcd") (Some "cd");
@@ -515,16 +515,16 @@ runTests [
 	assert "bit.clearBit" (bit.clearBit 3 15) 7;
 	assert "bit.bits-roundtrip" (bit.fromBits (bit.toBits 123456789)) 123456789;
 	assert "bit.toHex" (bit.toHex 3735928559) "deadbeef";
-	assert "bit.wrap-negative" (bit.wrap (negate 1)) 4294967295;
+	assert "bit.wrap-negative" (bit.wrap -1) 4294967295;
 
 	-- big.þ
 	assert "bigint.toString-zero" (bigint.toString (bigint.fromNumber 0)) "0";
-	assert "bigint.toString-negative" (bigint.toString (bigint.fromNumber (negate 42))) "-42";
+	assert "bigint.toString-negative" (bigint.toString (bigint.fromNumber -42)) "-42";
 	assert "bigint.fromString" (bigint.toString (bigint.fromString "987654321098765432109876543210"))
 		"987654321098765432109876543210";
 	assert "bigint.add" (bigint.toString (bigint.add (bigint.fromNumber 999999999999) (bigint.fromNumber 1)))
 		"1000000000000";
-	assert "bigint.add-signs" (bigint.toString (bigint.add (bigint.fromNumber 5) (bigint.fromNumber (negate 8)))) "-3";
+	assert "bigint.add-signs" (bigint.toString (bigint.add (bigint.fromNumber 5) (bigint.fromNumber -8))) "-3";
 	assert "bigint.sub-to-zero" (bigint.toString (bigint.sub (bigint.fromNumber 7) (bigint.fromNumber 7))) "0";
 	assert "bigint.mul" (bigint.toString (bigint.mul (bigint.fromNumber 123456789) (bigint.fromNumber 987654321)))
 		"121932631112635269";
@@ -788,7 +788,7 @@ runTests [
 	assert "bigint.negate" (bigint.toString (bigint.negate (bigint.fromNumber 7))) "-7";
 	assert "bigint.abs" (bigint.toString (bigint.abs (bigint.fromNumber 7 > bigint.negate))) "7";
 	assert "bigint.sign-pos" (bigint.sign (bigint.fromNumber 7)) 1;
-	assert "bigint.sign-neg" (bigint.sign (bigint.fromNumber 7 > bigint.negate)) (math.negate 1);
+	assert "bigint.sign-neg" (bigint.sign (bigint.fromNumber 7 > bigint.negate)) -1;
 	assert "bigint.sign-zero" (bigint.sign bigint.zero) 0;
 	assert "bigint.isZero-True" (bigint.isZero bigint.zero) True;
 	assert "bigint.isZero-False" (bigint.isZero bigint.one) False;
@@ -829,7 +829,7 @@ runTests [
 	assert "vec2.scale" (vec2.scale 3 [1, 2]) [3, 6];
 	assert "vec2.dot" (vec2.dot [1, 2] [3, 4]) 11;
 	assert "vec2.cross" (vec2.cross [1, 0] [0, 1]) 1;
-	assert "vec2.cross-cw" (vec2.cross [0, 1] [1, 0]) (math.negate 1);
+	assert "vec2.cross-cw" (vec2.cross [0, 1] [1, 0]) -1;
 	assert "vec2.norm" (vec2.norm [3, 4]) 5;
 	assert "vec2.distance" (vec2.distance [1, 1] [4, 5]) 5;
 	assert "vec2.manhattan" (vec2.manhattan [1, 2] [4, 6]) 7;
@@ -858,7 +858,7 @@ runTests [
 	assert "mat2.mulVec" (mat2.mulVec [[1, 2], [3, 4]] [1, 1]) [3, 7];
 	assert "mat2.transpose" (mat2.transpose [[1, 2], [3, 4]]) [[1, 3], [2, 4]];
 	assert "mat2.fromCols" (mat2.fromCols [1, 3] [2, 4]) [[1, 2], [3, 4]];
-	assert "mat2.det" (mat2.det [[1, 2], [3, 4]]) (math.negate 2);
+	assert "mat2.det" (mat2.det [[1, 2], [3, 4]]) -2;
 	assert "mat2.trace" (mat2.trace [[1, 2], [3, 4]]) 5;
 	assert "mat2.pow-fib" (mat2.pow 10 [[1, 1], [1, 0]]) [[89, 55], [55, 34]];
 	assert "mat2.pow-0" (mat2.pow 0 [[1, 1], [1, 0]]) mat2.identity;
@@ -907,14 +907,14 @@ runTests [
 	assert "matrix.mulVec" (matrix.mulVec [[1; 2]; [3; 4]] [1; 1]) [3; 7];
 	assert "matrix.pow-fib" (matrix.pow 10 [[1; 1]; [1; 0]]) [[89; 55]; [55; 34]];
 	assert "matrix.overloaded" ([[1; 2]; [3; 4]] > add (matrix.identity 2)) [[2; 2]; [3; 5]];
-	assert "matrix.rref" (matrix.rref [[1; 2; 3]; [4; 5; 6]]) [[1; 0; math.negate 1]; [0; 1; 2]];
+	assert "matrix.rref" (matrix.rref [[1; 2; 3]; [4; 5; 6]]) [[1; 0; -1]; [0; 1; 2]];
 	assert "matrix.rref-rank-deficient" (matrix.rref [[1; 2]; [2; 4]]) [[1; 2]; [0; 0]];
 	assert "matrix.rank" (matrix.rank [[1; 2; 3]; [2; 4; 6]; [1; 0; 1]]) 2;
 	assert "matrix.rank-zero" (matrix.rank [[0; 0]; [0; 0]]) 0;
 	assert "matrix.rank-tolerance" (matrix.rank [[1; 1]; [1; 1.0000000000000002]]) 1;
 	assert "matrix.det" (matrix.det [[2; 0]; [1; 3]]) (Some 6);
-	assert "matrix.det-swap" (matrix.det [[0; 1]; [1; 0]]) (Some (math.negate 1));
-	assert "matrix.det-3" (matrix.det [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]] > maybe.fmap round) (Some (math.negate 3));
+	assert "matrix.det-swap" (matrix.det [[0; 1]; [1; 0]]) (Some -1);
+	assert "matrix.det-3" (matrix.det [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]] > maybe.fmap round) (Some -3);
 	assert "matrix.det-singular" (matrix.det [[1; 2]; [2; 4]]) (Some 0);
 	assert "matrix.det-rect" (matrix.det [[1; 2]]) None;
 	assert "matrix.det-empty" (matrix.det []) (Some 1);
@@ -926,16 +926,16 @@ runTests [
 	assert "matrix.solve-wrong-length" (matrix.solve [[1; 0]; [0; 1]] [1]) None;
 	assert "matrix.solveMany" (matrix.solveMany [[2; 0]; [0; 4]] [[2; 4]; [4; 8]]) (Some [[1; 1]; [2; 2]]);
 	assert "matrix.solveMany-none" (matrix.solveMany [[2; 0]; [0; 4]] []) (Some []);
-	assert "matrix.solveGeneral" (matrix.solveGeneral [[1; 1]] [2]) (Some [[2; 0], [[math.negate 1; 1]]]);
+	assert "matrix.solveGeneral" (matrix.solveGeneral [[1; 1]] [2]) (Some [[2; 0], [[-1; 1]]]);
 	assert "matrix.solveGeneral-unique" (matrix.solveGeneral [[2; 0]; [0; 4]; [1; 1]] [2; 4; 2]) (Some [[1; 1], []]);
 	assert "matrix.solveGeneral-inconsistent" (matrix.solveGeneral [[1; 1]; [1; 1]] [1; 2]) None;
-	assert "matrix.nullSpace" (matrix.nullSpace [[1; 2]; [2; 4]]) [[math.negate 2; 1]];
+	assert "matrix.nullSpace" (matrix.nullSpace [[1; 2]; [2; 4]]) [[-2; 1]];
 	assert "matrix.nullSpace-full-rank" (matrix.nullSpace (matrix.identity 3)) [];
-	assert "matrix.detInt" (matrix.detInt [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]]) (Some (math.negate 3));
-	assert "matrix.detInt-swap" (matrix.detInt [[0; 2]; [3; 0]]) (Some (math.negate 6));
+	assert "matrix.detInt" (matrix.detInt [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]]) (Some -3);
+	assert "matrix.detInt-swap" (matrix.detInt [[0; 2]; [3; 0]]) (Some -6);
 	assert "matrix.detInt-singular" (matrix.detInt [[1; 2]; [2; 4]]) (Some 0);
 	assert "matrix.detInt-fraction" (matrix.detInt [[0.5; 0]; [0; 2]]) None;
-	assert "matrix.detInt-large" (matrix.detInt [[1000003; 1000033]; [1000037; 1000039]]) (Some (math.negate 28001104));
+	assert "matrix.detInt-large" (matrix.detInt [[1000003; 1000033]; [1000037; 1000039]]) (Some -28001104);
 	assert "matrix.solveInt" (matrix.solveInt [[2; 1]; [1; 3]] [3; 5]) (Some [[4; 7], 5]);
 	assert "matrix.solveInt-integral" (matrix.solveInt [[1; 2; 3]; [0; 1; 4]; [5; 6; 0]] [14; 14; 17]) (Some [[1; 2; 3], 1]);
 	assert "matrix.solveInt-negative-det" (matrix.solveInt [[0; 1]; [1; 0]] [2; 3]) (Some [[3; 2], 1]);

@@ -56,7 +56,7 @@ let
 	constant = n -> s -> [n, s],
 
 	manOrBoy = k -> a k
-		(constant 1) (constant (negate 1)) (constant (negate 1))
+		(constant 1) (constant -1) (constant -1)
 		(constant 1) (constant 0)
 		[0, hashmap.empty]
 		> first,

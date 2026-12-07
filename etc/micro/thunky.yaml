@@ -11,8 +11,8 @@ rules:
   # Line comments
   - comment: "--.*$"
 
-  # String literals (single-line; no escape sequences in Thunky)
-  - constant.string: "\"[^\"]*\""
+  # String literals: "…" with backslash escapes, raw '…' (matched within a line)
+  - constant.string: "\"(\\\\.|[^\"\\\\])*\""
   - constant.string: "'[^']*'"
 
   # Keywords
@@ -27,8 +27,8 @@ rules:
   # Partial functions: a trailing ! (they are partial)
   - special: "\\b[a-z_][a-zA-Z0-9_]*!"
 
-  # Numeric literals
-  - constant.number: "\\b[0-9]+(\\.[0-9]+)?\\b"
+  # Numeric literals: signed; decimal with fraction and exponent, hex, binary
+  - constant.number: "-?\\b(0x[0-9a-fA-F]+|0b[01]+|[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?)\\b"
 
   # Lambda arrow and pipe/compose operators
   - special: "(->|<\\*|\\*>|>|<|\\|)"

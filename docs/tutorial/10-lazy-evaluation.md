@@ -169,7 +169,7 @@ import list in
 
 This reads exactly 5 characters from standard input and writes them to output. The rest of stdin is never read.
 
-For line-by-line processing, split on `text.lf` (the newline code point — there are no escape sequences in Thunky string literals):
+For line-by-line processing, split on `text.lf`, the newline code point (`"\n"` is the one-character string):
 
 ```
 import list, text in

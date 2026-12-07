@@ -183,12 +183,12 @@ Transitive dependencies are loaded once and cached, but they are not in scope fo
 
 ```thunky-static
 import vec2 in
-  show (math.abs (math.negate 5))    -- ERROR: math is not in scope here
+  show (math.abs -5)    -- ERROR: math is not in scope here
 ```
 
 ```thunky-static
 import math, vec2 in
-  show (math.abs (math.negate 5))    -- OK
+  show (math.abs -5)    -- OK
 ```
 
 The builtin module is the exception that is not one: it is in scope everywhere because every unit imports it implicitly, not because it is re-exported.

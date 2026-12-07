@@ -197,7 +197,7 @@ Output: `cat mat on sat the`
 
 ```
 import core, list, math in
-[3; math.negate 8; 1; math.negate 4; 7; math.negate 2; 9; 5]
+[3; -8; 1; -4; 7; -2; 9; 5]
   > list.sortBy (flip (on compare math.abs))
   > list.take 5
   > show

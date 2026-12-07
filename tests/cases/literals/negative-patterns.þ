@@ -1,0 +1,8 @@
+-- A negative literal is a pattern like any number literal. A name followed by
+-- a glued minus sign and digits is that name applied to a negative literal.
+import list in
+let
+	sign = { -1 -> "minus", 0 -> "zero", 1 -> "plus", _ -> "other" },
+	f = x -> y -> [x, y]
+in
+	show [map sign [-1; 0; 1; -2], [f 3-4]]

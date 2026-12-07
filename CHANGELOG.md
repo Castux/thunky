@@ -23,8 +23,23 @@ interface is the language, the standard library, and the command line.
   if its combinators are used).
 - The Zed extension starts it (a Rust part, `etc/zed/src/lib.rs`, that runs the
   `thunky` on the PATH).
+- Negative number literals: a minus sign glued to the digits is part of the
+  literal (`-3`, `-0.5`), in expressions and patterns (`{ -1 -> … }`). There is
+  still no minus operator; `f x-1` is `f x (-1)`.
+- Number literals with an exponent (`1e9`, `2.5e-3`), hexadecimal (`0xFF`) and
+  binary (`0b1010`).
+- Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"`, `\'` and `\u{X…}`
+  (one to six hexadecimal digits). `'…'` strings stay raw.
 
 ### Changed
+
+- **Breaking:** a backslash in a `"…"` string starts an escape. A literal that
+  contained one is now an error ("unknown escape sequence") or, for `\n`, `\t`,
+  `\r`, `\\`, `\"`, `\'`, `\u{…}`, means something else; write the backslash as
+  `\\`, or quote the string with `'…'`. (No program of the repository had one.)
+- A letter, digit or `_` glued to a number literal is an error ("malformed
+  number literal": `0x`, `1e`, `12ab`) rather than a number followed by a name,
+  which could only ever be a type error.
 
 - A module that cannot be found is reported at its import, as a located error.
 - A diagnostic's underline covers the closing parenthesis of an expression

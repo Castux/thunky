@@ -1,0 +1,10 @@
+-- A "…" string has escapes: \n, \t, \r, \\, \", \' and \u{X…} (one to six
+-- hexadecimal digits). A '…' string is raw: a backslash is itself.
+-- Both may span lines.
+let
+	escaped = "tab:\there\nquote: \" apostrophe: \' backslash: \\\nunicode: \u{e9}\u{1F600}\u{41}",
+	raw = 'raw: \n \t \u{41} "quoted"',
+	multi = "first
+second"
+in
+	seq (write escaped) < seq (write raw) < seq (write multi) < show ["\r\n", 'a\b', "\u{0}"]

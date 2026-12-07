@@ -1,0 +1,3 @@
+tests/cases/lexing/malformed-number-error.þ:2:7: malformed number literal
+show [0x; 1]
+      ^^

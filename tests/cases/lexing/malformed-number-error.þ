@@ -1,0 +1,2 @@
+-- A letter glued to a number literal makes it malformed: 0x needs digits.
+show [0x; 1]

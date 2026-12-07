@@ -64,14 +64,14 @@ magCompare : List Number -> List Number -> Number,
 magCompare = a -> b ->
 	let la = length a, lb = length b in
 		if (neq la lb)
-			(if (builtin.lt lb la) (math.negate 1) 1)
+			(if (builtin.lt lb la) -1 1)
 			(magCompareSameLength (reverse a) (reverse b)),
 
 -- Both lists most significant first and of equal length.
 magCompareSameLength : List Number -> List Number -> Number,
 magCompareSameLength = xs -> ys -> [xs, ys] > {
 	[List x xrest, List y yrest] ->
-		if (builtin.lt y x)   (math.negate 1)
+		if (builtin.lt y x)   -1
 		< if (builtin.lt x y) 1
 		< magCompareSameLength xrest yrest,
 	_ -> 0
@@ -196,7 +196,7 @@ magDivMod = a -> b ->
 	-- magDivModSmall reports its remainder as a plain number, not a magnitude.
 	let bySmallDivisor = magDivModSmall (headOr 0 b) a > ([quotient, remainder] -> [quotient, magFromNumber remainder]) in
 		if (magIsZero b)                      [[], []]        -- caller's error; no crash
-		< if (eq (math.negate 1) (magCompare a b)) [[], a]         -- a < b
+		< if (eq -1 (magCompare a b)) [[], a]         -- a < b
 		< if (eq 1 (length b))                bySmallDivisor
 		< magDivModLarge a b,
 
@@ -293,7 +293,7 @@ isZero    = { BigInt _ mag -> magIsZero mag },
 -- fromNumber n: from an integer-valued number; exact below 2^53.
 fromNumber : Number -> BigInt,
 fromNumber = n -> if (builtin.lt 0 n)
-	(BigInt (math.negate 1) (magFromNumber (math.negate n)))
+	(BigInt -1 (magFromNumber (math.negate n)))
 	(BigInt 1 (magFromNumber n)),
 
 negate : BigInt -> BigInt,
@@ -305,7 +305,7 @@ abs    = { BigInt _ mag -> BigInt 1 mag },
 order : BigInt -> BigInt -> Number,
 order = a -> b ->
 	let sa = sign a, sb = sign b in
-		if (neq sa sb) (if (builtin.lt sb sa) (math.negate 1) 1)
+		if (neq sa sb) (if (builtin.lt sb sa) -1 1)
 		< if (eq sa 0) 0
 		< builtin.mul sa (magCompare (magnitude a) (magnitude b)),
 
@@ -399,13 +399,13 @@ powModBig = m -> e -> b ->
 -- *not* of this shape — a three-way result is not a predicate, and it answers
 -- "how does a compare to b" in the usual order.
 lt : BigInt -> BigInt -> Bool,
-lt  = threshold -> value -> eq (math.negate 1) (order value threshold),
+lt  = threshold -> value -> eq -1 (order value threshold),
 lte : BigInt -> BigInt -> Bool,
 lte = threshold -> value -> neq 1 (order value threshold),
 gt : BigInt -> BigInt -> Bool,
 gt  = threshold -> value -> eq 1 (order value threshold),
 gte : BigInt -> BigInt -> Bool,
-gte = threshold -> value -> neq (math.negate 1) (order value threshold),
+gte = threshold -> value -> neq -1 (order value threshold),
 
 -- toNumber: back to a plain number, losing exactness past 2^53.
 toNumber : BigInt -> Number,

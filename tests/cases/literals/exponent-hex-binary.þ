@@ -1,0 +1,7 @@
+-- Exponents, hexadecimal and binary literals, each with an optional minus sign.
+-- Hexadecimal digits may be of either case; the letters x, b and e may not.
+show [
+	[1e3; 1E3; 2.5e-2; 1e+2; -1e3; 6.02e23],
+	[0xFF; 0xff; 0x0; -0x10; 0x1F2E3D],
+	[0b0; 0b1010; -0b11; 0b11111111]
+]
