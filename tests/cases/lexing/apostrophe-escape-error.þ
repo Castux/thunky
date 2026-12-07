@@ -1,0 +1,2 @@
+-- An apostrophe needs no escape in a "…" string, and \' is not one.
+write "it\'s"

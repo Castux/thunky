@@ -151,7 +151,7 @@ it; the unused-binding warning (§11) gets private bindings for free.
 
 Decided and implemented in b241a8a:
 
-- `"…"` decodes `\n \t \r \\ \" \'` and `\u{X…}` (1–6 hex digits, a Unicode
+- `"…"` decodes `\n \t \r \\ \"` and `\uX…` (1–6 hex digits, greedy, a Unicode
   scalar value); any other escape is an error. `'…'` is raw (option B).
   Breaking only for a `"…"` literal containing a backslash: none in the
   repository.
@@ -165,7 +165,7 @@ Decided and implemented in b241a8a:
 Updated with it: LANGUAGE.md §2, STDLIB.md (`text` constants), the tutorial,
 MIGRATING.md, CHANGELOG, the library and examples (negative constants written
 as literals), `pointfree`'s string printing, and the four highlighters
-(CodeMirror, micro, nano, tree-sitter-thunky `20bf9aa`, pinned in
+(CodeMirror, micro, nano, tree-sitter-thunky `b5431da`, pinned in
 `etc/zed/extension.toml`; that commit is not pushed yet).
 
 ---

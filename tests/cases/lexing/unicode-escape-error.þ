@@ -1,2 +1,2 @@
--- A \u{…} escape must name a Unicode scalar value: a surrogate does not.
-write "\u{D800}"
+-- A \u escape must name a Unicode scalar value: a surrogate does not.
+write "\uD800"

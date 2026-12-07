@@ -108,8 +108,8 @@ the list of its Unicode code points ([§6](#lists-and-strings)).
   | Escape | Code point |
   | --- | --- |
   | `\n` `\t` `\r` | line feed, tab, carriage return |
-  | `\\` `\"` `\'` | backslash, double quote, apostrophe |
-  | `\u{X…}` | the Unicode scalar value written with 1 to 6 hexadecimal digits (`\u{e9}` is `é`) |
+  | `\\` `\"` | backslash, double quote |
+  | `\uX…` | the Unicode scalar value written by the longest run of 1 to 6 hexadecimal digits: `\ue9` is `é`, `\u1F600` is `😀`; a hexadecimal character right after needs the six-digit form, `\u0000e9f` is `é` then `f` |
 
 - `'…'` is raw: it runs to the next `'`, and a backslash is an ordinary
   character, which suits text full of backslashes (`'C:\dev'`, patterns). It

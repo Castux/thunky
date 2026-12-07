@@ -1,3 +1,3 @@
-tests/cases/lexing/unicode-escape-error.þ:2:8: \u{D800} is not a Unicode scalar value
-write "\u{D800}"
-       ^^^^^^^^
+tests/cases/lexing/unicode-escape-error.þ:2:8: \uD800 is not a Unicode scalar value
+write "\uD800"
+       ^^^^^^

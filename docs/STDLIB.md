@@ -1010,7 +1010,7 @@ specific to text: characters, lines and words, formatting, and parsing.
 **Characters**
 
 A character is its code point, a `Number`. A `"…"` literal writes any of them
-with an escape (`"\t"`, `"\u{1b}"`); `char` and the constants below give the
+with an escape (`"\t"`, `"\u1b"`); `char` and the constants below give the
 code point itself.
 
 | Name | Type | Description |
@@ -1022,14 +1022,14 @@ invisible:
 
 | Constant | Value | In a `"…"` literal |
 |----------|-------|--------------|
-| `nul` | 0 | `\u{0}` |
+| `nul` | 0 | `\u0` |
 | `tab` | 9 | `\t` |
 | `lf` | 10 | `\n` |
 | `cr` | 13 | `\r` |
-| `esc` | 27 | `\u{1b}` |
+| `esc` | 27 | `\u1b` |
 | `space` | 32 | |
 | `dquote` | 34 | `\"` |
-| `quote` | 39 | `\'` |
+| `quote` | 39 | |
 | `backslash` | 92 | `\\` |
 
 **Formatting**

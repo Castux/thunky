@@ -253,13 +253,16 @@ func isNameByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-const escapeU = `malformed escape: \u is written \u{X…}, with one to six hexadecimal digits`
+func isHexByte(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+}
 
 // lexEscaped scans the "…" string literal starting at src[head], which may
-// span lines, and decodes its escapes: \n, \t, \r, \\, \", \' and \u{X…} (one
-// to six hexadecimal digits naming a Unicode scalar value). It returns the
-// decoded text and the literal's length in bytes, or logs an error and returns
-// false.
+// span lines, and decodes its escapes: \n, \t, \r, \\, \" and \u followed by
+// the longest run of one to six hexadecimal digits, naming a Unicode scalar
+// value (so a hexadecimal character right after it needs the six-digit form:
+// "\u0000e9f" is é then f). It returns the decoded text and the literal's
+// length in bytes, or logs an error and returns false.
 func lexEscaped(file *source.Source, src string, head int) (string, int, bool) {
 	var sb strings.Builder
 	i := head + 1
@@ -287,23 +290,23 @@ func lexEscaped(file *source.Source, src string, head int) (string, int, bool) {
 			sb.WriteByte('\t')
 		case 'r':
 			sb.WriteByte('\r')
-		case '\\', '"', '\'':
+		case '\\', '"':
 			sb.WriteByte(e)
 		case 'u':
-			end := strings.IndexByte(src[i:], '}')
-			if !strings.HasPrefix(src[i+2:], "{") || end < 0 {
-				return fail(i, 2, escapeU)
+			n := 0
+			for n < 6 && i+2+n < len(src) && isHexByte(src[i+2+n]) {
+				n++
 			}
-			hex := src[i+3 : i+end]
-			r, err := strconv.ParseUint(hex, 16, 32)
-			if err != nil || len(hex) == 0 || len(hex) > 6 {
-				return fail(i, end+1, escapeU)
+			if n == 0 {
+				return fail(i, 2, `malformed escape: \u is followed by one to six hexadecimal digits`)
 			}
+			hex := src[i+2 : i+2+n]
+			r, _ := strconv.ParseUint(hex, 16, 32)
 			if r > utf8.MaxRune || r >= 0xD800 && r <= 0xDFFF {
-				return fail(i, end+1, fmt.Sprintf(`\u{%s} is not a Unicode scalar value`, hex))
+				return fail(i, 2+n, fmt.Sprintf(`\u%s is not a Unicode scalar value`, hex))
 			}
 			sb.WriteRune(rune(r))
-			i += end + 1
+			i += 2 + n
 			continue
 		default:
 			r, size := utf8.DecodeRuneInString(src[i+1:])

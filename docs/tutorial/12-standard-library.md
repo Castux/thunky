@@ -345,7 +345,7 @@ Strings are lists of code points. `text` adds higher-level operations.
 
 ### Character literals
 
-A character is its code point. A `"…"` string writes special characters with escapes (`"\n"`, `"\t"`, `"\u{e9}"`); for the code point itself, use `text.char` and the named constants:
+A character is its code point. A `"…"` string writes special characters with escapes (`"\n"`, `"\t"`, `"\ue9"`); for the code point itself, use `text.char` and the named constants:
 
 ```
 import text in

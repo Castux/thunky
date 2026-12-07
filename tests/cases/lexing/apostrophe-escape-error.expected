@@ -1,0 +1,3 @@
+tests/cases/lexing/apostrophe-escape-error.þ:2:10: unknown escape sequence \': a backslash is written \\, or the string quoted '…', which has no escapes
+write "it\'s"
+         ^^
