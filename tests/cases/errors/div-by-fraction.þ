@@ -1,0 +1,2 @@
+-- A divisor that truncates to zero is a division by zero.
+show (div 0.5 3)
