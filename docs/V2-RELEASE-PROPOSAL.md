@@ -16,7 +16,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 1 | Module interfaces: private bindings, abstract types | **done**: an `internal` section |
 | 2 | String escapes, negative / exponent / hex / binary literals | **done** (b241a8a) |
 | 3 | I/O model | **deferred** (out of scope for now) |
-| 4 | Standard library freeze audit | **decided** (below), two questions left |
+| 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **decided**; indexed sequence: question answered below |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
@@ -30,7 +30,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 15 | Release engineering, stance, versioned docs | **decided** |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
-Order of work: §2 (done) → §1 (done) → §4 → §6
+Order of work: §2, §1, §4 (done) → §6
 (needs §1 for abstract types) → §8 → §7 → §15; §14 alongside.
 
 ---
@@ -379,36 +379,35 @@ ambiguity), `json.quote`/`text.quote`, `bigint.normalize`/`vector.normalize`
 
 **Decided:** no real need for migrating, this has 0 users. once 2.0 is done and released, we'll be more strict with that
 
-### 4.9 Decisions and the remaining questions
+### 4.9 Done
 
-Where an "ok to all" covered a **[choose]** item, the first option listed is
-taken: R1 `set.difference` reordered in place, R5 `updateOr` kept, P3
-`get!` added, C3 `hashmap.hasValue` added, C4 the `fromList` policies kept.
-N2 extends to `startsWith`/`endsWith` → `hasPrefix`/`hasSuffix`. N16: `foldl`
-becomes strict and `foldlStrict` goes. X7: no MIGRATING.md entries (no users
-yet); the CHANGELOG records the changes.
+Implemented in 7d8775d (renames, removals, reorders) and a8c2755
+(additions, builtins, costs), with the decisions recorded above. Where an "ok
+to all" covered a **[choose]** item, the first option was taken: R1
+`set.difference` reordered in place, R5 `updateOr` kept, P3 `get!` added, C3
+`hashmap.hasValue` added, C4 the `fromList` policies kept. N2 extended to
+`startsWith`/`endsWith` → `hasPrefix`/`hasSuffix`. X7: no MIGRATING.md
+entries; the CHANGELOG lists every change.
 
-Two questions back to you:
+The two questions, answered:
 
-- **Remove `table`?** It is a list of pairs with O(n) operations; any program
-  of size uses `hashmap`. What it offers that `hashmap` does not: insertion
-  order, keys that are only `equal`-comparable (no `hash` needed; every value
-  hashes, so this is moot), and the first-wins `fromList`. Its uses: 0 in the
-  examples outside `core_tests.þ`, `json.toTable`/`asTable` (would return a
-  `HashMap`, losing member order, or a plain `List [String, Json]`). Recommended:
-  remove it, keep `list.lookup` for pair lists, and make `json.asObject` the
-  pair-list accessor (it exists).
-- **`log`, `exp`, trigonometry**: written in Thunky over `Number` they are
-  range reduction plus a polynomial, about 30 lines each family, a few ulps
-  off and slow. As builtins (Go's `math.Log`, `Exp`, `Sin`, `Cos`, `Atan2`)
-  they are exact to the platform, fast, and five lines each in the runtime,
-  plus their signatures in `core/builtin.þ`. Recommended: builtins `exp`,
-  `log`, `sin`, `cos`, `atan2` (the rest derive in `math`: `tan`, `asin`
-  via `atan2`, `log2`, …).
+- `table` removed, and `json.toTable` with it (`json.asObject` gives the
+  pairs; `list.lookup` reads a pair list).
+- `exp`, `log`, `sin`, `cos`, `atan2` are builtins; `math` derives `pi`,
+  `tan`, `asin`, `acos`, `atan`, `logBase`, `log2`, `log10`.
 
-Work order: D1, D2 with N10; R1–R4; the renames (N1–N17, O1, O2, O5, O6, C1);
-the additions (P1–P10, C2, C3, O7, X2, X5, X6); the doc pass (§4.7, R6, N15,
-X1).
+`bigfloat.mantissa`/`exponent`/`precision` stay public (§4.6).
+
+Beyond the audit, found while doing it:
+
+- `list.initCell` was used by four aoc2025 programs as the total `init`: it
+  is public as `list.dropLast`.
+- The modules' `fmap` → `map` rename collided with each module's own `map`
+  where they used `maybe`'s unqualified (`list`, `result`): those uses are
+  qualified.
+- The tutorial's strictness lessons (chapters 9–11) contrasted `foldl` with
+  `foldlStrict`; they now contrast a hand-written lazy left fold with
+  `list.foldl`.
 
 ---
 
@@ -518,8 +517,5 @@ numbers per release.
 
 ## Decisions needed, in order
 
-1. `table`: remove or keep (§4.9).
-2. `log`/`exp`/trigonometry: builtins or Thunky (§4.9).
-3. `bigfloat.mantissa`/`exponent`/`precision`: public or internal (§4.6).
-4. `fmt`: the twelve choices of FMT-PROPOSAL.md §10.
-5. README stance wording (§15).
+1. `fmt`: the twelve choices of FMT-PROPOSAL.md §10.
+2. README stance wording (§15).

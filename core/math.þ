@@ -143,7 +143,7 @@ fromDigitsBase = b -> foldl (n -> d -> add d (mul b n)) 0,
 fromDigits : List Number -> Number,
 fromDigits = fromDigitsBase 10,
 
--- factorial n: n! for non-negative integer n
+-- factorial n: n! for a non-negative integer n; does not terminate otherwise
 factorial : Number -> Number,
 factorial = {
 	0 -> 1,

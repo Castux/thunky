@@ -266,7 +266,7 @@ This module adds the derived operations.
 | `isOdd n` | `Number -> Bool` | `True` if `n mod 2 ≠ 0` |
 | `gcd a b` | `Number -> Number -> Number` | greatest common divisor |
 | `lcm a b` | `Number -> Number -> Number` | least common multiple |
-| `factorial n` | `Number -> Number` | `n!` for non-negative integer `n` |
+| `factorial n` | `Number -> Number` | `n!` for a non-negative integer `n`; does not terminate for any other `n` |
 | `digitsBase b n` | `Number -> Number -> List Number` | digits of non-negative integer `n` in base `b`, most significant first (`digitsBase 2 6 = [1; 1; 0]`, `digitsBase 16 255 = [15; 15]`) |
 | `digits n` | `Number -> List Number` | decimal digits of non-negative integer `n` as a list, `digitsBase 10` (`digits 123 = [1; 2; 3]`, `digits 0 = [0]`) |
 | `fromDigitsBase b ds` | `Number -> List Number -> Number` | the number whose base-`b` digits are `ds`, most significant first; the inverse of `digitsBase b` (`fromDigitsBase 2 [1; 1; 0] = 6`) |
@@ -372,8 +372,8 @@ partial ([§7](LANGUAGE.md#7-partial-functions)).
 |------|------|-------------|
 | `map f l` | `(a -> b) -> List a -> List b` | apply `f` to every element |
 | `mapIndex f l` | `(Number -> a -> b) -> List a -> List b` | apply `f index element`, with zero-based indices |
-| `filter p l` | `(a -> Bool) -> List a -> List a` | keep the elements for which `p` returns `1` |
-| `filterIndex p l` | `(Number -> a -> Bool) -> List a -> List a` | keep the elements for which `p index element` returns `1` |
+| `filter p l` | `(a -> Bool) -> List a -> List a` | keep the elements for which `p` returns `True` |
+| `filterIndex p l` | `(Number -> a -> Bool) -> List a -> List a` | keep the elements for which `p index element` returns `True` |
 | `mapFilter f l` | `(a -> Maybe b) -> List a -> List b` | apply `f` (returning a `Maybe`) to each element, dropping `None` and unwrapping `Some` — a transformation and a filter in one pass |
 | `allOrNone l` | `List (Maybe a) -> Maybe (List a)` | `Some` list of every value, or `None` if any element is `None` — the all-or-nothing counterpart to `mapFilter` |
 | `flatMap f l` | `(a -> List b) -> List a -> List b` | map `f` over `l`, then flatten the resulting list of lists |
@@ -390,7 +390,7 @@ partial ([§7](LANGUAGE.md#7-partial-functions)).
 | Name | Type | Description |
 |------|------|-------------|
 | `sum l` | `List Number -> Number` | sum of a list of numbers (`0` for `[]`) |
-| `product l` | `List Number -> Number` | product of a list of numbers (`True` for `[]`) |
+| `product l` | `List Number -> Number` | product of a list of numbers (`1` for `[]`) |
 | `any p l` | `(a -> Bool) -> List a -> Bool` | `True` if `p` holds for at least one element; stops at the first (`any id` for a list of `Bool`s) |
 | `all p l` | `(a -> Bool) -> List a -> Bool` | `True` if `p` holds for every element (`True` for `[]`); stops at the first failure |
 | `none p l` | `(a -> Bool) -> List a -> Bool` | `True` if `p` holds for no element (`True` for `[]`) |

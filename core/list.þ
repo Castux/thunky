@@ -97,7 +97,7 @@ uncons = {
 
 -- The `…Or` family: the accessor with a default, for when there is a sensible
 -- answer for the empty list. Prefer these to guarding a partial accessor by
--- hand — `headOr 0 x` says what `if (isEmpty x) 0 (head x)` says, but states the
+-- hand — `headOr 0 x` says what `if (isEmpty x) 0 (head! x)` says, but states the
 -- requirement once instead of twice.
 headOr : a -> List a -> a,
 headOr = def -> head *> valueOr def,
@@ -639,8 +639,8 @@ nthOr : a -> Number -> List a -> a,
 nthOr = def -> n -> nth n *> valueOr def,
 
 -- nub l: remove duplicates, keeping only the first occurrence of each value.
--- O(n^2) comparisons with equal, but lazy and order-preserving; hashmap.nub is
--- O(n log n).
+-- O(n^2) comparisons with equal, but lazy and order-preserving;
+-- set.fromList *> set.toList is O(n log n), in hash order.
 nub : List a -> List a,
 nub = {
 	Empty -> [],
