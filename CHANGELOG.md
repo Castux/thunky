@@ -7,6 +7,8 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+## [2.0.0-rc4] — 2026-12-07
+
 ### Added
 
 - Linear algebra, in seven modules that overload the arithmetic names by type:
