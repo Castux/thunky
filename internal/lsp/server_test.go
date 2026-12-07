@@ -354,3 +354,48 @@ func TestURIs(t *testing.T) {
 		t.Errorf("drive path: %s", got)
 	}
 }
+
+func TestPointfreeAction(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+
+	// 0: import list in
+	// 1: show (map (x -> mul 2 (add 1 x)) [1; 2])
+	c.open(prog, "import list in\nshow (map (x -> mul 2 (add 1 x)) [1; 2])\n")
+	actions := actionsAt(c, prog, 1, 20)
+	a := find(actions, "Rewrite point-free: add 1 *> mul 2")
+	if a == nil {
+		t.Fatalf("actions: %+v", actions)
+	}
+	if find(actions, "Rewrite point-free (<*, <): mul 2 <* add 1") == nil {
+		t.Errorf("no math-style action: %+v", actions)
+	}
+	edits := a.Edit.Changes[pathToURI(prog)]
+	if len(edits) != 1 || edits[0].NewText != "add 1 *> mul 2" ||
+		edits[0].Range != (Range{Position{1, 11}, Position{1, 31}}) {
+		t.Errorf("edits: %+v", edits)
+	}
+
+	// A braced lambda becomes a parenthesized expression, and core is
+	// imported for its combinators.
+	// 1: show ([[1, 2]; [3, 4]] > map { [a, b] -> sub b a })
+	c.change(prog, "import list in\nshow ([[1, 2]; [3, 4]] > map { [a, b] -> sub b a })\n")
+	a = find(actionsAt(c, prog, 1, 35), "Rewrite point-free: uncurry (flip sub)")
+	if a == nil {
+		t.Fatalf("no action on the braced lambda")
+	}
+	edits = a.Edit.Changes[pathToURI(prog)]
+	if len(edits) != 2 || edits[0].NewText != "(uncurry (flip sub))" || edits[1].NewText != ", core" {
+		t.Errorf("edits: %+v", edits)
+	}
+	got := applyEdits("import list in\nshow ([[1, 2]; [3, 4]] > map { [a, b] -> sub b a })\n", edits)
+	if got != "import list, core in\nshow ([[1, 2]; [3, 4]] > map (uncurry (flip sub)))\n" {
+		t.Errorf("rewritten: %q", got)
+	}
+
+	// Nothing outside a lambda.
+	if find(actionsAt(c, prog, 1, 2), "Rewrite point-free: uncurry (flip sub)") != nil {
+		t.Errorf("an action outside the lambda")
+	}
+}

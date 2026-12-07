@@ -13,6 +13,13 @@ go install github.com/Castux/thunky/v2/cmd/pointfree@latest
 go build -o pointfree ./cmd/pointfree
 ```
 
+In an editor, the language server (`thunky --lsp`) offers the same
+transformation as a code action on the innermost lambda around the cursor, in
+both styles. It replaces the lambda in place (parenthesized when a braced
+lambda stood as an argument), adds `core` or `list` to the import clause when
+the result uses their combinators, and is offered only if the file still
+type-checks afterwards.
+
 ## Usage
 
 ```sh

@@ -141,7 +141,7 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				"hoverProvider":      true,
 				"definitionProvider": true,
 				"inlayHintProvider":  true,
-				"codeActionProvider": map[string]any{"codeActionKinds": []string{"quickfix", "refactor"}},
+				"codeActionProvider": map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
 			"serverInfo": map[string]any{"name": "thunky"},
 		}, nil

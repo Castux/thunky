@@ -15,7 +15,8 @@ import (
 //   - remove an unused import;
 //   - add or remove the `!` of a local binding whose mark is wrong, with its
 //     uses (a module binding's uses may be in other files, so it is left to
-//     the author).
+//     the author);
+//   - rewrite the innermost lambda point-free (pointfree.go).
 func (s *Server) codeActions(a *analysis, path, uri string, r Range) []CodeAction {
 	actions := []CodeAction{}
 	u := a.unit
@@ -89,6 +90,9 @@ func (s *Server) codeActions(a *analysis, path, uri string, r Range) []CodeActio
 		actions = append(actions, CodeAction{Title: "Rename " + name + " to " + newName, Kind: "quickfix",
 			IsPreferred: true, Edit: edit(edits...)})
 	}
+
+	// Rewrite a lambda point-free.
+	actions = append(actions, s.pointfreeActions(a, path, uri, from, to)...)
 
 	// Add the inferred signature.
 	for _, bt := range u.Checker.Bindings {

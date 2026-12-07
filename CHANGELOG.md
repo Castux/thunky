@@ -15,7 +15,10 @@ interface is the language, the standard library, and the command line.
   comment, inlay hints for bindings without a signature, go to definition (the
   standard library is copied to the user cache directory so it can be opened),
   and code actions: add the inferred signature, qualify an ambiguous name,
-  remove an unused import, fix the `!` of a local binding.
+  remove an unused import, fix the `!` of a local binding, and rewrite the
+  lambda at the cursor point-free (the `pointfree` command's transformation,
+  offered only if the file still type-checks afterwards, with `core` imported
+  if its combinators are used).
 - The Zed extension starts it (a Rust part, `etc/zed/src/lib.rs`, that runs the
   `thunky` on the PATH).
 
