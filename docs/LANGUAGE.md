@@ -809,6 +809,9 @@ library follows the same order ([STDLIB.md](STDLIB.md#conventions)).
 | `fmod a b` | `Number -> Number -> Number` | `b − a × trunc(b / a)`, on reals; `fmod 0 x` is `NaN` |
 | `pow a b` | `Number -> Number -> Number` | `bᵃ`: `pow 2 x` is `x²` |
 | `sqrt a` | `Number -> Number` | `√a`; `NaN` for `a < 0` |
+| `exp a`, `log a` | `Number -> Number` | `eᵃ`, and the natural logarithm: `NaN` for `a < 0`, −∞ at 0 |
+| `sin a`, `cos a` | `Number -> Number` | trigonometry, in radians |
+| `atan2 y x` | `Number -> Number -> Number` | the angle of the point (x, y), in (−π, π]; the first argument is `y`, as everywhere else this function exists |
 | `eq a b` | `Number -> Number -> Bool` | `a = b` |
 | `neq a b` | `Number -> Number -> Bool` | `a ≠ b` |
 | `lt a b` | `Number -> Number -> Bool` | `b < a` |

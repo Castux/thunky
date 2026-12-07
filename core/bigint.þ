@@ -107,7 +107,7 @@ mulSmall = k -> BigInt sign mag -> if (builtin.lt 0 k)
 pow : Number -> BigInt -> BigInt,
 pow = e -> b ->
 	if (eq e 0)   one
-	< if (isEven e) (let half = pow (builtin.div 2 e) b in mul half half)
+	< if (math.isEven e) (let half = pow (builtin.div 2 e) b in mul half half)
 	< mul b (pow (pred e) b),
 
 -- powMod m e b: b^e mod m, for a non-negative exponent. Square-and-multiply
@@ -117,7 +117,7 @@ pow = e -> b ->
 powMod : BigInt -> Number -> BigInt -> BigInt,
 powMod = m -> e -> b ->
 	if (eq e 0)   (mod m one)
-	< if (isEven e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
+	< if (math.isEven e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
 	< mod m (mul b (powMod m (pred e) b)),
 
 -- powModBig m e b: b^e mod m with the exponent itself an arbitrary-precision
@@ -155,6 +155,32 @@ gte = threshold -> value -> neq -1 (order value threshold),
 
 -- bitLength n: the number of bits of |n|, 0 for zero; O(1) in the limbs plus
 -- one limb's bits.
+-- min a b, max a b: the smaller (larger) of two integers
+min : BigInt -> BigInt -> BigInt,
+min = a -> b -> if (lt a b) b a,
+max : BigInt -> BigInt -> BigInt,
+max = a -> b -> if (gt a b) b a,
+
+-- isEven n, isOdd n: parity
+isEven : BigInt -> Bool,
+isEven = n -> isZero (mod (fromNumber 2) n),
+isOdd : BigInt -> Bool,
+isOdd = n -> not (isEven n),
+
+-- gcd a b: the greatest common divisor, non-negative; gcd 0 0 is 0
+gcd : BigInt -> BigInt -> BigInt,
+gcd = a -> b -> if (isZero b) (abs a) (gcd b (mod b a)),
+
+-- isqrt n: the largest integer whose square is at most n, for n >= 0; Newton's
+-- iteration from a power of two above the root
+isqrt : BigInt -> BigInt,
+isqrt = n -> if (lte one n) n (
+	let
+		two = fromNumber 2,
+		go = x -> let y = div two (add x (div x n)) in if (lt x y) (go y) x
+	in
+		go (pow (builtin.div 2 (succ (bitLength n))) two)),
+
 bitLength : BigInt -> Number,
 bitLength = n -> magBitLength (magnitude n),
 

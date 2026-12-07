@@ -144,6 +144,7 @@ func Resolve(program *Program, modules map[string]*Module) *Resolution {
 // KnownBuiltins lists the builtin value names.
 var KnownBuiltins = []string{
 	"add", "sub", "mul", "div", "fdiv", "mod", "fmod", "pow", "sqrt",
+	"exp", "log", "sin", "cos", "atan2",
 	"eq", "lt", "lte", "gte", "gt", "neq",
 	"eval", "peek", "show", "write", "bwrite", "equal", "string", "hash", "stdin", "bstdin",
 	"seq", "unreachable", "abort",

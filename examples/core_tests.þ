@@ -921,5 +921,44 @@ runTests [
 	assert "linsys.large-scale" (linsys.solve [
 		[hashmap.fromList [["x", 1000000000000]; ["y", 1]], [2000000000003]];
 		[hashmap.fromList [["x", 1]; ["y", 1]], [5]]
-	] > linsys.values > hashmap.get "y" > maybe.map (map round)) (Some [3])
+	] > linsys.values > hashmap.get "y" > maybe.map (map round)) (Some [3]);
+
+	-- Additions of the 2.0 library freeze.
+	assert "list.pairwise" (pairwise [1; 2; 3]) [[1, 2]; [2, 3]];
+	assert "list.pairwise-short" (pairwise [1]) [];
+	assert "list.indexed" (indexed "ab") [[0, 97]; [1, 98]];
+	assert "list.dropWhileEnd" (dropWhileEnd (eq 0) [1; 0; 2; 0; 0]) [1; 0; 2];
+	assert "list.dropLast" [dropLast [1; 2; 3], dropLast []] [[1; 2], []];
+	assert "list.group" (group [1; 1; 2; 3; 3]) [[1; 1]; [2]; [3; 3]];
+	assert "list.stripSuffix" [stripSuffix "lo" "hello", stripSuffix "x" "hello"] [Some "hel", None];
+	assert "list.unzip3" (unzip3 [[1, "a", True]; [2, "b", False]]) [[1; 2], ["a"; "b"], [True; False]];
+	assert "list.maximumOn" (maximumOn length ["a"; "abc"; "ab"; "xyz"]) (Some "abc");
+	assert "list.minimumOn" (minimumOn length ["ab"; "c"; "d"]) (Some "c");
+	assert "list.any-infinite" (upFrom 1 > any (lt 5 *> not)) True;
+	assert "list.all-short-circuit" (upFrom 1 > all (lt 5)) False;
+	assert "math.floorDiv" [floorDiv 2 7, floorDiv 2 -7, floorMod 2 -7] [3, -4, 1];
+	assert "math.isOdd-negative" [isOdd -3, isEven -4] [True, True];
+	assert "hashmap.get!" (hashmap.get! 1 (hashmap.singleton 1 5)) 5;
+	assert "hashmap.filterKeys" (hashmap.fromList [[1, "a"]; [2, "b"]] > hashmap.filterKeys isEven > hashmap.toList) [[2, "b"]];
+	assert "hashmap.filterValues" (hashmap.fromList [[1, "a"]; [2, "b"]] > hashmap.filterValues (equal "a") > hashmap.toList) [[1, "a"]];
+	assert "hashmap.hasValue" [hashmap.hasValue "b" (hashmap.singleton 1 "b"), hashmap.hasValue "c" (hashmap.singleton 1 "b")] [True, False];
+	assert "heap.topOr" [heap.topOr 0 (heap.empty compare), heap.topOr 0 (heap.fromList compare [3; 1])] [0, 1];
+	assert "heap.union-comparator" (heap.fromList (flip compare) [1; 5] > heap.union (heap.fromList compare [3]) > heap.toList) [5; 3; 1];
+	assert "result.allOk" [result.allOk [Ok 1; Ok 2], result.allOk [Ok 1; Err 7; Err 8]] [Ok [1; 2], Err 7];
+	assert "text.trimStart-trimEnd" [text.trimStart "  a b  ", text.trimEnd "  a b  "] ["a b  ", "  a b"];
+	assert "mat2.adjugate" (mat2.adjugate [[1, 2], [3, 4]]) [[4, -2], [-3, 1]];
+	assert "bigint.parse" ([bigint.parse "-123"; bigint.parse "007"] > map (maybe.map bigint.toString)) [Some "-123"; Some "7"];
+	assert "bigint.parse-strict" ([bigint.parse ""; bigint.parse "-"; bigint.parse "12x"; bigint.parse " 1"] > all maybe.isNone) True;
+	assert "bigint.gcd" (bigint.gcd (bigint.fromNumber 12) (bigint.fromNumber -18) > bigint.toString) "6";
+	assert "bigint.isqrt" ([99; 100; 0; 1] > map (bigint.fromNumber *> bigint.isqrt *> bigint.toNumber)) [9; 10; 0; 1];
+	assert "bigint.isqrt-large" (bigint.pow 40 (bigint.fromNumber 10) > bigint.isqrt > bigint.toString) "100000000000000000000";
+	assert "bigint.min-max" ([bigint.min; bigint.max] > map (f -> f (bigint.fromNumber 3) (bigint.fromNumber -5) > bigint.toNumber)) [-5; 3];
+	assert "bigint.isEven-isOdd" [bigint.isEven (bigint.fromNumber 10), bigint.isOdd (bigint.fromNumber -7)] [True, True];
+	assert "bigfloat.parse" (["1.5"; "-2.25e3"; "1e-3"; "+7"] > map (bigfloat.parse 64 *> maybe.map bigfloat.toNumber)) [Some 1.5; Some -2250; Some 0.001; Some 7];
+	assert "bigfloat.parse-invalid" (["3."; "x"; "1.2.3"; "1e2.5"; ""] > all (bigfloat.parse 64 *> maybe.isNone)) True;
+	assert "bigfloat.pow" ([10; -2] > map (k -> bigfloat.pow k (bigfloat.fromNumber 64 2) > bigfloat.toNumber)) [1024; 0.25];
+	assert "bigfloat.abs" (bigfloat.fromNumber 64 -2.5 > bigfloat.abs > bigfloat.toNumber) 2.5;
+	assert "bit.toBits-msb-first" (bit.toBits 6 > drop 29) [1; 1; 0];
+	assert "bit.fromBits" (bit.fromBits [1; 1; 0]) 6;
+	assert "set.isSubsetOf-pipe" (set.fromList [1] > set.isSubsetOf (set.fromList [1; 2])) True
 ]

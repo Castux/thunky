@@ -8,7 +8,7 @@ const DEFAULT_PROGRAM = `import core, list, math in
 let
 \t-- Primality test: n is prime when no divisor exists in [2, sqrt n]
 \tdivides = d -> n -> eq 0 (mod n d),
-\tisPrime = n -> rangeIncl 2 (floor (sqrt n)) > noneMatch (divides n) > and (gte 2 n),
+\tisPrime = n -> rangeIncl 2 (floor (sqrt n)) > none (divides n) > and (gte 2 n),
 \tprimes  = upFrom 2 > filter isPrime,    -- lazy infinite stream of primes
 
 \t-- Fibonacci as a self-referential lazy stream

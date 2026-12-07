@@ -50,4 +50,12 @@ orAbort = { Ok x -> x, Err e -> abort e },
 
 -- value! r: the value of Ok; fails on Err, showing it with its reason
 value! : Result a String -> a,
-value! = {! Ok x -> x }
+value! = {! Ok x -> x },
+
+-- allOk rs: Ok of every value, or the first Err; the counterpart of
+-- list.allOrNone
+allOk : List (Result a e) -> Result (List a) e,
+allOk = {
+	Empty -> Ok [],
+	List r rest -> r > { Err e -> Err e, Ok x -> allOk rest > map (List x) }
+}

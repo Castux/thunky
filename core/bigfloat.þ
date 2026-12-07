@@ -9,7 +9,7 @@
 -- The operations have the plain names, overloading the builtins', bigint's and
 -- other modules' by type; inside this module, bigint's are called qualified.
 
-import core, list, math, text, bigint in
+import core, list, maybe, math, text, bigint in
 
 module
 
@@ -75,6 +75,55 @@ div = d -> a ->
 			(first (bigint.divMod (mantissa b) lifted))
 			(builtin.sub (max 0 shift) (builtin.sub (exponent b) (exponent a)))
 			p),
+
+-- abs x: the absolute value
+abs : BigFloat -> BigFloat,
+abs = BigFloat m e p -> BigFloat (bigint.abs m) e p,
+
+-- pow k x: x^k for an integer k, by squaring; a negative k divides
+pow : Number -> BigFloat -> BigFloat,
+pow = k -> x ->
+	let
+		one = fromNumber (precision x) 1,
+		up = n -> if (eq n 0) one (
+			let h = up (builtin.div 2 n), sq = mul h h in
+				if (isEven n) sq (mul sq x))
+	in
+		if (builtin.lt 0 k) (div (up (math.negate k)) one) (up k),
+
+-- toNumber x: the nearest plain number (infinite past its range)
+toNumber : BigFloat -> Number,
+toNumber = BigFloat m e _ -> builtin.mul (bigint.toNumber m) (builtin.pow e 2),
+
+-- parse p s: the decimal number written in s, read as text.parseNumber reads
+-- it (an optional sign, digits, an optional fraction and exponent), at
+-- precision p; None if s is not one
+parse : Number -> String -> Maybe BigFloat,
+parse = p -> s ->
+	let
+		isE = c -> or (eq c (char 'e')) (eq c (char 'E')),
+		signed = { List 45 rest -> [math.negate 1, rest], List 43 rest -> [1, rest], other -> [1, other] },
+		digitsOnly = ds -> and (isEmpty ds > not) (all isDigit ds),
+		ten = bigint.fromNumber 10
+	in
+		signed s > ([sign, body] -> span (c -> not (isE c)) body > ([mant, exp] ->
+		span (neq (char '.')) mant > ([whole, dotFrac] ->
+		let
+			frac = drop 1 dotFrac,
+			fracOk = or (isEmpty dotFrac) (digitsOnly frac),
+			expValue = exp > { Empty -> Some 0, List _ e -> text.parseNumber e }
+		in
+			if (and (digitsOnly whole) fracOk) expValue None > maybe.andThen (e ->
+				if (isInteger e)
+					(let
+						k = builtin.sub (length frac) e,
+						m = fromBigInt p (bigint.fromDigits (map digitValue (prepend whole frac))),
+						scaled = if (builtin.lt 0 k)
+							(div (fromBigInt p (bigint.pow (math.negate k) ten)) m)
+							(mul m (fromBigInt p (bigint.pow k ten)))
+					in
+						Some (if (eq sign 1) scaled (negate scaled)))
+					None)))),
 
 isZero : BigFloat -> Bool,
 isZero = BigFloat m _ _ -> bigint.isZero m,

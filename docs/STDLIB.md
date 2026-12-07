@@ -224,19 +224,20 @@ overload them by type.
 | `mapErr f r` | `(e -> f) -> Result a e -> Result a f` | `f` applied to the reason; `Ok` passes through |
 | `andThen f r` | `(a -> Result b e) -> Result a e -> Result b e` | chains steps that may each fail; the first `Err` passes through |
 | `valueOr def r` | `a -> Result a e -> a` | the value, or `def` for `Err` |
+| `allOk rs` | `List (Result a e) -> Result (List a) e` | `Ok` of every value, or the first `Err`; the counterpart of `list.allOrNone` |
 | `fold onErr onOk r` | `(e -> b) -> (a -> b) -> Result a e -> b` | one function for each case |
 | `toMaybe r` | `Result a e -> Maybe a` | `Some` value, or `None` (the reason is dropped) |
 | `fromMaybe e m` | `e -> Maybe a -> Result a e` | `Ok` of the value, or `Err e` for `None` |
 | `value! r` | `Result a String -> a` | the value; fails on `Err`, showing it with its reason |
-| `orAbort r` | `Result a String -> a` | the value; for `Err`, stops the program with the reason (`abort`) |
+| `orAbort r` | `Result a String -> a` | the value; for `Err`, stops the program with the reason (`abort`). Unlike `maybe.orAbort`, it takes no message: the `Err` carries one |
 
 ---
 
 ## `math` — numeric operations
 
 The arithmetic and comparison primitives (`add`, `mul`, `sub`, `div`, `fdiv`,
-`mod`, `fmod`, `pow`, `sqrt`, `eq`, `lt`, `lte`, `gte`, `gt`, `neq`) are
-builtins, always in scope without an import — see [§10](LANGUAGE.md#10-built-in-functions).
+`mod`, `fmod`, `pow`, `sqrt`, `exp`, `log`, `sin`, `cos`, `atan2`, `eq`, `lt`,
+`lte`, `gte`, `gt`, `neq`) are builtins, always in scope without an import — see [§10](LANGUAGE.md#10-built-in-functions).
 This module adds the derived operations.
 
 | Name | Type | Description |
@@ -244,6 +245,10 @@ This module adds the derived operations.
 | `maxInt` | `Number` | `2^53` = `9007199254740992`: every integer from `-maxInt` to `maxInt` is a `Number` exactly, and `add 1 maxInt` is `maxInt` again; also the bound of the builtin `hash`, which is in `[0, maxInt)` |
 | `succ` | `Number -> Number` | `add 1` |
 | `pred` | `Number -> Number` | `sub 1` |
+| `pi` | `Number` | π |
+| `tan x`, `asin x`, `acos x`, `atan x` | `Number -> Number` | the rest of trigonometry, in radians, from `sin`, `cos` and `atan2` |
+| `logBase b x` | `Number -> Number -> Number` | `log x / log b` |
+| `log2 x`, `log10 x` | `Number -> Number` | logarithms in base 2 and 10, exact on exact powers (`log10 1000` is `3`) |
 | `negate n` | `Number -> Number` | arithmetic negation |
 | `signum n` | `Number -> Number` | sign of `n`: `-1`, `0`, or `1` |
 | `abs n` | `Number -> Number` | absolute value |
@@ -256,6 +261,7 @@ This module adds the derived operations.
 | `round n` | `Number -> Number` | round half-up |
 | `isInteger n` | `Number -> Bool` | `True` if `n` has no fractional part |
 | `floorMod a n` | `Number -> Number -> Number` | `n mod a`, always in `[0, a)` for positive `a` — unlike `mod`, which truncates toward zero |
+| `floorDiv a n` | `Number -> Number -> Number` | `n / a` rounded toward −∞, the quotient that goes with `floorMod`: `floorDiv 2 -7` is −4 where `div 2 -7` is −3 |
 | `isEven n` | `Number -> Bool` | `True` if `n mod 2 = 0` |
 | `isOdd n` | `Number -> Bool` | `True` if `n mod 2 ≠ 0` |
 | `gcd a b` | `Number -> Number -> Number` | greatest common divisor |
@@ -275,6 +281,21 @@ This module adds the derived operations.
 Functions over `type List a = Empty | List a (List a)` and `alias String =
 List Number`, which the builtin module declares
 ([§6](LANGUAGE.md#lists-and-strings)).
+
+**Costs.** A list is a chain of cells, so anything that reaches the end or an
+index walks there:
+
+- O(n): `length`, `size`, `last`, `init`, `dropLast`, `has`, `remove`,
+  `removeAll`, `lookup`, `maximum`, `minimum`, `count`, `reverse`, `hasSuffix`,
+  `padLeft`, `padRight`;
+- O(index): `nth`, `nthOr`, `replaceAt`, `insertAt`, `removeAt`, `splitAt`;
+- `prepend p l` is O(|p|) and `append s l` is O(|l|): building a list with
+  `acc > append [x]` in a loop is quadratic; prepend and `reverse` once, or
+  build with `foldr`;
+- O(n·m) for a sublist of length m: `hasInfix`, `split`, `splitOne`,
+  `replace`, `replaceOne`; `hasPrefix` and `stripPrefix` are O(m);
+- `sortBy`, `sortOn`: O(n log n); `nub`: O(n²) (`set.fromList` for large
+  lists).
 
 **Construction**
 
@@ -384,6 +405,7 @@ partial ([§7](LANGUAGE.md#7-partial-functions)).
 | `slice a b l` | `Number -> Number -> List a -> List a` | the elements between indices `a` and `b`, `b` excluded |
 | `takeWhile p l` | `(a -> Bool) -> List a -> List a` | the longest prefix for which `p` holds |
 | `dropWhile p l` | `(a -> Bool) -> List a -> List a` | what remains after that prefix |
+| `dropWhileEnd p l` | `(a -> Bool) -> List a -> List a` | `l` without its longest suffix satisfying `p` |
 | `span p l` | `(a -> Bool) -> List a -> [List a, List a]` | `[prefix for which p holds, rest]` |
 | `splitAt n l` | `Number -> List a -> [List a, List a]` | `[first n elements, rest]` — `span` by index |
 | `chunksOf n l` | `Number -> List a -> List (List a)` | split `l` into consecutive sublists of length `n` (the last may be shorter) |
@@ -391,6 +413,7 @@ partial ([§7](LANGUAGE.md#7-partial-functions)).
 | `inits l` | `List a -> List (List a)` | all successive prefixes: `[[]; …; init l; l]` |
 | `spans l` | `List a -> List [List a, List a]` | `inits` zipped with `tails` — `[prefix, suffix]` at every split point; used to search for substrings |
 | `groupBy f l` | `(a -> a -> Bool) -> List a -> List (List a)` | split into runs of consecutive elements where `f head elem` is `True`; `groupBy equal` groups equal neighbours |
+| `group l` | `List a -> List (List a)` | runs of equal consecutive elements: `groupBy equal` |
 | `partition p l` | `(a -> Bool) -> List a -> [List a, List a]` | `[matching, rest]` |
 | `flatten l` | `List (List a) -> List a` | concatenate a list of lists into one list |
 
@@ -411,6 +434,7 @@ These work on any list; on strings they are the usual text operations.
 | `hasSuffix suff l` | `List a -> List a -> Bool` | `True` if `l` ends with `suff` |
 | `hasInfix sub l` | `List a -> List a -> Bool` | `True` if `sub` occurs in `l` as a contiguous run |
 | `stripPrefix pref l` | `List a -> List a -> Maybe (List a)` | `Some` of what follows `pref` in `l`, or `None` if `l` does not begin with it |
+| `stripSuffix suff l` | `List a -> List a -> Maybe (List a)` | `Some` of what precedes `suff` in `l`, or `None` if `l` does not end with it |
 | `splitOne sep l` | `List a -> List a -> Maybe [List a, List a]` | `Some [before, after]` around the first occurrence of `sep`, or `None` |
 | `split sep l` | `List a -> List a -> List (List a)` | the parts of `l` between occurrences of `sep`; `[l]` if there are none; `split [] l` cuts `l` into one-element lists |
 | `replaceOne old new l` | `List a -> List a -> List a -> List a` | replace the first occurrence of `old` with `new` |
@@ -431,8 +455,11 @@ These work on any list; on strings they are the usual text operations.
 | `zip a b` | `List a -> List b -> List [a, b]` | pair up elements: `[[a1, b1]; [a2, b2]; …]`, stopping at the shorter |
 | `zipWith f a b` | `(a -> b -> c) -> List a -> List b -> List c` | combine two lists element-wise with `f` |
 | `zip3 a b c` | `List a -> List b -> List c -> List [a, b, c]` | as `zip`, for three lists |
+| `pairwise l` | `List a -> List [a, a]` | each element with the next: `[[l0, l1]; [l1, l2]; …]` |
+| `indexed l` | `List a -> List [Number, a]` | each element with its zero-based index |
 | `zipWith3 f a b c` | `(a -> b -> c -> d) -> List a -> List b -> List c -> List d` | as `zipWith`, for three lists |
 | `unzip l` | `List [a, b] -> [List a, List b]` | turn `[[a1, b1]; …]` into `[[a1; …], [b1; …]]` |
+| `unzip3 l` | `List [a, b, c] -> [List a, List b, List c]` | as `unzip`, for 3-tuples |
 | `transpose rows` | `List (List a) -> List (List a)` | turn a list of rows into a list of columns; stops at the shortest row |
 
 **Sorting**
@@ -444,6 +471,7 @@ These work on any list; on strings they are the usual text operations.
 | `sortOn key l` | `(a -> Number) -> List a -> List a` | ascending by a numeric key, computed once per element; stable. For a key of another ordered type, `sortBy (on compare key)` |
 | `maximumBy cmp l`, `minimumBy cmp l` | `(a -> a -> Ordering) -> List a -> Maybe a` | the largest / smallest element under `cmp` (the first of equals), or `None` |
 | `maximumBy! cmp l`, `minimumBy! cmp l` | `(a -> a -> Ordering) -> List a -> a` | the same, failing on `[]` |
+| `maximumOn key l`, `minimumOn key l` | `(a -> Number) -> List a -> Maybe a` | the element with the largest (smallest) numeric key, the first among equals; the key is computed once per element |
 
 ```
 import core, list, text in
@@ -453,6 +481,12 @@ show [
   text.sort ["pear"; "fig"] > map length               -- [3; 4]: "fig" first
 ]
 ```
+
+**Repetition**
+
+| Name | Type | Description |
+|------|------|-------------|
+| `times n f x` | `Number -> (a -> a) -> a -> a` | apply `f` to `x` exactly `n` times; `x` itself for `n <= 0` |
 
 **Infinite lists**
 
@@ -466,7 +500,6 @@ Each of these produces a lazy, unbounded list; consume it with `take`,
 | `downFrom n` | `Number -> List Number` | `[n; n-1; n-2; …]` |
 | `repeat x` | `a -> List a` | `[x; x; x; …]` |
 | `cycle l` | `List a -> List a` | `l` repeated end to end, forever |
-| `times n f x` | `Number -> (a -> a) -> a -> a` | *not* a list: apply `f` to `x` exactly `n` times; `x` itself for `n <= 0` |
 
 ```
 import list in
@@ -530,6 +563,7 @@ particular order. `insert`, `pop` and `union` are O(log n); `top` is O(1).
 | `pop h` | `Heap a -> Maybe (Heap a)` | `Some` heap without its first element, or `None` |
 | `uncons h` | `Heap a -> Maybe [a, Heap a]` | `top` and `pop` in one step |
 | `top! h`, `pop! h` | `Heap a -> a`, `Heap a -> Heap a` | the same, failing on an empty heap |
+| `topOr def h` | `a -> Heap a -> a` | the first element, or `def` if empty |
 | `union other h` | `Heap a -> Heap a -> Heap a` | the elements of both, ordered by `h`'s comparator: `h > union other` keeps `h`'s order |
 
 ```
@@ -585,7 +619,9 @@ A *set* (abstract `Set a`, over a `HashMap a Bool`) is an unordered collection o
 distinct values: the key set of a hashmap, so membership, insertion and removal
 cost one `hash` and an expected O(log n) walk. Elements are compared with
 `equal`; any value without a function in it can be an element. `toList` gives
-them in hash order.
+them in hash order. `fromList` is O(n log n); `union a b` is O(|b| log n);
+`intersection`, `difference` and `isSubsetOf` are O(|first| log |second|);
+`size` and `toList` are O(n).
 
 `set.fromList *> set.toList` is the O(n log n) way to the
 distinct elements of a finite list; `list.nub` is lazy and keeps the order, but
@@ -621,7 +657,9 @@ show [set.size seen, set.has (head! "s") seen]   -- [4, True]
 Built from the existing arithmetic; there are no bitwise builtins. A 32-bit
 value and the sum of two of them are exactly representable in the float64 a
 Thunky number is, so the results are exact. Every operation takes and returns a
-value in `[0, 2^32)`; use `wrap` to bring anything else into range.
+value in `[0, 2^32)`; use `wrap` to bring anything else into range. The
+logical operations walk the 32 bits one by one, so each is about 32
+arithmetic steps, not one.
 
 `and`, `or` and `not` overload `core`'s logical operations by type: on
 numbers they are bitwise, on `Bool`s logical.
@@ -686,8 +724,8 @@ makes the estimate safe rather than hopeful.
 | `bigint.zero`, `bigint.one` | `BigInt` | constants |
 | `bigint.fromNumber n`, `bigint.fromDigits ds` | `Number -> BigInt`, `List Number -> BigInt` | conversion in; exact below 2^53 for a number; `fromDigits` takes decimal digit values, the inverse of `digits` |
 | `bigint.parse s`, `bigint.parse! s` | `String -> Maybe BigInt`, `String -> BigInt` | the integer written in `s`: an optional `-` then decimal digits, nothing else; `None` (or a failure) otherwise |
-| `bigint.toString n`, `bigint.toNumber n`, `bigint.digits n` | `BigInt -> String`, `BigInt -> Number`, `BigInt -> List Number` | conversion out (`bigint.digits` is decimal, most significant first) |
-| `bigint.add a b`, `bigint.mul a b` | `BigInt -> BigInt -> BigInt` | arithmetic |
+| `bigint.toString n`, `bigint.toNumber n`, `bigint.digits n` | `BigInt -> String`, `BigInt -> Number`, `BigInt -> List Number` | conversion out (`bigint.digits` is decimal, most significant first); `toString` and `digits` are quadratic in the limbs |
+| `bigint.add a b`, `bigint.mul a b` | `BigInt -> BigInt -> BigInt` | arithmetic; `add` is linear in the limbs, `mul` O(n·m) (schoolbook) |
 | `bigint.sub k n` | `BigInt -> BigInt -> BigInt` | `n - k` |
 | `bigint.mulSmall k n` | `Number -> BigInt -> BigInt` | multiply by a plain number, cheaper than a full multiply |
 | `bigint.divMod d n`, `bigint.div d n`, `bigint.mod d n` | `BigInt -> BigInt -> [BigInt, BigInt]`, `BigInt -> BigInt -> BigInt` | truncating division of `n` by `d` (schoolbook, one pass per limb); the remainder takes the sign of `n` |
@@ -695,14 +733,22 @@ makes the estimate safe rather than hopeful.
 | `bigint.powMod m e b` | `BigInt -> Number -> BigInt -> BigInt` | `b^e mod m` for a plain-number `e`, reducing at every step so the operands stay the size of `m` |
 | `bigint.powModBig m e b` | `BigInt -> BigInt -> BigInt -> BigInt` | the same with `e` an arbitrary-precision integer — a plain `e` cannot exceed 2^53 |
 | `bigint.negate n`, `bigint.abs n`, `bigint.signum n`, `bigint.isZero n` | `BigInt -> BigInt`, `BigInt -> Number`, `BigInt -> Bool` | sign handling |
+| `bigint.isEven n`, `bigint.isOdd n` | `BigInt -> Bool` | parity |
+| `bigint.min a b`, `bigint.max a b` | `BigInt -> BigInt -> BigInt` | the smaller, the larger |
+| `bigint.gcd a b` | `BigInt -> BigInt -> BigInt` | greatest common divisor, non-negative |
+| `bigint.isqrt n` | `BigInt -> BigInt` | the largest integer whose square is at most `n`, for `n ≥ 0` (Newton's iteration) |
 | `bigint.bitLength n` | `BigInt -> Number` | the number of bits of `\|n\|`; 0 for zero |
 | `bigint.compare a b` | `BigInt -> BigInt -> Ordering` | how `b` compares to `a`, like `core.compare` |
 | `bigint.lt t n`, `bigint.lte t n`, `bigint.gt t n`, `bigint.gte t n` | `BigInt -> BigInt -> Bool` | threshold-first predicates, like the builtins |
 | `bigfloat.fromNumber p n`, `bigfloat.fromBigInt p n` | `Number -> Number -> BigFloat`, `Number -> BigInt -> BigFloat` | build at precision `p` (bits) |
+| `bigfloat.parse p s` | `Number -> String -> Maybe BigFloat` | the decimal number written in `s` (as `text.parseNumber` reads it), at precision `p`; `None` if it is not one |
+| `bigfloat.toNumber x` | `BigFloat -> Number` | the nearest plain number |
 | `bigfloat.withPrecision p x` | `Number -> BigFloat -> BigFloat` | the same value carried at another precision |
 | `bigfloat.add a b`, `bigfloat.mul a b` | `BigFloat -> BigFloat -> BigFloat` | arithmetic; the result takes the larger precision |
 | `bigfloat.sub k x`, `bigfloat.div d x` | `BigFloat -> BigFloat -> BigFloat` | `x - k` and `x / d` |
 | `bigfloat.negate x`, `bigfloat.isZero x`, `bigfloat.compare a b` | `BigFloat -> BigFloat`, `BigFloat -> Bool`, `BigFloat -> BigFloat -> Ordering` | as for integers |
+| `bigfloat.abs x` | `BigFloat -> BigFloat` | absolute value |
+| `bigfloat.pow k x` | `Number -> BigFloat -> BigFloat` | `x^k` for an integer `k`, by squaring; a negative `k` divides |
 | `bigfloat.lt t x`, `bigfloat.lte t x`, `bigfloat.gt t x`, `bigfloat.gte t x` | `BigFloat -> BigFloat -> Bool` | threshold-first predicates |
 | `bigfloat.sqrt x` | `BigFloat -> BigFloat` | Newton's method to the working precision |
 | `bigfloat.toString digits x` | `Number -> BigFloat -> String` | decimal rendering with that many places, truncated |
@@ -781,7 +827,7 @@ gets it exactly.
 | `det m`, `trace m` | `M -> Number` | |
 | `inverse m` | `M -> Maybe M` | `None` when `det m` is 0 |
 | `solve m v` | `M -> V -> Maybe V` | the `x` with `m·x = v`; `None` when `det m` is 0 |
-| `adjugate m` | `Mat3 -> Mat3` | the transposed cofactor matrix: `m·adjugate m = det m · identity` |
+| `adjugate m` | `M -> M` | the transposed cofactor matrix: `m·adjugate m = det m · identity` |
 | `rotations` | `List Mat3` | the 24 rotations of the cube (signed permutation matrices of determinant 1), identity first; integer entries, so they can be compared and hashed |
 
 ```
@@ -844,12 +890,12 @@ gives it as numerators over a common denominator, with no rounding.
 | `fromRows l` | `List (List Number) -> Maybe Matrix` | `Some l` when every row has the same length |
 | `rowCount m`, `colCount m` | `Matrix -> Number` | dimensions (`colCount` reads the first row) |
 | `isRect m`, `isSquare m` | `Matrix -> Bool` | shape tests |
-| `col j m` | `Number -> Matrix -> Maybe Vector` | column `j`, from 0; `None` if a row is too short |
+| `col j m` | `Number -> Matrix -> Maybe Vector` | column `j`, from 0; `None` if a row is too short; O(rows·j) |
 | `diag m`, `trace m` | `Matrix -> Vector`, `Matrix -> Number` | main diagonal, and its sum |
 | `add a b`, `sub k m`, `negate m`, `scale k m` | | componentwise |
 | `mul a b`, `mulVec m v` | `Matrix -> Matrix -> Matrix`, `Matrix -> Vector -> Vector` | `a·b`, `m·v` |
 | `pow e m` | `Number -> Matrix -> Matrix` | `m^e`, square `m`, integer `e ≥ 0`, by repeated squaring |
-| `rref m`, `rrefWith tol m` | `Matrix -> Matrix` | reduced row echelon form |
+| `rref m`, `rrefWith tol m` | `Matrix -> Matrix` | reduced row echelon form; the `…With` forms take the tolerance under which a pivot counts as zero (in `list`, `…With` takes a predicate instead) |
 | `rank m`, `rankWith tol m` | `Matrix -> Number` | |
 | `det m` | `Matrix -> Maybe Number` | `None` unless square; 0 when singular within the tolerance |
 | `inverse m` | `Matrix -> Maybe Matrix` | `None` unless square and non-singular |
@@ -941,7 +987,7 @@ lookups, `asObject` then `hashmap.fromList`.
 | `stringifyPretty indent value` | `Number -> Json -> String` | one member or element per line, indented |
 | `isNull value` | `Json -> Bool` | |
 | `get key value` | `String -> Json -> Maybe Json` | an object member, or `None` |
-| `at index value` | `Number -> Json -> Maybe Json` | an array element, or `None` |
+| `at index value` | `Number -> Json -> Maybe Json` | an array element, or `None`; O(index) |
 | `path steps value` | `List Step -> Json -> Maybe Json` | follow a chain of `Key k` and `Index i` steps |
 | `asNumber`, `asString`, `asBool`, `asArray`, `asObject` | `Json -> Maybe Number`, … | extract, or `None` on a type mismatch |
 
@@ -969,7 +1015,7 @@ code point itself.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `char s` | `List a -> a` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than unhandled, and `char` is not partial |
+| `char s` | `String -> Number` | the code point of the first character of `s`: the idiomatic character literal, `char 'A'` = `65`, `char '0'` = `48`. Its argument is a non-empty literal, so its empty case is `unreachable` rather than unhandled, and `char` is not partial |
 
 Named constants for the code points of characters that need an escape or are
 invisible:
@@ -995,6 +1041,7 @@ invisible:
 | `words s` | `String -> List String` | split on runs of whitespace, discarding the empty pieces around them |
 | `unwords ws` | `List String -> String` | join with single spaces |
 | `trim s` | `String -> String` | remove leading/trailing whitespace |
+| `trimStart s`, `trimEnd s` | `String -> String` | remove leading (trailing) whitespace |
 | `format template values` | `String -> List String -> String` | fill `template` from `values`, left to right: each `%s` takes the next string |
 
 Render other values with `string` first. In a `format` template, `%%s` is

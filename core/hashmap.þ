@@ -49,6 +49,10 @@ hasKey : k -> HashMap k v -> Bool,
 hasKey = k -> m -> get k m > isSome,
 
 -- getOr def k m: value for key k, or def if absent
+-- get! k m: the value for k; fails if k is absent
+get! : k -> HashMap k v -> v,
+get! = k -> m -> get k m > value!,
+
 getOr : v -> k -> HashMap k v -> v,
 getOr = def -> k -> m -> valueOr def (get k m),
 

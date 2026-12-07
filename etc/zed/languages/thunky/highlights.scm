@@ -10,7 +10,7 @@
 ; ----------------------------------------------------------------- builtins
 ((identifier) @function.builtin
  (#match? @function.builtin
-  "^(add|sub|mul|div|fdiv|mod|fmod|pow|sqrt|eq|neq|lt|lte|gte|gt|equal|hash|string|eval|peek|show|write|bwrite|stdin|bstdin|seq|unreachable|abort)$"))
+  "^(add|sub|mul|div|fdiv|mod|fmod|pow|sqrt|exp|log|sin|cos|atan2|eq|neq|lt|lte|gte|gt|equal|hash|string|eval|peek|show|write|bwrite|stdin|bstdin|seq|unreachable|abort)$"))
 
 ; ------------------------------------------- partial bindings: a trailing `!`
 ((identifier) @variable.special
@@ -46,4 +46,4 @@
 ((identifier) @variable
  (#not-match? @variable "!$")
  (#not-match? @variable
-  "^(add|sub|mul|div|fdiv|mod|fmod|pow|sqrt|eq|neq|lt|lte|gte|gt|equal|hash|string|eval|peek|show|write|bwrite|stdin|bstdin|seq|unreachable|abort)$"))
+  "^(add|sub|mul|div|fdiv|mod|fmod|pow|sqrt|exp|log|sin|cos|atan2|eq|neq|lt|lte|gte|gt|equal|hash|string|eval|peek|show|write|bwrite|stdin|bstdin|seq|unreachable|abort)$"))

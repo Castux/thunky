@@ -9,7 +9,7 @@ module
 -- character-literal idiom, char "a". Its argument is a non-empty literal, so
 -- the empty case is unreachable rather than unhandled, which would mark every
 -- user of char partial; char "" stops the program all the same.
-char : List a -> a,
+char : String -> Number,
 char = {
 	List c _ -> c,
 	Empty -> unreachable "char of the empty string"
@@ -91,7 +91,13 @@ unwords = join " ",
 
 -- trim s: remove leading and trailing whitespace from string s
 trim : String -> String,
-trim = s -> dropWhile isSpace (reverse (dropWhile isSpace (reverse s))),
+trim = trimStart *> trimEnd,
+
+-- trimStart s, trimEnd s: s without its leading (trailing) whitespace
+trimStart : String -> String,
+trimStart = dropWhile isSpace,
+trimEnd : String -> String,
+trimEnd = dropWhileEnd isSpace,
 
 -- format template values: fill a template from a list of strings, left to
 -- right: each `%s` takes the next one. Render other values first, with `string`:

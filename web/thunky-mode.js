@@ -12,6 +12,7 @@ CodeMirror.defineMode("thunky", () => {
     // without the mode having to know the standard library.
     const BUILTINS = new Set([
         "add", "sub", "mul", "div", "fdiv", "mod", "fmod", "pow", "sqrt",
+        "exp", "log", "sin", "cos", "atan2",
         "eq", "neq", "lt", "lte", "gt", "gte",
         "equal", "eval", "seq", "hash", "string",
         "peek", "show", "write", "bwrite",

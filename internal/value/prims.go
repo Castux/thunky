@@ -17,6 +17,11 @@ const (
 	PrimFmod
 	PrimPow
 	PrimSqrt
+	PrimExp
+	PrimLog
+	PrimSin
+	PrimCos
+	PrimAtan2
 	PrimEq
 	PrimLt
 	PrimLte
@@ -47,8 +52,8 @@ const (
 var PrimNames = [primOpCount]string{
 	PrimAdd: "add", PrimSub: "sub", PrimMul: "mul", PrimDiv: "div",
 	PrimFdiv: "fdiv", PrimMod: "mod", PrimFmod: "fmod", PrimPow: "pow",
-	PrimSqrt: "sqrt",
-	PrimEq:   "eq", PrimLt: "lt", PrimLte: "lte", PrimGte: "gte", PrimGt: "gt", PrimNeq: "neq",
+	PrimSqrt: "sqrt", PrimExp: "exp", PrimLog: "log", PrimSin: "sin", PrimCos: "cos", PrimAtan2: "atan2",
+	PrimEq: "eq", PrimLt: "lt", PrimLte: "lte", PrimGte: "gte", PrimGt: "gt", PrimNeq: "neq",
 	PrimEqual: "equal",
 	PrimEval:  "eval", PrimPeek: "peek", PrimShow: "show", PrimWrite: "write", PrimBwrite: "bwrite", PrimString: "string",
 	PrimHash:        "hash",
@@ -67,8 +72,8 @@ func PrimName(op PrimOp) string {
 // PrimArity gives each PrimOp's required number of arguments, indexed by the dense enum.
 var PrimArity = [primOpCount]int{
 	PrimAdd: 2, PrimSub: 2, PrimMul: 2, PrimDiv: 2, PrimFdiv: 2, PrimMod: 2, PrimFmod: 2, PrimPow: 2,
-	PrimSqrt: 1,
-	PrimEq:   2, PrimLt: 2, PrimLte: 2, PrimGte: 2, PrimGt: 2, PrimNeq: 2,
+	PrimSqrt: 1, PrimExp: 1, PrimLog: 1, PrimSin: 1, PrimCos: 1, PrimAtan2: 2,
+	PrimEq: 2, PrimLt: 2, PrimLte: 2, PrimGte: 2, PrimGt: 2, PrimNeq: 2,
 	PrimEqual: 2,
 	PrimEval:  1, PrimPeek: 1, PrimShow: 1, PrimWrite: 1, PrimBwrite: 1, PrimString: 1,
 	PrimHash:        1,
@@ -119,6 +124,14 @@ func EvalPrim1(op PrimOp, a float64) Value {
 	switch op {
 	case PrimSqrt:
 		return NumberValue(math.Sqrt(a))
+	case PrimExp:
+		return NumberValue(math.Exp(a))
+	case PrimLog:
+		return NumberValue(math.Log(a))
+	case PrimSin:
+		return NumberValue(math.Sin(a))
+	case PrimCos:
+		return NumberValue(math.Cos(a))
 	default:
 		panic("EvalPrim1: not a unary numeric primitive")
 	}
@@ -138,6 +151,9 @@ func EvalPrim2(op PrimOp, a, b float64) Value {
 		return NumberValue(float64(int(b) / int(a)))
 	case PrimFdiv:
 		return NumberValue(b / a)
+	case PrimAtan2:
+		// atan2 y x: the angle of the point (x, y), first argument first.
+		return NumberValue(math.Atan2(a, b))
 	case PrimMod:
 		return NumberValue(float64(int(b) % int(a)))
 	case PrimFmod:

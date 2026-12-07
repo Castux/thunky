@@ -35,6 +35,15 @@ interface is the language, the standard library, and the command line.
   use of an internal name is the error "x is internal to module m".
   `internal` is a keyword.
 - `bigint.bitLength`: the number of bits of an integer's magnitude.
+- Builtins `exp`, `log`, `sin`, `cos`, `atan2`; in `math`, `pi`, `tan`,
+  `asin`, `acos`, `atan`, `logBase`, `log2`, `log10` (exact on exact
+  powers), `floorDiv`.
+- `list`: `pairwise`, `indexed`, `group`, `dropWhileEnd`, `stripSuffix`,
+  `unzip3`, `maximumOn`, `minimumOn`; `hashmap.get!`; `heap.topOr`;
+  `result.allOk`; `text.trimStart`, `trimEnd`; `mat2.adjugate`;
+  `bigint.gcd`, `isqrt`, `min`, `max`, `isEven`, `isOdd`; `bigfloat.parse`,
+  `toNumber`, `abs`, `pow`.
+- STDLIB.md states the cost of the operations where it is not obvious.
 - Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"` and `\u` followed by
   one to six hexadecimal digits, read greedily (`\ue9`, `\u1F600`; `\u0000e9f`
   is `é` then `f`). `'…'` strings stay raw.

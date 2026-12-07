@@ -3,7 +3,8 @@ import core, list in
 
 module
 
--- builtin: add, mul, sub, div, fdiv, mod, fmod, sqrt, eq, lt, lte, gte, gt, neq
+-- builtin: add, mul, sub, div, fdiv, mod, fmod, pow, sqrt, exp, log, sin, cos,
+-- atan2, eq, lt, lte, gte, gt, neq
 
 -- maxInt: 2^53, the largest integer below which every integer is a Number
 -- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below. The
@@ -11,6 +12,30 @@ module
 -- the low 53 bits of a 64-bit hash, the most a Number holds exactly.
 maxInt : Number,
 maxInt = 9007199254740992,
+
+-- pi: the ratio of a circle's circumference to its diameter
+pi : Number,
+pi = 3.141592653589793,
+
+-- tan, asin, acos, atan: the rest of trigonometry, in radians, from the
+-- builtins sin, cos and atan2
+tan : Number -> Number,
+tan = x -> fdiv (cos x) (sin x),
+asin : Number -> Number,
+asin = x -> atan2 x (sqrt (sub (mul x x) 1)),
+acos : Number -> Number,
+acos = x -> atan2 (sqrt (sub (mul x x) 1)) x,
+atan : Number -> Number,
+atan = x -> atan2 x 1,
+
+-- logBase b x: the logarithm of x in base b, log x / log b; log2 and log10
+-- round to the integer when x is an exact power of the base
+logBase : Number -> Number -> Number,
+logBase = b -> x -> fdiv (log b) (log x),
+log2 : Number -> Number,
+log2 = exactLog 2,
+log10 : Number -> Number,
+log10 = exactLog 10,
 
 succ : Number -> Number,
 succ = add 1, -- successor: add 1
@@ -64,6 +89,11 @@ round = n -> floor (add 0.5 n),
 
 -- floorMod a n: n mod a, always in [0, a) for positive a (mod truncates
 -- toward zero, so mod 100 (-50) = -50; this corrects it back into range)
+-- floorDiv a n: n / a rounded toward negative infinity, the quotient that
+-- goes with floorMod (div truncates toward zero)
+floorDiv : Number -> Number -> Number,
+floorDiv = a -> n -> div a (sub (floorMod a n) n),
+
 floorMod : Number -> Number -> Number,
 floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
 
@@ -136,3 +166,12 @@ isqrt = n ->
 			< r
 	in
 		if (lt 0 n) 0 (fix r)
+
+internal
+
+-- exactLog b x: logBase b x, snapped to the nearest integer k when b^k is x
+-- exactly (the division of two logarithms is often one ulp off)
+exactLog : Number -> Number -> Number,
+exactLog = b -> x ->
+	let l = logBase b x, k = round l in
+		if (eq x (pow k b)) k l

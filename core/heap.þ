@@ -38,6 +38,10 @@ insert = x -> { Heap cmp tree -> Heap cmp (merge cmp (Node 1 x Leaf Leaf) tree) 
 top : Heap a -> Maybe a,
 top = { Heap _ Leaf -> None, Heap _ (Node _ x _ _) -> Some x },
 
+-- topOr def h: the first element, or def if h is empty
+topOr : a -> Heap a -> a,
+topOr = def -> top *> valueOr def,
+
 -- top! h: the first element; fails on an empty heap
 top! : Heap a -> a,
 top! = top *> value!,

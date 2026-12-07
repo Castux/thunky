@@ -63,6 +63,10 @@ in
 det : Mat2 -> Number,
 det = [r1, r2] -> vec2.cross r1 r2,
 
+-- adjugate m: the transposed cofactor matrix, m · adjugate m = det m · I
+adjugate : Mat2 -> Mat2,
+adjugate = [[a, b], [c, d]] -> eval [[d, math.negate b], [math.negate c, a]],
+
 trace : Mat2 -> Number,
 trace = [[a, _], [_, d]] -> builtin.add a d,
 

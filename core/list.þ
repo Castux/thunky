@@ -362,6 +362,14 @@ zipWith3 = f -> {
 zip3 : List a -> List b -> List c -> List [a, b, c],
 zip3 = zipWith3 (a -> b -> c -> [a, b, c]), -- zip three lists into a list of 3-tuples
 
+-- pairwise l: each element with the next, [[l0, l1]; [l1, l2]; …]
+pairwise : List a -> List [a, a],
+pairwise = l -> zip l (drop 1 l),
+
+-- indexed l: each element with its zero-based index, [[0, l0]; [1, l1]; …]
+indexed : List a -> List [Number, a],
+indexed = zip (upFrom 0),
+
 -- Slicing
 
 -- take n l: first n elements of list l
@@ -399,6 +407,10 @@ takeWhile = f -> {
 },
 
 -- dropWhile f l: list l without the prefix for which f holds
+-- dropWhileEnd f l: l without its longest suffix whose elements satisfy f
+dropWhileEnd : (a -> Bool) -> List a -> List a,
+dropWhileEnd = f -> l -> l > reverse > dropWhile f > reverse,
+
 dropWhile : (a -> Bool) -> List a -> List a,
 dropWhile = f -> {
 	Empty -> [],
@@ -431,6 +443,10 @@ spans : List a -> List [List a, List a],
 spans = l -> zip (inits l) (tails l),
 
 -- groupBy f l: split l into runs of consecutive elements where f h x holds (h is the first in each group)
+-- group l: runs of equal consecutive elements, groupBy equal
+group : List a -> List (List a),
+group = groupBy equal,
+
 groupBy : (a -> a -> Bool) -> List a -> List (List a),
 groupBy = f -> {
 	Empty -> [],
@@ -470,6 +486,11 @@ hasInfix = sub -> l -> tails l > any (hasPrefix sub),
 
 -- stripPrefix prefix l: Some of what follows prefix in l, or None if l does
 -- not begin with prefix
+-- stripSuffix suffix l: Some l without the trailing suffix, or None if l does
+-- not end with it
+stripSuffix : List a -> List a -> Maybe (List a),
+stripSuffix = suffix -> l -> stripPrefix (reverse suffix) (reverse l) > maybe.map reverse,
+
 stripPrefix : List a -> List a -> Maybe (List a),
 stripPrefix = {
 	Empty -> l -> Some l,
@@ -640,6 +661,14 @@ replicate : Number -> a -> List a,
 replicate = n -> repeat *> take n,
 
 -- unzip l: converts [[a1,b1]; ...] into [[a1; ...], [b1; ...]]
+-- unzip3: unzip for 3-tuples
+unzip3 : List [a, b, c] -> [List a, List b, List c],
+unzip3 = {
+	Empty -> [[], [], []],
+	List [a, b, c] rest ->
+		unzip3 rest > { [xs, ys, zs] -> [List a xs, List b ys, List c zs] }
+},
+
 unzip : List [a, b] -> [List a, List b],
 unzip = {
 	Empty -> [[], []],
@@ -709,6 +738,13 @@ sortOn = key -> map (x -> [key x, x]) *> sortBy (on compare first) *> map second
 
 -- maximumBy cmp l: Some largest element under cmp (the first of equals), or
 -- None for the empty list
+-- maximumOn key l, minimumOn key l: the element with the largest (smallest)
+-- numeric key, the first among equals; the key is computed once per element
+maximumOn : (a -> Number) -> List a -> Maybe a,
+maximumOn = key -> l -> l > map (x -> [key x, x]) > maximumBy (on compare first) > maybe.map second,
+minimumOn : (a -> Number) -> List a -> Maybe a,
+minimumOn = key -> l -> l > map (x -> [key x, x]) > minimumBy (on compare first) > maybe.map second,
+
 maximumBy : (a -> a -> Ordering) -> List a -> Maybe a,
 maximumBy = cmp -> {
 	Empty -> None,
