@@ -361,7 +361,7 @@ function main(cdp, origin, requests) {
         ["an uncompressed #u= link loads (the no-CompressionStream fallback)", async () => {
             // What a browser without CompressionStream writes, and what such a
             // browser — or any browser, receiving that link — has to read back.
-            const payload = { c: "import core in\n\tshow (mul 6 7)\n", i: "unused\n" };
+            const payload = { c: "import math in\n\tshow (succ 41)\n", i: "unused\n" };
             const b64url = Buffer.from(JSON.stringify(payload), "utf8").toString("base64")
                 .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
             await goto("/playground.html#u=" + b64url);
