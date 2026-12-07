@@ -1,0 +1,4 @@
+tests/cases/modules/private-constructor-error.þ:3:7: Counter is private to module counter
+show (counter.Counter 0 [])
+      ^^^^^^^^^^^^^^^
+Analyzer found 1 error

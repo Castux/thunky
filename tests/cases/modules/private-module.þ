@@ -1,0 +1,7 @@
+-- A module's let part is private; its module part is the interface.
+import counter in
+let
+	c : counter.Counter,
+	c = counter.start > counter.tick > counter.tick > counter.tick
+in
+	show [counter.total c, counter.history c]

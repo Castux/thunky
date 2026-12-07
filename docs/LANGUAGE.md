@@ -126,7 +126,7 @@ tokens of [§2](#2-lexical-elements).
 
 ```ebnf
 Program     := Imports? Expr
-Module      := Imports? 'module' DeclList
+Module      := Imports? ( 'let' DeclList 'in' )? 'module' DeclList
 Imports     := 'import' Name ( ',' Name )* 'in'
 
 DeclList    := Decl ( ',' Decl )*
@@ -611,8 +611,35 @@ area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h }
 ```
 
 The file run by `thunky` is a program; an imported file is a module named after
-it. Every declaration of a module is exported. A module's declarations are
-in scope in the whole module.
+it. A module's declarations are in scope in the whole module.
+
+### Private declarations
+
+A module may start its declarations with `let … in`: those are **private**, and
+the declarations after `module` are its **interface**, all an import sees.
+
+```thunky-static
+let
+  type Stack a = Stack (List a),
+  wrap = Stack
+in module
+  empty : Stack a,
+  empty = wrap [],
+  push : a -> Stack a -> Stack a,
+  push = x -> { Stack l -> wrap (List x l) }
+```
+
+The scoping is a `let`'s: the private declarations see each other and the
+imports, not the interface; the interface sees both, and one of its names
+shadows a private one of the same name. A private function that the interface
+exports under the same name is therefore written under another and re-exported
+(`parse = parseValue`).
+
+A private type or alias that the interface names (in a signature, a
+constructor's field, an alias) is exported **abstract**: an import can write
+`stack.Stack Number`, but not use or match its constructors. A private type
+the interface never names is not exported at all. A qualified use of a private
+name is the error "x is private to module m".
 
 ### Imports
 

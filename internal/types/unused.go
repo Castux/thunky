@@ -21,10 +21,10 @@ func (c *Checker) warnUnusedImports(program *syntax.Program, modules map[string]
 	// constructors.
 	typeModule := make(map[syntax.Node]string)
 	for name, m := range modules {
-		for _, t := range m.Types {
+		for _, t := range m.AllTypes() {
 			typeModule[t] = name
 		}
-		for _, a := range m.Aliases {
+		for _, a := range m.AllAliases() {
 			typeModule[a] = name
 		}
 	}

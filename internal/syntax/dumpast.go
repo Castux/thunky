@@ -45,8 +45,13 @@ func DumpAST(program *Program, modules map[string]*Module) string {
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		mod := modules[name]
+		if p := &mod.Private; len(p.Types)+len(p.Aliases)+len(p.Signatures)+len(p.Bindings) > 0 {
+			fmt.Fprintf(&sb, "\nmodule %s, private\n", name)
+			writeASTDecls(&sb, p, "", true)
+		}
 		fmt.Fprintf(&sb, "\nmodule %s\n", name)
-		writeASTDecls(&sb, &modules[name].Decls, "", true)
+		writeASTDecls(&sb, &mod.Decls, "", true)
 	}
 	return sb.String()
 }

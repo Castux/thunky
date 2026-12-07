@@ -30,12 +30,74 @@ type Decls struct {
 	Aliases    []*AliasDecl
 }
 
+// A Module is `module decls`, or `let private in module decls`. Decls is its
+// interface: what an import sees. Private is visible only to the module, and
+// with let scoping: the private declarations see each other and the imports,
+// not the public ones. A private type or alias that the public declarations
+// name is exported by name only (abstract: its constructors stay private).
 type Module struct {
 	Name    string
 	Imports []*Name
+	Private Decls
 	Decls
 
 	Start, End source.SourcePos
+}
+
+// AllBindings returns the module's bindings, private ones first.
+func (m *Module) AllBindings() []*Binding {
+	return append(append([]*Binding(nil), m.Private.Bindings...), m.Bindings...)
+}
+
+// AllTypes returns the module's type declarations, private ones first.
+func (m *Module) AllTypes() []*TypeDecl {
+	return append(append([]*TypeDecl(nil), m.Private.Types...), m.Types...)
+}
+
+// AllAliases returns the module's aliases, private ones first.
+func (m *Module) AllAliases() []*AliasDecl {
+	return append(append([]*AliasDecl(nil), m.Private.Aliases...), m.Aliases...)
+}
+
+// ExportedTypes returns the type and alias names an import of the module sees:
+// the public ones, and the private ones the public declarations name, which
+// are exported abstract. Constructors are only those of the public types.
+func (m *Module) ExportedTypes() map[string]Node {
+	out := make(map[string]Node)
+	for _, t := range m.Types {
+		out[t.Name.Value] = t
+	}
+	for _, a := range m.Aliases {
+		out[a.Name.Value] = a
+	}
+	private := make(map[string]Node)
+	for _, t := range m.Private.Types {
+		private[t.Name.Value] = t
+	}
+	for _, a := range m.Private.Aliases {
+		private[a.Name.Value] = a
+	}
+	if len(private) == 0 {
+		return out
+	}
+	for _, list := range [][]Node{nodes(m.Types), nodes(m.Aliases), nodes(m.Signatures)} {
+		for _, n := range list {
+			Traverse(n, func(x Node) {
+				if t, ok := x.(*TName); ok && t.Module == "" && out[t.Name] == nil && private[t.Name] != nil {
+					out[t.Name] = private[t.Name]
+				}
+			}, nil)
+		}
+	}
+	return out
+}
+
+func nodes[T Node](xs []T) []Node {
+	out := make([]Node, len(xs))
+	for i, x := range xs {
+		out[i] = x
+	}
+	return out
 }
 
 type Binding struct {

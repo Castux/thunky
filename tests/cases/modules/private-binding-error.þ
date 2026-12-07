@@ -1,0 +1,3 @@
+-- A private binding is not reachable from an import.
+import counter in
+show (counter.bump 1)

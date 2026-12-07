@@ -150,7 +150,7 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	}
 	for _, n := range names {
 		collect(modules[n])
-		for _, t := range modules[n].Types {
+		for _, t := range modules[n].AllTypes() {
 			for _, ctor := range t.Ctors {
 				c.ctorModule[ctor] = n
 			}
@@ -164,7 +164,7 @@ func Check(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	// circular, so components are computed across modules.
 	var all []*syntax.Binding
 	for _, n := range names {
-		all = append(all, modules[n].Bindings...)
+		all = append(all, modules[n].AllBindings()...)
 	}
 	c.checkGroups(all, true)
 

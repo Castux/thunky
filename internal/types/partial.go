@@ -33,7 +33,7 @@ func (c *Checker) checkPartial(modules map[string]*syntax.Module, program *synta
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		all = append(all, modules[n].Bindings...)
+		all = append(all, modules[n].AllBindings()...)
 	}
 	// Every let binding, in the modules and in the program.
 	collectLets := func(root syntax.Node) {

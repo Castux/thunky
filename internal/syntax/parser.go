@@ -83,6 +83,11 @@ func (p *Parser) ParseProgram() *Program {
 func (p *Parser) ParseModule() *Module {
 	start := p.Pos()
 	imports := p.parseImports()
+	var private Decls
+	if p.Accept("let") {
+		private = p.parseDecls()
+		p.Expect("in")
+	}
 	p.Expect("module")
 	decls := p.parseDecls()
 	end := p.PrevPos()
@@ -90,6 +95,7 @@ func (p *Parser) ParseModule() *Module {
 
 	return &Module{
 		Imports: imports,
+		Private: private,
 		Decls:   decls,
 		Start:   start,
 		End:     end,

@@ -28,6 +28,11 @@ interface is the language, the standard library, and the command line.
   still no minus operator; `f x-1` is `f x (-1)`.
 - Number literals with an exponent (`1e9`, `2.5e-3`), hexadecimal (`0xFF`) and
   binary (`0b1010`).
+- Private module declarations: `let … in module …`. The `let` part is visible
+  only inside the module, with a `let`'s scoping (it does not see the public
+  part); a private type the interface names is exported abstract, by name
+  without its constructors. A qualified use of a private name is the error
+  "x is private to module m".
 - Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"` and `\u` followed by
   one to six hexadecimal digits, read greedily (`\ue9`, `\u1F600`; `\u0000e9f`
   is `é` then `f`). `'…'` strings stay raw.

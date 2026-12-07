@@ -110,6 +110,8 @@ type Resolver struct {
 	stack    []*scope
 	defining map[*Name]bool
 	patterns map[Node]bool // every node inside a lambda case's pattern
+
+	exportedTypes map[*Module]map[string]Node
 }
 
 func Resolve(program *Program, modules map[string]*Module) *Resolution {
@@ -132,6 +134,8 @@ func Resolve(program *Program, modules map[string]*Module) *Resolution {
 		imported: make(map[string]bool),
 		defining: make(map[*Name]bool),
 		patterns: make(map[Node]bool),
+
+		exportedTypes: make(map[*Module]map[string]Node),
 	}
 	r.run()
 	return r.res
@@ -232,19 +236,29 @@ func (r *Resolver) importModule(name string, pos source.SourcePos) {
 	s := r.currentScope()
 	s.imported = true
 	// An imported module's names were checked for duplicates where it is
-	// defined; here they are simply made visible.
+	// defined; here its interface is simply made visible.
 	for _, b := range mod.Bindings {
 		s.binds[b.Name.Value] = b
 	}
 	for _, t := range mod.Types {
-		s.types[t.Name.Value] = t
 		for _, c := range t.Ctors {
 			s.binds[c.Name.Value] = c
 		}
 	}
-	for _, a := range mod.Aliases {
-		s.types[a.Name.Value] = a
+	for name, def := range r.exported(mod) {
+		s.types[name] = def
 	}
+}
+
+// exported returns the type names an import of mod sees (Module.ExportedTypes),
+// computed once per module.
+func (r *Resolver) exported(mod *Module) map[string]Node {
+	if t, ok := r.exportedTypes[mod]; ok {
+		return t
+	}
+	t := mod.ExportedTypes()
+	r.exportedTypes[mod] = t
+	return t
 }
 
 // handleImports imports the explicit imports (the builtin module is already
@@ -346,7 +360,7 @@ func (r *Resolver) resolveQualified(name *QualifiedName) {
 			return
 		}
 	}
-	r.errorf("no definition for "+name.Value+" in module "+name.Module, name.Start)
+	r.errorf(missingIn(mod, name.Value, "no definition for "+name.Value), name.Start)
 }
 
 // lookupCtors finds the constructors a name means in the current scope: one,
@@ -383,7 +397,7 @@ func (r *Resolver) resolveConRef(ref *ConRef) {
 			r.res.Cons[ref] = c
 			return
 		}
-		r.errorf("no constructor "+ref.Value+" in module "+ref.Module, NodePos(ref))
+		r.errorf(missingIn(mod, ref.Value, "no constructor "+ref.Value), NodePos(ref))
 		return
 	}
 	switch ctors := r.lookupCtors(ref.Value); len(ctors) {
@@ -402,19 +416,11 @@ func (r *Resolver) resolveTypeName(t *TName) {
 		if mod == nil {
 			return
 		}
-		for _, d := range mod.Types {
-			if d.Name.Value == t.Name {
-				r.res.Types[t] = d
-				return
-			}
+		if def := r.exported(mod)[t.Name]; def != nil {
+			r.res.Types[t] = def
+			return
 		}
-		for _, a := range mod.Aliases {
-			if a.Name.Value == t.Name {
-				r.res.Types[t] = a
-				return
-			}
-		}
-		r.errorf("no type "+t.Name+" in module "+t.Module, NodePos(t))
+		r.errorf(missingIn(mod, t.Name, "no type "+t.Name), NodePos(t))
 		return
 	}
 	defs, scopes := r.lookup(t.Name, types)
@@ -463,11 +469,42 @@ func (r *Resolver) run() {
 	sort.Strings(names)
 	for _, name := range names {
 		mod := r.modules[name]
-		for _, b := range mod.Bindings {
+		for _, b := range mod.AllBindings() {
 			r.res.ModuleOf[b] = mod
 		}
 		r.resetToBuiltins()
-		r.analyze(mod)
+		r.analyzeModule(mod)
+	}
+}
+
+// analyzeModule resolves a module with let scoping: its private declarations
+// in a scope over the imports, then its public ones in a scope over that. Both
+// scopes belong to the module, so a use of either kind of binding is a
+// module-level reference.
+func (r *Resolver) analyzeModule(mod *Module) {
+	r.handleImports(mod.Imports)
+	r.pushScope(mod)
+	r.defineDecls(&mod.Private)
+	r.pairSignatures(&mod.Private)
+	r.analyzeDecls(&mod.Private)
+
+	r.pushScope(mod)
+	r.defineDecls(&mod.Decls)
+	if mod.Name != BuiltinModule {
+		r.pairSignatures(&mod.Decls)
+	} else {
+		for _, sig := range mod.Signatures {
+			r.defining[sig.Name] = true
+		}
+	}
+	r.analyzeDecls(&mod.Decls)
+}
+
+func (r *Resolver) analyzeDecls(d *Decls) {
+	for _, list := range [][]Node{nodes(d.Types), nodes(d.Aliases), nodes(d.Signatures), nodes(d.Bindings)} {
+		for _, n := range list {
+			r.analyze(n)
+		}
 	}
 }
 
@@ -480,8 +517,9 @@ func (r *Resolver) loadBuiltinModule() bool {
 		return false
 	}
 	errors := r.res.Errors
-	if len(mod.Imports) > 0 || len(mod.Bindings) > 0 {
-		r.errorf("the builtin module has only types, aliases and signatures", mod.FirstPos())
+	if len(mod.Imports) > 0 || len(mod.AllBindings()) > 0 ||
+		len(mod.Private.Types)+len(mod.Private.Aliases)+len(mod.Private.Signatures) > 0 {
+		r.errorf("the builtin module has only types, aliases and signatures, all public", mod.FirstPos())
 	}
 	for _, t := range mod.Types {
 		switch {
@@ -555,17 +593,6 @@ func (r *Resolver) analyze(root Node) {
 		switch node := n.(type) {
 		case *Program:
 			r.handleImports(node.Imports)
-		case *Module:
-			r.handleImports(node.Imports)
-			r.pushScope(node)
-			r.defineDecls(&node.Decls)
-			if node.Name != BuiltinModule {
-				r.pairSignatures(&node.Decls)
-			} else {
-				for _, sig := range node.Signatures {
-					r.defining[sig.Name] = true
-				}
-			}
 		case *Let:
 			r.pushScope(node)
 			r.defineDecls(&node.Decls)
@@ -609,4 +636,27 @@ func ScopeModuleName(node Node) string {
 		return m.Name
 	}
 	return BuiltinModule
+}
+
+// missingIn words the error for a qualified name mod has no public definition
+// of: "private to mod" when its private declarations define it.
+func missingIn(mod *Module, name, missing string) string {
+	p := &mod.Private
+	private := false
+	for _, b := range p.Bindings {
+		private = private || b.Name.Value == name
+	}
+	for _, t := range p.Types {
+		private = private || t.Name.Value == name
+		for _, c := range t.Ctors {
+			private = private || c.Name.Value == name
+		}
+	}
+	for _, a := range p.Aliases {
+		private = private || a.Name.Value == name
+	}
+	if private {
+		return name + " is private to module " + mod.Name
+	}
+	return missing + " in module " + mod.Name
 }

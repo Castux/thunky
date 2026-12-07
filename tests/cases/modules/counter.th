@@ -1,0 +1,21 @@
+-- A module with private declarations: the let part is visible only inside the
+-- module. Counter is named by the public signatures, so it is exported
+-- abstract: importers can write the type, not its constructor. Cell is never
+-- named publicly, so it is not exported at all.
+import list in
+let
+	type Counter = Counter Number (List Cell),
+	type Cell = Cell Number,
+	bump = n -> add 1 n,
+	total = { Counter n _ -> n }
+in module
+	start : Counter,
+	start = Counter 0 [],
+	tick : Counter -> Counter,
+	tick = { Counter n cells -> Counter (bump n) (List (Cell n) cells) },
+	-- a public binding may shadow a private one; inside the public part, the
+	-- name means the public binding
+	total : Counter -> Number,
+	total = c -> add (length (history c)) 0,
+	history : Counter -> List Number,
+	history = { Counter _ cells -> map { Cell n -> n } cells }

@@ -124,7 +124,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	reachable := reachableModuleBindings(program, res)
 	for _, mod := range modules {
 		slot := 0
-		for _, pb := range mod.Bindings {
+		for _, pb := range mod.AllBindings() {
 			if reachable[pb] {
 				l.modSlots[pb] = slot
 				slot++
@@ -135,7 +135,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 	modBinds := make(map[string][]Bind)
 	for modName, mod := range modules {
 		var binds []Bind
-		for _, pb := range mod.Bindings {
+		for _, pb := range mod.AllBindings() {
 			if !reachable[pb] {
 				continue
 			}
