@@ -105,6 +105,19 @@ func Lex(path string) []Token {
 }
 
 func LexContent(path string, content string) []Token {
+	return lexContent(path, content, nil)
+}
+
+// LexWithComments lexes like LexContent and also returns the comments, as
+// tokens of kind "comment" whose Value is the text from `--` to the end of the
+// line (line break excluded). The formatter needs them; the compiler does not.
+func LexWithComments(path string, content string) ([]Token, []Token) {
+	var comments []Token
+	tokens := lexContent(path, content, &comments)
+	return tokens, comments
+}
+
+func lexContent(path string, content string, comments *[]Token) []Token {
 	file := &source.Source{
 		Path: path,
 		Text: content,
@@ -125,6 +138,11 @@ lexLoop:
 
 		// 2. Consume comments
 		if match := reComment.FindString(src[head:]); len(match) > 0 {
+			if comments != nil {
+				text := strings.TrimRight(match, "\r\n")
+				*comments = append(*comments, Token{Kind: "comment", Value: text,
+					Pos: source.SourcePos{File: file, Start: head, Length: len(text)}})
+			}
 			head += len(match)
 			continue lexLoop
 		}

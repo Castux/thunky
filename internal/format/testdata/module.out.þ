@@ -1,0 +1,28 @@
+-- A module: sorted imports, one blank line after module and around internal,
+-- blank lines between declarations kept (collapsed to one), none between a
+-- signature and its binding.
+import core, list, text in
+
+module
+
+-- the empty stack
+empty : Stack a,
+empty = wrap [],
+
+push : a -> Stack a -> Stack a,
+push = x -> { Stack l -> wrap (List x l) }, -- trailing comment
+type Shape = Circle Number | Rect Number Number | Polygon (List [Number, Number])
+	| Ellipse Number Number | Point,
+alias Pair a = [a, a],
+longSignature : (a -> b -> Maybe a)
+	-> a
+	-> List b
+	-> Maybe a
+	-> HashMap String (List [Number, Number])
+	-> Bool,
+longSignature = f -> x -> l -> m -> h -> True
+
+internal
+
+type Stack a = Stack (List a),
+wrap = Stack

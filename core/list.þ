@@ -322,10 +322,12 @@ product  = foldl mul 1, -- product of a list of numbers
 -- circuit, so anyMatch/allMatch stop at the first decisive element and work on
 -- infinite lists. A strict fold would always walk the whole list.
 
+-- any p l: True if p holds for some element; stops at the first
 any : (a -> Bool) -> List a -> Bool,
-any  = f -> foldr (x -> r -> or (f x) r) False, -- True if f holds for some element; stops at the first
+any  = f -> foldr (x -> r -> or (f x) r) False,
+-- all p l: True if p holds for every element; stops at the first failure
 all : (a -> Bool) -> List a -> Bool,
-all  = f -> foldr (x -> r -> and (f x) r) True, -- True if f holds for every element; stops at the first failure
+all  = f -> foldr (x -> r -> and (f x) r) True,
 none : (a -> Bool) -> List a -> Bool,
 none = f -> l -> not (any f l), -- True if f holds for no element
 count : (a -> Bool) -> List a -> Number,

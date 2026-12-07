@@ -44,6 +44,12 @@ interface is the language, the standard library, and the command line.
   `bigint.gcd`, `isqrt`, `min`, `max`, `isEven`, `isOdd`; `bigfloat.parse`,
   `toNumber`, `abs`, `pow`.
 - STDLIB.md states the cost of the operations where it is not obvious.
+- `thunky fmt [--check] [files…]`: the canonical layout of
+  docs/FMT-PROPOSAL.md (tabs, 100 columns, sorted imports, flat when it fits,
+  hugging and hanging otherwise). Comments are kept in place; the result is
+  checked to parse to the same tree with the same comments, or the file is
+  left alone. `etc/fmt-preview.sh` formats the whole repository into
+  `fmt-preview/` for review, without touching the sources.
 - Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"` and `\u` followed by
   one to six hexadecimal digits, read greedily (`\ue9`, `\u1F600`; `\u0000e9f`
   is `é` then `f`). `'…'` strings stay raw.

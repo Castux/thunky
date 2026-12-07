@@ -1,8 +1,9 @@
 # `thunky fmt`: proposal
 
-Status: **proposal, not decided**. One canonical layout for Thunky source,
-applied by `thunky fmt` and the language server's formatting request. Items
-marked **[choose]** are open; the recommended option comes first.
+Status: **decided, implemented** in `internal/format` (`thunky fmt`). One
+canonical layout for Thunky source. The choices are recorded as **Decided**;
+those marked **Default** were left open and take the recommended option, to be
+confirmed.
 
 Corpus facts used below (core, examples; 104 files, 8368 lines): 97 files
 indent with tabs, 1 with two spaces (the docs' snippets use two spaces); 502
@@ -70,20 +71,18 @@ are.
 
 ## 4. Whitespace and lines
 
-- Indentation **[choose]**: (a) **tabs**, one per level (97 of 104 files;
-  `etc/zed` sets `hard_tabs`); (b) two spaces (the docs' snippets).
-- Width **[choose]**: (a) **100** (90 lines over it today); (b) 80 (502).
+- Indentation: **Decided** tabs, one per level, always.
+- Width: **Decided** 100 columns, a tab counting as 4.
 - One space around `->`, `=`, `:`, `|`, `as` and the operators `>` `<` `*>`
   `<*`; one after `,` and `;`; none inside `( )` and `[ ]`; one inside `{ }`
   when flat: `{ None -> 0, Some x -> x }`.
 - No trailing whitespace; the file ends with exactly one line feed; line
-  endings are LF **[choose]**: or keep the file's own (CRLF files exist in the
-  grammar repository, none in this one).
+  endings are **Decided** LF, always.
 - Blank lines: kept, collapsed to one, between declarations, between the
   cases of a broken brace lambda, between the elements of a broken list or
   tuple, and between the stages of a broken pipe; removed everywhere else.
-  None after `module`/`let`/`in module` and before the first declaration
-  **[choose]**: or exactly one (the library writes one after `module`).
+  **Decided**: exactly one blank line after `module` and after `internal`
+  (their declarations are not indented), and before `internal`.
 
 ## 5. Files
 
@@ -91,19 +90,18 @@ are.
 -- leading comments, as written
 import core, list, maybe in
 
-let
-<private declarations>
-
-in module
+module
 
 <public declarations>
+
+internal
+
+<internal declarations>
 ```
 
-- The import clause is one line in source order **[choose]**: or sorted
-  alphabetically (a rewrite, but a harmless one). Past the width it breaks
-  after commas, continuation lines indented one level.
-- A module's declarations start at column 0, in both parts, as in today's
-  library (indenting a whole module one level buys nothing).
+- The import clause is one line, **Decided** sorted alphabetically. Past the
+  width it stays on one line (no import clause comes close).
+- A module's declarations start at column 0, in both sections.
 - A program's body starts at column 0 on the line after the import clause.
 
 ## 6. Declarations
@@ -142,6 +140,7 @@ in module
   	…
   ```
 
+  **Decided**: (a).
 - **Alias**: as a signature's type.
 - Commas end declarations; a trailing comment goes after the comma.
 
@@ -158,6 +157,8 @@ if (gte rankRight rankLeft)
 ```
 
 (b) never broken: a long application stays over the width.
+
+**Decided**: (a).
 
 **Parentheses** follow their content; a closing `)` goes at the end of the
 content's last line, never on a line of its own.
@@ -182,8 +183,12 @@ order = a -> b -> if (neq sa sb) (if (lt sb sa) -1 1)
 	< mul sa (magCompare (magnitude a) (magnitude b)),
 ```
 
-**[choose]**: the first operand on the binding's line (above, today's style)
-or on its own line, aligned with the stages.
+**Decided**: the first operand stays on the binding's line.
+
+**Hugging.** A construct whose last part opens a bracket — a brace lambda, a
+list or tuple, a `let` — keeps everything before it on the current line when
+that fits, and lets only the last part break: `toList = h -> uncons h > {`,
+`show [`, `x -> let`. Otherwise it breaks by its own rule.
 
 **Arrow lambdas** `p -> q -> body`: the patterns and arrows always stay on one
 line; a body that does not fit goes on the next line, indented one level.
@@ -216,9 +221,10 @@ in
 	body
 ```
 
-`let` and `in` alone on their lines, declarations and body indented one level.
-The `=` of the declarations is not aligned (today's `rankLeft  =` loses its
-extra space). **[choose]**: `in body` on one line when the body is flat.
+`in` alone on its line, declarations and body indented one level; `let`
+ends the line it starts on (hugging, above). The `=` of the declarations is
+not aligned (today's `rankLeft  =` loses its extra space). **Default**: the
+body always goes on the line after `in`.
 
 **Lists and tuples**: flat if they fit. Broken **[choose]**: (a) one element
 per line, brackets on their own lines, the separator after each element but
@@ -234,6 +240,9 @@ show [
 (b) as (a), but a list whose elements are all flat is filled (as many per line
 as fit), which keeps tables such as `[[1000, "M"]; [900, "CM"]; …]` compact.
 
+**Decided**: (b). A broken list or tuple whose elements are all flat is
+filled; one with a broken element has one element per line.
+
 **Annotations** `(e : T)` and **patterns**: as their parts; a pattern is
 always flat.
 
@@ -245,9 +254,9 @@ always flat.
   Consecutive comment lines stay together; a blank line between a comment
   block and the next declaration is kept (it detaches the block, and the
   language server's hover reads only an attached one).
-- A trailing comment stays at the end of its line, after one space
-  **[choose]**: or two; columns of trailing comments are not aligned (today 87
-  lines have trailing comments, several aligned).
+- A trailing comment stays at the end of its line, after **Decided** one
+  space; columns of trailing comments are not aligned (today 87 lines have
+  trailing comments, several aligned).
 - A comment inside a construct forces that construct broken.
 - Comment text is never reflowed.
 
@@ -260,24 +269,32 @@ always flat.
 3. Reformat `core/`, `examples/`, `bench/` and `tests/cases/` in one commit.
    The error goldens depend on line and column positions and are re-blessed in
    the same commit; their diffs must be position-only.
-4. Docs snippets: **[choose]** (a) left as written (two-space indentation
-   suits prose); (b) formatted with an internal two-space option used only by
-   `etc/check-docs.py`.
+4. Docs snippets: **Default** (a) left as written (two-space indentation
+   suits prose); (b) would format them with an internal two-space option used
+   only by `etc/check-docs.py`.
 5. `etc/check-docs.py` or CI runs `thunky fmt --check` on the corpus.
 6. The language server advertises formatting; the Zed extension needs no
    change.
 
 ## 10. Decisions
 
-1. Indentation: tabs or two spaces (§4).
-2. Width: 100 or 80 (§4).
-3. Line endings: LF or preserved (§4).
-4. A blank line after `module`/`in module` (§4).
-5. Import order: as written or sorted (§5).
-6. Broken type declarations: filled `|` lines or one constructor per line (§6).
-7. Broken applications: hanging arguments or never broken (§7).
-8. A broken chain's first operand: on the binding's line or its own (§7).
-9. Short `in body` (§7).
-10. Broken lists: one per line or filled (§7).
-11. Trailing comments: one or two spaces (§8).
-12. Docs snippets (§9).
+| # | Choice | Status |
+| --- | --- | --- |
+| 1 | Indentation | tabs |
+| 2 | Width | 100 |
+| 3 | Line endings | LF |
+| 4 | Blank line after `module` / `internal` | one |
+| 5 | Import order | sorted |
+| 6 | Broken type declarations | filled `\|` lines |
+| 7 | Broken applications | hanging arguments |
+| 8 | A broken chain's first operand | on the binding's line |
+| 9 | Short `in body` | **Default**: body on the next line |
+| 10 | Broken lists | filled when every element is flat |
+| 11 | Trailing comments | one space |
+| 12 | Docs snippets | **Default**: left as written |
+
+## 11. Patterns and literals
+
+The tree holds patterns desugared (`"ab"` is a chain of `List` cells) and
+literals by value, so both are printed from their source text: a pattern with
+its runs of whitespace collapsed to one space, a literal exactly as written.

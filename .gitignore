@@ -25,3 +25,4 @@ V1-READINESS.md
 # extension: a shallow clone of the pinned tree-sitter-thunky commit, plus the
 # wasm it compiles from it. Generated, never source.
 /etc/zed/grammars/
+/fmt-preview/

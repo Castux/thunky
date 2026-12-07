@@ -1,0 +1,25 @@
+import list, maybe, core in
+let
+	-- literals keep their spelling
+	numbers = [0xFF;-3;1e9;0b1010;2.5],
+	strings = ["tab\there"; 'raw \n'; "multi
+line"],
+	-- flat lambdas and lets
+	small = x -> let y = add x 1 in mul y y,
+	cases = { None -> 0, Some x -> x },
+	partial! = {! List h _ -> h },
+	-- patterns as written
+	firstTwo = { "ab" -> 1, [a; b] -> 2, [x, y] as pair -> 3, _ -> 4 },
+	-- a pipe that does not fit: first operand on the line, one stage per line
+	pipeline = [1; 2; 3; 4; 5; 6; 7; 8; 9; 10] > map (mul 2) > filter (lt 10) > map (add 1) > sum > show,
+	-- hugging: the brace lambda breaks, the rest stays
+	hugged = h -> list.uncons h > { None -> [], Some [x, rest] -> List x (hugged rest) > map (add 1000000) },
+	-- hanging arguments
+	hanging = if (gte 100000000000 (add 1 2)) (somethingLong 1 2 3 4 5 6 7 8 9) (somethingElseLong 9 8 7 6 5 4 3),
+	-- a list that does not fit is filled
+	table = [[1000, "M"]; [900, "CM"]; [500, "D"]; [400, "CD"]; [100, "C"]; [90, "XC"]; [50, "L"]; [40, "XL"]],
+	-- a broken let
+	broken = x ->
+		let a = x, b = add a 1, c = mul b 2 in c
+in
+	show [numbers, cases (Some 1), firstTwo "ab"]
