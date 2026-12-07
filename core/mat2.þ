@@ -1,0 +1,87 @@
+-- mat2.þ: 2×2 matrices, as pairs of rows.
+--
+-- A Mat2 is [[a, b], [c, d]], a pair of vec2 rows, so it reads as written.
+-- Everything is in closed form. The operations reuse the arithmetic names and
+-- are chosen by type; mul a b is the product a·b, so m > mul a is a·m and
+-- v > mulVec a > mulVec b is b·a·v ("apply a, then b").
+--
+-- inverse and solve test the determinant against exact zero: entries are
+-- often integers here, where a tolerance would reject small non-singular
+-- matrices. Solving by Cramer's rule divides once, at the end, so an integer
+-- system with an integer solution gets it exactly.
+import core, math, maybe, vec2 in
+
+module
+
+alias Mat2 = [Vec2, Vec2],
+
+identity : Mat2,
+identity = [[1, 0], [0, 1]],
+
+zero : Mat2,
+zero = [[0, 0], [0, 0]],
+
+-- fromCols a b: the matrix whose columns are a and b
+fromCols : Vec2 -> Vec2 -> Mat2,
+fromCols = [a, c] -> [b, d] -> eval [[a, b], [c, d]],
+
+transpose : Mat2 -> Mat2,
+transpose = [[a, b], [c, d]] -> eval [[a, c], [b, d]],
+
+add : Mat2 -> Mat2 -> Mat2,
+add = [r1, r2] -> [s1, s2] -> eval [vec2.add r1 s1, vec2.add r2 s2],
+
+-- sub k m: m - k
+sub : Mat2 -> Mat2 -> Mat2,
+sub = [r1, r2] -> [s1, s2] -> eval [vec2.sub r1 s1, vec2.sub r2 s2],
+
+negate : Mat2 -> Mat2,
+negate = [r1, r2] -> eval [vec2.negate r1, vec2.negate r2],
+
+scale : Number -> Mat2 -> Mat2,
+scale = k -> [r1, r2] -> eval [vec2.scale k r1, vec2.scale k r2],
+
+-- mul a b: the product a·b
+mul : Mat2 -> Mat2 -> Mat2,
+mul = [r1, r2] -> b -> transpose b > ([c1, c2] -> eval [
+	[vec2.dot r1 c1, vec2.dot r1 c2],
+	[vec2.dot r2 c1, vec2.dot r2 c2]
+]),
+
+-- mulVec m v: m·v
+mulVec : Mat2 -> Vec2 -> Vec2,
+mulVec = [r1, r2] -> v -> eval [vec2.dot r1 v, vec2.dot r2 v],
+
+-- pow e m: m^e for an integer e >= 0, by repeated squaring
+pow : Number -> Mat2 -> Mat2,
+pow = e -> m -> let
+	h = pow (div 2 e) m,
+	h2 = mul h h
+in
+	if (lte 0 e) identity < if (even e) h2 (mul m h2),
+
+det : Mat2 -> Number,
+det = [r1, r2] -> vec2.cross r1 r2,
+
+trace : Mat2 -> Number,
+trace = [[a, _], [_, d]] -> builtin.add a d,
+
+-- inverse m: Some m⁻¹, or None when det m is zero
+inverse : Mat2 -> Maybe Mat2,
+inverse = [[a, b], [c, d]] -> let
+	dt = det [[a, b], [c, d]]
+in
+	when (neq 0 dt) (eval [
+		[fdiv dt d, fdiv dt (math.negate b)],
+		[fdiv dt (math.negate c), fdiv dt a]
+	]),
+
+-- solve m v: Some x with m·x = v, or None when det m is zero (Cramer's rule)
+solve : Mat2 -> Vec2 -> Maybe Vec2,
+solve = [[a, b], [c, d]] -> [x, y] -> let
+	dt = det [[a, b], [c, d]]
+in
+	when (neq 0 dt) (eval [
+		fdiv dt (det [[x, b], [y, d]]),
+		fdiv dt (det [[a, x], [c, y]])
+	])

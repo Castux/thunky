@@ -1,0 +1,73 @@
+-- vec2.þ: two-dimensional vectors, as pairs of numbers.
+--
+-- A Vec2 is a plain [x, y] tuple, so coordinates parsed from input are vectors
+-- already. The operations reuse the arithmetic names (add, sub, negate, scale)
+-- and are chosen over the builtins, vec3, vector and the matrix modules by type.
+-- Results are forced: a vector accumulated in a fold does not build thunks.
+import math, maybe in
+
+module
+
+alias Vec2 = [Number, Number],
+
+zero : Vec2,
+zero = [0, 0],
+
+-- fromList l: Some [x, y] for a two-element list, None otherwise
+fromList : List Number -> Maybe Vec2,
+fromList = { [x; y] -> Some [x, y], _ -> None },
+
+toList : Vec2 -> List Number,
+toList = [x, y] -> [x; y],
+
+add : Vec2 -> Vec2 -> Vec2,
+add = [a, b] -> [c, d] -> eval [builtin.add a c, builtin.add b d],
+
+-- sub k v: v - k, operand first like the builtin
+sub : Vec2 -> Vec2 -> Vec2,
+sub = [a, b] -> [c, d] -> eval [builtin.sub a c, builtin.sub b d],
+
+negate : Vec2 -> Vec2,
+negate = [a, b] -> eval [math.negate a, math.negate b],
+
+-- scale k v: k·v
+scale : Number -> Vec2 -> Vec2,
+scale = k -> [a, b] -> eval [mul k a, mul k b],
+
+dot : Vec2 -> Vec2 -> Number,
+dot = [a, b] -> [c, d] -> builtin.add (mul a c) (mul b d),
+
+-- cross a b: the z component of the 3D cross product, a.x·b.y − a.y·b.x.
+-- Positive when b turns counter-clockwise from a; twice the signed area of
+-- the triangle (0, a, b), which is what the shoelace formula sums.
+cross : Vec2 -> Vec2 -> Number,
+cross = [a, b] -> [c, d] -> builtin.sub (mul b c) (mul a d),
+
+normSq : Vec2 -> Number,
+normSq = v -> dot v v,
+
+norm : Vec2 -> Number,
+norm = v -> sqrt (normSq v),
+
+distance : Vec2 -> Vec2 -> Number,
+distance = a -> b -> norm (sub a b),
+
+-- manhattan a b: |Δx| + |Δy|, the L1 distance
+manhattan : Vec2 -> Vec2 -> Number,
+manhattan = a -> b -> sub a b > ([x, y] -> builtin.add (abs x) (abs y)),
+
+-- chebyshev a b: max |Δx| |Δy|, the L∞ distance (king moves)
+chebyshev : Vec2 -> Vec2 -> Number,
+chebyshev = a -> b -> sub a b > ([x, y] -> max (abs x) (abs y)),
+
+-- normalize v: v scaled to length 1, or None for the zero vector
+normalize : Vec2 -> Maybe Vec2,
+normalize = v -> let n = norm v in when (neq 0 n) (v > ([a, b] -> eval [fdiv n a, fdiv n b])),
+
+-- lerp t a b: a + t·(b − a); a at t = 0, b at t = 1
+lerp : Number -> Vec2 -> Vec2 -> Vec2,
+lerp = t -> a -> b -> add a (scale t (sub a b)),
+
+-- perp v: v turned a quarter counter-clockwise, [x, y] → [−y, x]
+perp : Vec2 -> Vec2,
+perp = [x, y] -> eval [math.negate y, x]

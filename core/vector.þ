@@ -1,0 +1,73 @@
+-- vector.þ: vectors of any dimension, as lists of numbers.
+--
+-- A Vector is a List Number, so every list function applies and parsed input
+-- needs no conversion. The operations reuse the arithmetic names and are
+-- chosen by type. Names that list already gives a compatible type (length,
+-- sum, map, ...) are not redefined, which would make every use ambiguous:
+-- the dimension is dim, the Euclidean length norm.
+--
+-- Componentwise operations follow zipWith: on vectors of different
+-- dimensions they stop at the shorter one. Results are forced.
+import core, list, math, maybe in
+
+module
+
+alias Vector = List Number,
+
+-- zeros n: the zero vector of dimension n
+zeros : Number -> Vector,
+zeros = n -> replicate n 0,
+
+-- basis n i: the i-th unit vector of dimension n, counting from 0
+basis : Number -> Number -> Vector,
+basis = n -> i -> range 0 n > map (j -> if (eq i j) 1 0),
+
+-- dim v: the number of components, list.length under a name of its own
+dim : Vector -> Number,
+dim = length,
+
+add : Vector -> Vector -> Vector,
+add = a -> b -> eval (zipWith builtin.add a b),
+
+-- sub k v: v - k, operand first like the builtin
+sub : Vector -> Vector -> Vector,
+sub = k -> v -> eval (zipWith builtin.sub k v),
+
+negate : Vector -> Vector,
+negate = v -> eval (map math.negate v),
+
+-- scale k v: k·v
+scale : Number -> Vector -> Vector,
+scale = k -> v -> eval (map (mul k) v),
+
+dot : Vector -> Vector -> Number,
+dot = a -> b -> zipWith mul a b > foldlStrict builtin.add 0,
+
+normSq : Vector -> Number,
+normSq = v -> dot v v,
+
+norm : Vector -> Number,
+norm = v -> sqrt (normSq v),
+
+distance : Vector -> Vector -> Number,
+distance = a -> b -> norm (sub a b),
+
+-- manhattan a b: the sum of the absolute differences, the L1 distance
+manhattan : Vector -> Vector -> Number,
+manhattan = a -> b -> sub a b > foldlStrict (s -> x -> builtin.add s (abs x)) 0,
+
+-- chebyshev a b: the largest absolute difference, the L∞ distance
+chebyshev : Vector -> Vector -> Number,
+chebyshev = a -> b -> sub a b > foldlStrict (m -> x -> max m (abs x)) 0,
+
+-- normalize v: v scaled to length 1, or None for the zero vector
+normalize : Vector -> Maybe Vector,
+normalize = v -> let n = norm v in when (neq 0 n) (eval (map (fdiv n) v)),
+
+-- lerp t a b: a + t·(b − a); a at t = 0, b at t = 1
+lerp : Number -> Vector -> Vector -> Vector,
+lerp = t -> a -> b -> add a (scale t (sub a b)),
+
+-- outer u v: the matrix u·vᵀ, whose row i is u_i·v
+outer : Vector -> Vector -> List (List Number),
+outer = u -> v -> eval (map (x -> scale x v) u)

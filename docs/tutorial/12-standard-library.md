@@ -779,6 +779,9 @@ The full interface of all three is in
 | `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |
 | `bigint`, `bigfloat` | Arbitrary precision: `fromString`, `add`, `pow`, `compare`, `toString`, `sqrt` |
 | `json` | `parse` (a `Result`), `stringify`, `get`, `at`, `path` over the `Json` type |
+| `vec2`, `vec3`, `mat2`, `mat3` | Small vectors and matrices as tuples: `add`, `dot`, `cross`, `manhattan`, `det`, `inverse`, `solve`, `rotations` |
+| `vector`, `matrix` | Any size, as lists: `dot`, `mul`, `rref`, `rank`, `det`, `inverse`, `solve`, `solveGeneral`, `nullSpace`, exact `detInt`/`solveInt` |
+| `linsys` | Sparse linear systems over named unknowns: `solve`, `values`, `rank`, `inconsistencies` |
 
 ---
 

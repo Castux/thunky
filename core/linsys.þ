@@ -1,0 +1,115 @@
+-- linsys.þ: sparse linear systems over named unknowns, by incremental
+-- Gauss–Jordan elimination.
+--
+-- An equation is a map from unknowns to coefficients, and a list of right-hand
+-- sides that share those coefficients (one per axis, for instance):
+-- [{a: 2, b: -1}, [3; 5]] means 2a - b = 3 for the first right-hand side and
+-- 2a - b = 5 for the second. Unknowns can be of any hashable type, and no
+-- matrix is built: this suits equations read one per line, between named
+-- things, in unknown number.
+--
+-- Usage: `solve equations > values` gives the unknowns that the equations
+-- determine, with one value per right-hand side. An under-determined system is
+-- not an error, and contradictory equations are counted, not fatal.
+import core, list, maybe, math, hashmap in
+
+module
+
+alias Equation k = [HashMap k Number, List Number],
+
+-- The pivot rows after forward elimination, keyed by their pivot: a pivot row
+-- has coefficient 1 for its pivot, and none for the pivots added before it.
+-- Also counts the equations found inconsistent with the previous ones.
+type System k = System (HashMap k (Equation k)) Number,
+
+empty : System k,
+empty = System hashmap.empty 0,
+
+-- A difference smaller than this fraction of its operands is taken to have
+-- cancelled out: a relative test, so it holds at any scale of coefficients.
+cancelTolerance : Number,
+cancelTolerance = 0.000000001,
+
+-- cancel a b: b − a, or exactly 0 when that is within cancelTolerance of the
+-- larger of the two
+cancel : Number -> Number -> Number,
+cancel = a -> b -> let
+	c = builtin.sub a b
+in
+	if (lte (mul cancelTolerance (max (abs a) (abs b))) (abs c)) 0 c,
+
+-- subScaledEquation f o e: e − f·o, dropping the coefficients that cancel out
+subScaledEquation : Number -> Equation k -> Equation k -> Equation k,
+subScaledEquation = f -> [oc, orhs] -> [ec, erhs] -> eval [
+	oc > hashmap.toList > foldlStrict (m -> [k, x] -> let
+		c = cancel (mul f x) (getOr 0 k m)
+	in
+		if (eq 0 c) (remove k m) (hashmap.set k c m)
+	) ec,
+	zipWith (a -> b -> cancel (mul f b) a) erhs orhs
+],
+
+-- normalizeEquation k c e: e divided by c, its coefficient for k, which
+-- becomes exactly 1
+normalizeEquation : k -> Number -> Equation k -> Equation k,
+normalizeEquation = k -> c -> [cs, rhs] ->
+	eval [cs > mapValues (fdiv c) > hashmap.set k 1, rhs > map (fdiv c)],
+
+-- reduceEquation pivots e: e with every pivot eliminated. Terminates: a pivot
+-- row only contains pivots added after its own, so each substitution moves to
+-- later pivots.
+reduceEquation : HashMap k (Equation k) -> Equation k -> Equation k,
+reduceEquation = pivots -> e -> e
+	> first
+	> hashmap.toList
+	> mapFilter ([k, c] -> pivots > get k > fmap (row -> [c, row]))
+	> head
+	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots },
+
+-- addEquation s e: s with e added. Its pivot is its largest remaining
+-- coefficient (partial pivoting); an equation with none left is redundant if
+-- its right-hand sides cancelled too, and inconsistent otherwise.
+addEquation : System k -> Equation k -> System k,
+addEquation = { System pivots bad -> e -> let
+	r = reduceEquation pivots e
+in
+	r > first > hashmap.toList > maximumBy (on compare (p -> abs (second p))) > {
+		None -> System pivots (if (r > second > allMatch (eq 0)) bad (add 1 bad)),
+		Some [k, c] -> System (pivots > hashmap.set k (normalizeEquation k c r)) bad
+	}
+},
+
+solve : List (Equation k) -> System k,
+solve = foldlStrict addEquation empty,
+
+-- rank s: the number of independent equations
+rank : System k -> Number,
+rank = { System pivots _ -> size pivots },
+
+-- inconsistencies s: the number of equations that contradicted earlier ones
+-- (and were left out)
+inconsistencies : System k -> Number,
+inconsistencies = { System _ bad -> bad },
+
+-- reduced s: every pivot row with the other pivots substituted away, leaving
+-- only free unknowns besides its own pivot. Back-substitution memoized by
+-- laziness: each row reads the (later) rows it needs from the map being built.
+reduced : System k -> HashMap k (Equation k),
+reduced = { System pivots _ -> let
+	full = pivots > hashmap.toList > map ([p, row] -> [p,
+		row > first > hashmap.toList > foldlStrict (acc -> [k, x] ->
+			if (equal k p) acc < (full > get k > maybe.fold acc (r -> acc > subScaledEquation x r))
+		) row
+	]) > hashmap.fromList
+in
+	full
+},
+
+-- values s: the unknowns fully determined by the system, with their values,
+-- one per right-hand side
+values : System k -> HashMap k (List Number),
+values = sys -> sys
+	> reduced
+	> hashmap.toList
+	> mapFilter ([k, [c, rhs]] -> when (eq 1 (size c)) [k, rhs])
+	> hashmap.fromList

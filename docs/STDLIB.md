@@ -6,7 +6,7 @@ language they are written in is described in the
 
 The standard library is a collection of Thunky modules **embedded in the
 Thunky binary** — no separate installation is needed. Modules are written in
-Thunky itself and are split by concern across thirteen files in `core/`, plus
+Thunky itself and are split by concern across twenty-two files in `core/`, plus
 `builtin.þ`, which declares `Bool`, `List`, `String` and the builtins' types
 ([§3](LANGUAGE.md#3-programs-and-modules), [§15](LANGUAGE.md#15-built-in-functions)).
 
@@ -48,6 +48,11 @@ not something to build on.
 - [`set` — hash sets](#set--hash-sets)
 - [`bit` — bitwise operations on 32-bit integers](#bit--bitwise-operations-on-32-bit-integers)
 - [`bigint` and `bigfloat` — arbitrary-precision integers and floats](#bigint-and-bigfloat--arbitrary-precision-integers-and-floats)
+- [`vec2` and `vec3` — small vectors](#vec2-and-vec3--small-vectors)
+- [`mat2` and `mat3` — small matrices](#mat2-and-mat3--small-matrices)
+- [`vector` — vectors of any dimension](#vector--vectors-of-any-dimension)
+- [`matrix` — matrices of any size](#matrix--matrices-of-any-size)
+- [`linsys` — sparse systems over named unknowns](#linsys--sparse-systems-over-named-unknowns)
 - [`json` — JSON parsing and printing](#json--json-parsing-and-printing)
 - [`text` — string formatting and parsing](#text--string-formatting-and-parsing)
 
@@ -751,6 +756,196 @@ import bigint, bigfloat, text in
   bigint.toString (bigint.pow 100 (bigint.fromNumber 2));
   bigfloat.toString 20 (bigfloat.sqrt (bigfloat.fromNumber 200 2))
 ] > text.writeList
+```
+
+---
+
+## `vec2` and `vec3` — small vectors
+
+A `Vec2` is a pair and a `Vec3` a triple of numbers:
+`alias Vec2 = [Number, Number]`, `alias Vec3 = [Number, Number, Number]`. They
+are aliases, so a coordinate parsed from input is a vector already, matches as
+`[x, y]`, and works as a `hashmap` or `set` key.
+
+The operations reuse the arithmetic names (`add`, `sub`, `negate`, `scale`), and
+`vec2`, `vec3`, `mat2`, `mat3`, `vector`, `matrix` and the builtins overload one
+another: `add a b` on two pairs is `vec2.add` ([§3](LANGUAGE.md#3-programs-and-modules)).
+`foldlStrict add [0, 0] points` sums points, `p > add [0, 1]` steps one. The
+price is that a binding nothing pins to a type, such as `double = x -> add x x`
+with two of these modules imported, is ambiguous until it gets a signature or a
+qualified name. As with the builtins, `sub k v` is `v − k`. Results are forced,
+so a vector accumulated in a fold does not build a chain of thunks.
+
+| Name | Type (`V` is `Vec2` or `Vec3`) | Description |
+|------|------|-------------|
+| `zero` | `V` | the origin |
+| `fromList l`, `toList v` | `List Number -> Maybe V`, `V -> List Number` | conversion; `None` unless `l` has the right length |
+| `add a b`, `sub k v`, `negate v` | `V -> V -> V`, `V -> V -> V`, `V -> V` | componentwise; `sub k v` is `v − k` |
+| `scale k v` | `Number -> V -> V` | `k·v` |
+| `dot a b` | `V -> V -> Number` | inner product |
+| `cross a b` | `Vec2 -> Vec2 -> Number`; `Vec3 -> Vec3 -> Vec3` | 2D: `a.x·b.y − a.y·b.x`, positive when `b` turns counter-clockwise from `a` (orientation tests, the shoelace formula); 3D: the cross product |
+| `normSq v`, `norm v`, `distance a b` | `V -> Number`, `V -> Number`, `V -> V -> Number` | Euclidean length (squared), distance |
+| `manhattan a b`, `chebyshev a b` | `V -> V -> Number` | L1 and L∞ distances, for grids (rook and king moves) |
+| `normalize v` | `V -> Maybe V` | `v` scaled to length 1; `None` for the zero vector |
+| `lerp t a b` | `Number -> V -> V -> V` | `a + t·(b − a)` |
+| `perp v` | `Vec2 -> Vec2` | a quarter turn counter-clockwise: `[x, y]` → `[−y, x]` |
+
+```
+import list, vec2 in
+let path = [[0, 0]; [3, 0]; [3, 4]] in
+[foldlStrict add vec2.zero path, vec2.distance [0, 0] [3, 4], vec2.manhattan [0, 0] [3, 4]]
+-- [[6, 4], 5, 7]
+```
+
+---
+
+## `mat2` and `mat3` — small matrices
+
+A `Mat2` is a pair of `Vec2` rows and a `Mat3` a triple of `Vec3` rows, so
+`[[a, b], [c, d]]` is the matrix it looks like. Everything is in closed form.
+`mul a b` is the product `a·b`, so `m > mul a` is `a·m`, and
+`v > mulVec a > mulVec b` is `b·a·v`: apply `a`, then `b`.
+
+`inverse` and `solve` test the determinant against exact zero, not a tolerance:
+entries are often integers here, where a tolerance would reject small
+non-singular matrices. They divide once, at the end (Cramer's rule, or the
+adjugate over the determinant), so an integer system with an integer solution
+gets it exactly.
+
+| Name | Type (`M` is `Mat2` or `Mat3`, `V` its vector) | Description |
+|------|------|-------------|
+| `identity`, `zero` | `M` | |
+| `fromCols a b [c]` | `V -> V -> M`; `V -> V -> V -> M` | the matrix with those columns |
+| `transpose m` | `M -> M` | |
+| `add`, `sub`, `negate`, `scale` | as for vectors | componentwise |
+| `mul a b` | `M -> M -> M` | `a·b` |
+| `mulVec m v` | `M -> V -> V` | `m·v` |
+| `pow e m` | `Number -> M -> M` | `m^e` for an integer `e ≥ 0`, by repeated squaring: the n-th term of a linear recurrence in O(log n) |
+| `det m`, `trace m` | `M -> Number` | |
+| `inverse m` | `M -> Maybe M` | `None` when `det m` is 0 |
+| `solve m v` | `M -> V -> Maybe V` | the `x` with `m·x = v`; `None` when `det m` is 0 |
+| `adjugate m` | `Mat3 -> Mat3` | the transposed cofactor matrix: `m·adjugate m = det m · identity` |
+| `rotations` | `List Mat3` | the 24 rotations of the cube (signed permutation matrices of determinant 1), identity first; integer entries, so they can be compared and hashed |
+
+```
+import mat2 in
+[mat2.pow 10 [[1, 1], [1, 0]], mat2.solve [[2, 1], [1, 3]] [3, 5]]
+-- [[[89, 55], [55, 34]], Some [0.8, 1.4]]
+```
+
+---
+
+## `vector` — vectors of any dimension
+
+`alias Vector = List Number`: every list function applies. `vector` has the
+same arithmetic as `vec2` (`add`, `sub`, `negate`, `scale`, `dot`, `normSq`,
+`norm`, `distance`, `manhattan`, `chebyshev`, `normalize`, `lerp`), at type
+`Vector`. Componentwise operations follow `zipWith`: on vectors of different
+dimensions they stop at the shorter one.
+
+Names that `list` already defines at a compatible type are not redefined, since
+both would fit every use and each use would be ambiguous. The dimension is
+therefore `dim`, not `length`, and the Euclidean length is `norm`. A side
+effect of the alias: `add "ab" "cd"` type-checks, as vector addition.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `zeros n` | `Number -> Vector` | the zero vector of dimension `n` |
+| `basis n i` | `Number -> Number -> Vector` | the `i`-th unit vector of dimension `n`, from 0 |
+| `dim v` | `Vector -> Number` | the number of components |
+| `outer u v` | `Vector -> Vector -> List (List Number)` | the matrix `u·vᵀ` |
+
+---
+
+## `matrix` — matrices of any size
+
+`alias Matrix = List (List Number)`, a list of rows: parsed input is a matrix
+already, and `list.transpose`, `list.nth` and the rest apply. The arithmetic
+reuses the names, as above, and `mul a b` is `a·b`. It follows `zipWith` on
+mismatched shapes. Everything that can fail for a reason of shape or of value
+returns a `Maybe`; `fromRows` validates a matrix once, up front.
+
+Elimination is Gauss–Jordan with partial pivoting. Thunky has no arrays and
+`nth` is O(n), so it is written as a recursion over the rows: each step takes
+the row with the largest entry in the current column, scales it to 1 there and
+subtracts it from the others. An entry counts as zero when it is within
+`tolerance m` = max(rows, cols) · 2⁻⁵² · the largest magnitude in `m` (the
+usual rank tolerance); the `…With` forms take a tolerance of their own. Each
+step forces the rows it produces. Left lazy, every entry would become a chain
+of one thunk per step. A 100×100 system solves in about 3 s, a 200×200 one in
+about 30 s, so the module is meant for the small systems puzzles produce.
+
+`detInt` and `solveInt` are exact on integer matrices instead. Bareiss's
+fraction-free elimination keeps every intermediate value an integer, a minor of
+the input, so they are exact while those stay below 2⁵³. Floating-point
+elimination can give `2.9999999999999996` for an integer answer; `solveInt`
+gives it as numerators over a common denominator, with no rounding.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `identity n`, `zeros r c`, `diagonal v` | `Number -> Matrix`, `Number -> Number -> Matrix`, `Vector -> Matrix` | construction |
+| `fromRows l` | `List (List Number) -> Maybe Matrix` | `Some l` when every row has the same length |
+| `rows m`, `cols m` | `Matrix -> Number` | dimensions (`cols` reads the first row) |
+| `isRect m`, `isSquare m` | `Matrix -> Bool` | shape tests |
+| `col j m` | `Number -> Matrix -> Maybe Vector` | column `j`, from 0; `None` if a row is too short |
+| `diag m`, `trace m` | `Matrix -> Vector`, `Matrix -> Number` | main diagonal, and its sum |
+| `add a b`, `sub k m`, `negate m`, `scale k m` | | componentwise |
+| `mul a b`, `mulVec m v` | `Matrix -> Matrix -> Matrix`, `Matrix -> Vector -> Vector` | `a·b`, `m·v` |
+| `pow e m` | `Number -> Matrix -> Matrix` | `m^e`, square `m`, integer `e ≥ 0`, by repeated squaring |
+| `rref m`, `rrefWith tol m` | `Matrix -> Matrix` | reduced row echelon form |
+| `rank m`, `rankWith tol m` | `Matrix -> Number` | |
+| `det m` | `Matrix -> Maybe Number` | `None` unless square; 0 when singular within the tolerance |
+| `inverse m` | `Matrix -> Maybe Matrix` | `None` unless square and non-singular |
+| `solve a b` | `Matrix -> Vector -> Maybe Vector` | the `x` with `a·x = b`; `None` unless `a` is square and non-singular and `b` has one entry per row |
+| `solveMany a bs` | `Matrix -> List Vector -> Maybe (List Vector)` | one solution per `b`, sharing one elimination |
+| `solveGeneral a b` | `Matrix -> Vector -> Maybe [Vector, List Vector]` | any shape: `Some [x, basis]`, one solution (free unknowns at 0) and a basis of the null space, so the solutions are `x` plus combinations of `basis`; `None` when inconsistent |
+| `nullSpace m`, `nullSpaceWith tol m` | `Matrix -> List Vector` | a basis of the `x` with `m·x = 0`, one vector per free column |
+| `detInt m` | `Matrix -> Maybe Number` | exact determinant; `None` unless square with integer entries |
+| `solveInt a b` | `Matrix -> Vector -> Maybe [Vector, Number]` | exact solution of an integer system as `Some [nums, den]`: `x = nums / den`, in lowest terms, `den > 0`, so the solution is integral exactly when `den` is 1. `None` when `det a` is 0 or the shapes or entries do not fit. Cramer's rule, O(n⁴) |
+| `tolerance m` | `Matrix -> Number` | the default tolerance |
+
+```
+import matrix in
+[
+  matrix.rank [[1; 2; 3]; [2; 4; 6]; [1; 0; 1]],
+  matrix.solveInt [[2; 1]; [1; 3]] [3; 5],
+  matrix.solveGeneral [[1; 1]] [2]
+]
+-- [2, Some [[4; 7], 5], Some [[2; 0], [[-1; 1]]]]
+```
+
+---
+
+## `linsys` — sparse systems over named unknowns
+
+For equations that arrive one at a time, between named things, in a number not
+known in advance: no matrix is built. An equation is
+`alias Equation k = [HashMap k Number, List Number]`: coefficients by unknown,
+and one or more right-hand sides sharing them (one per axis, say), so `x` and
+`y` positions are solved in one pass. Unknowns can be of any hashable type.
+
+Elimination is incremental Gauss–Jordan. Each equation is reduced by the pivots
+found so far, and then pivots on its largest remaining coefficient. An equation
+with nothing left is redundant if its right-hand sides cancelled too, and is
+counted as inconsistent otherwise. A difference counts as cancelled when it is
+below 10⁻⁹ of its operands, a relative test that holds at any scale.
+Back-substitution is lazy and memoized: `reduced` builds each row from the map
+it is building.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `solve eqs` | `List (Equation k) -> System k` | eliminate a list of equations |
+| `empty`, `addEquation s e` | `System k`, `System k -> Equation k -> System k` | the same, one equation at a time |
+| `values s` | `System k -> HashMap k (List Number)` | the unknowns the system determines, one value per right-hand side; the others are left out |
+| `reduced s` | `System k -> HashMap k (Equation k)` | each pivot's row with the other pivots substituted away: the pivot in terms of the free unknowns |
+| `rank s`, `inconsistencies s` | `System k -> Number` | independent equations kept; contradictory ones dropped |
+
+```
+import math, hashmap, linsys in
+linsys.solve [
+  [hashmap.fromList [["a", 1]; ["b", 1]], [3; 10]];               -- a + b = 3 (or 10)
+  [hashmap.fromList [["a", 1]; ["b", math.negate 1]], [1; 2]]     -- a - b = 1 (or 2)
+] > linsys.values > hashmap.get "a"                                -- Some [2; 6]
 ```
 
 ---

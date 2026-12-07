@@ -9,6 +9,13 @@ interface is the language, the standard library, and the command line.
 
 ### Added
 
+- Linear algebra, in seven modules that overload the arithmetic names by type:
+  `vec2`/`vec3` and `mat2`/`mat3` (tuples, closed forms: `cross`,
+  `manhattan`, `det`, `inverse`, `solve`, the 24 cube `rotations`),
+  `vector`/`matrix` (lists: `mul`, `pow`, `rref`, `rank`, `det`, `inverse`,
+  `solve`, `solveMany`, `solveGeneral`, `nullSpace`, and the exact integer
+  `detInt` and `solveInt`), and `linsys`, sparse systems over named unknowns.
+  Design in docs/LINEAR-DESIGN.md.
 - `math.fromDigits` and `fromDigitsBase`, the inverses of `digits` and
   `digitsBase`.
 - A warning for an import the program or module never uses. Unused imports are

@@ -1,4 +1,4 @@
-import core, math, list, comb, text, heap, maybe, table, hashmap, set, bit, bigint, bigfloat, json, result in
+import core, math, list, comb, text, heap, maybe, table, hashmap, set, bit, bigint, bigfloat, json, result, vec2, vec3, mat2, mat3, vector, matrix, linsys in
 
 let
 	assert = name -> expr -> expected ->
@@ -820,5 +820,146 @@ runTests [
 
 	-- core's boolean constants, used as conditions -----------------------------
 	assert "True" (if True 1 0) 1;
-	assert "False" (if False 1 0) 0
+	assert "False" (if False 1 0) 0;
+
+	-- vec2, vec3 ------------------------------------------------------------------
+	assert "vec2.add" (vec2.add [1, 2] [3, 4]) [4, 6];
+	assert "vec2.sub" (vec2.sub [1, 2] [5, 5]) [4, 3];
+	assert "vec2.negate" (vec2.negate [0, 2]) [0, math.negate 2];
+	assert "vec2.scale" (vec2.scale 3 [1, 2]) [3, 6];
+	assert "vec2.dot" (vec2.dot [1, 2] [3, 4]) 11;
+	assert "vec2.cross" (vec2.cross [1, 0] [0, 1]) 1;
+	assert "vec2.cross-cw" (vec2.cross [0, 1] [1, 0]) (math.negate 1);
+	assert "vec2.norm" (vec2.norm [3, 4]) 5;
+	assert "vec2.distance" (vec2.distance [1, 1] [4, 5]) 5;
+	assert "vec2.manhattan" (vec2.manhattan [1, 2] [4, 6]) 7;
+	assert "vec2.chebyshev" (vec2.chebyshev [1, 2] [4, 6]) 4;
+	assert "vec2.normalize" (vec2.normalize [3, 4]) (Some [0.6, 0.8]);
+	assert "vec2.normalize-zero" (vec2.normalize vec2.zero) None;
+	assert "vec2.lerp" (vec2.lerp 0.5 [0, 0] [2, 4]) [1, 2];
+	assert "vec2.perp" (vec2.perp [1, 2]) [math.negate 2, 1];
+	assert "vec2.fromList" (vec2.fromList [1; 2]) (Some [1, 2]);
+	assert "vec2.fromList-short" (vec2.fromList [1]) None;
+	assert "vec2.toList" (vec2.toList [1, 2]) [1; 2];
+	assert "vec2.overloaded-fold" (foldlStrict add [0, 0] [[1, 2]; [3, 4]; [5, 6]]) [9, 12];
+	assert "vec2.overloaded-pipe" ([1, 2] > add [3, 4] > scale 2) [8, 12];
+	assert "vec3.add" ([1, 2, 3] > add [1, 1, 1]) [2, 3, 4];
+	assert "vec3.cross" (vec3.cross [1, 0, 0] [0, 1, 0]) [0, 0, 1];
+	assert "vec3.cross-anti" (vec3.cross [0, 1, 0] [1, 0, 0]) [0, 0, math.negate 1];
+	assert "vec3.dot" (vec3.dot [1, 2, 3] [4, 5, 6]) 32;
+	assert "vec3.manhattan" (vec3.manhattan vec3.zero [1, 2, 3]) 6;
+	assert "vec3.chebyshev" (vec3.chebyshev vec3.zero [1, 5, 3]) 5;
+	assert "vec3.norm" (vec3.norm [2, 3, 6]) 7;
+	assert "vec3.fromList" (vec3.fromList [1; 2; 3]) (Some [1, 2, 3]);
+
+	-- mat2, mat3 ------------------------------------------------------------------
+	assert "mat2.mul" (mat2.mul [[1, 2], [3, 4]] [[5, 6], [7, 8]]) [[19, 22], [43, 50]];
+	assert "mat2.mul-order" ([[5, 6], [7, 8]] > mat2.mul [[1, 2], [3, 4]]) [[19, 22], [43, 50]];
+	assert "mat2.mulVec" (mat2.mulVec [[1, 2], [3, 4]] [1, 1]) [3, 7];
+	assert "mat2.transpose" (mat2.transpose [[1, 2], [3, 4]]) [[1, 3], [2, 4]];
+	assert "mat2.fromCols" (mat2.fromCols [1, 3] [2, 4]) [[1, 2], [3, 4]];
+	assert "mat2.det" (mat2.det [[1, 2], [3, 4]]) (math.negate 2);
+	assert "mat2.trace" (mat2.trace [[1, 2], [3, 4]]) 5;
+	assert "mat2.pow-fib" (mat2.pow 10 [[1, 1], [1, 0]]) [[89, 55], [55, 34]];
+	assert "mat2.pow-0" (mat2.pow 0 [[1, 1], [1, 0]]) mat2.identity;
+	assert "mat2.inverse" (mat2.inverse [[2, 0], [0, 4]]) (Some [[0.5, 0], [0, 0.25]]);
+	assert "mat2.inverse-singular" (mat2.inverse [[1, 2], [2, 4]]) None;
+	assert "mat2.solve" (mat2.solve [[2, 1], [1, 3]] [3, 5]) (Some [0.8, 1.4]);
+	assert "mat2.solve-singular" (mat2.solve [[1, 2], [2, 4]] [1, 1]) None;
+	assert "mat3.det" (mat3.det [[2, 0, 0], [0, 3, 0], [0, 0, 4]]) 24;
+	assert "mat3.solve" (mat3.solve [[2, 1, 1], [1, 3, 2], [1, 0, 0]] [7, 13, 1]) (Some [1, 2, 3]);
+	assert "mat3.inverse" (mat3.inverse [[1, 2, 3], [0, 1, 4], [5, 6, 0]] > maybe.fmap (mat3.mul [[1, 2, 3], [0, 1, 4], [5, 6, 0]])) (Some mat3.identity);
+	assert "mat3.inverse-singular" (mat3.inverse [[1, 2, 3], [2, 4, 6], [0, 0, 1]]) None;
+	assert "mat3.mul-identity" (mat3.mul mat3.identity [[1, 2, 3], [4, 5, 6], [7, 8, 9]]) [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+	assert "mat3.pow-quarter-turn" (mat3.pow 4 [[0, math.negate 1, 0], [1, 0, 0], [0, 0, 1]]) mat3.identity;
+	assert "mat3.rotations-count" (length mat3.rotations) 24;
+	assert "mat3.rotations-distinct" (set.size (set.fromList mat3.rotations)) 24;
+	assert "mat3.rotations-det" (allMatch (r -> mat3.det r > eq 1) mat3.rotations) True;
+	assert "mat3.rotations-first" (head mat3.rotations) (Some mat3.identity);
+
+	-- vector, matrix ----------------------------------------------------------
+	assert "vector.add" (vector.add [1; 2; 3] [4; 5; 6]) [5; 7; 9];
+	assert "vector.add-truncates" (vector.add [1; 2] [1; 2; 3]) [2; 4];
+	assert "vector.sub" (vector.sub [1; 1; 1] [4; 5; 6]) [3; 4; 5];
+	assert "vector.scale" (vector.scale 2 [1; 2]) [2; 4];
+	assert "vector.dot" (vector.dot [1; 2; 3] [4; 5; 6]) 32;
+	assert "vector.norm" (vector.norm [3; 4]) 5;
+	assert "vector.manhattan" (vector.manhattan [0; 0; 0; 0] [1; 2; 3; 4]) 10;
+	assert "vector.basis" (vector.basis 3 1) [0; 1; 0];
+	assert "vector.zeros" (vector.zeros 2) [0; 0];
+	assert "vector.dim" (vector.dim [7; 8; 9]) 3;
+	assert "vector.normalize-zero" (vector.normalize [0; 0]) None;
+	assert "vector.outer" (vector.outer [1; 2] [3; 4]) [[3; 4]; [6; 8]];
+	assert "matrix.identity" (matrix.identity 2) [[1; 0]; [0; 1]];
+	assert "matrix.zeros" (matrix.zeros 2 3) [[0; 0; 0]; [0; 0; 0]];
+	assert "matrix.diagonal" (matrix.diagonal [1; 2]) [[1; 0]; [0; 2]];
+	assert "matrix.fromRows" (matrix.fromRows [[1; 2]; [3; 4]]) (Some [[1; 2]; [3; 4]]);
+	assert "matrix.fromRows-ragged" (matrix.fromRows [[1; 2]; [3]]) None;
+	assert "matrix.rows-cols" [matrix.rows [[1; 2; 3]; [4; 5; 6]], matrix.cols [[1; 2; 3]; [4; 5; 6]]] [2, 3];
+	assert "matrix.isSquare" (matrix.isSquare [[1; 2]; [3]]) False;
+	assert "matrix.col" (matrix.col 1 [[1; 2]; [3; 4]]) (Some [2; 4]);
+	assert "matrix.col-out" (matrix.col 2 [[1; 2]; [3; 4]]) None;
+	assert "matrix.diag" (matrix.diag [[1; 2; 3]; [4; 5; 6]]) [1; 5];
+	assert "matrix.trace" (matrix.trace [[1; 2]; [3; 4]]) 5;
+	assert "matrix.add" (matrix.add [[1; 2]; [3; 4]] [[1; 1]; [1; 1]]) [[2; 3]; [4; 5]];
+	assert "matrix.mul" (matrix.mul [[1; 2]; [3; 4]] [[5; 6]; [7; 8]]) [[19; 22]; [43; 50]];
+	assert "matrix.mul-rect" (matrix.mul [[1; 2; 3]] [[1]; [2]; [3]]) [[14]];
+	assert "matrix.mulVec" (matrix.mulVec [[1; 2]; [3; 4]] [1; 1]) [3; 7];
+	assert "matrix.pow-fib" (matrix.pow 10 [[1; 1]; [1; 0]]) [[89; 55]; [55; 34]];
+	assert "matrix.overloaded" ([[1; 2]; [3; 4]] > add (matrix.identity 2)) [[2; 2]; [3; 5]];
+	assert "matrix.rref" (matrix.rref [[1; 2; 3]; [4; 5; 6]]) [[1; 0; math.negate 1]; [0; 1; 2]];
+	assert "matrix.rref-rank-deficient" (matrix.rref [[1; 2]; [2; 4]]) [[1; 2]; [0; 0]];
+	assert "matrix.rank" (matrix.rank [[1; 2; 3]; [2; 4; 6]; [1; 0; 1]]) 2;
+	assert "matrix.rank-zero" (matrix.rank [[0; 0]; [0; 0]]) 0;
+	assert "matrix.rank-tolerance" (matrix.rank [[1; 1]; [1; 1.0000000000000002]]) 1;
+	assert "matrix.det" (matrix.det [[2; 0]; [1; 3]]) (Some 6);
+	assert "matrix.det-swap" (matrix.det [[0; 1]; [1; 0]]) (Some (math.negate 1));
+	assert "matrix.det-3" (matrix.det [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]] > maybe.fmap round) (Some (math.negate 3));
+	assert "matrix.det-singular" (matrix.det [[1; 2]; [2; 4]]) (Some 0);
+	assert "matrix.det-rect" (matrix.det [[1; 2]]) None;
+	assert "matrix.det-empty" (matrix.det []) (Some 1);
+	assert "matrix.inverse" (matrix.inverse [[2; 0]; [0; 4]]) (Some [[0.5; 0]; [0; 0.25]]);
+	assert "matrix.inverse-singular" (matrix.inverse [[1; 2]; [2; 4]]) None;
+	assert "matrix.inverse-rect" (matrix.inverse [[1; 2]]) None;
+	assert "matrix.solve" (matrix.solve [[2; 1]; [1; 3]] [3; 5] > maybe.fmap (map (mul 1000 *> round))) (Some [800; 1400]);
+	assert "matrix.solve-singular" (matrix.solve [[1; 2]; [2; 4]] [1; 1]) None;
+	assert "matrix.solve-wrong-length" (matrix.solve [[1; 0]; [0; 1]] [1]) None;
+	assert "matrix.solveMany" (matrix.solveMany [[2; 0]; [0; 4]] [[2; 4]; [4; 8]]) (Some [[1; 1]; [2; 2]]);
+	assert "matrix.solveMany-none" (matrix.solveMany [[2; 0]; [0; 4]] []) (Some []);
+	assert "matrix.solveGeneral" (matrix.solveGeneral [[1; 1]] [2]) (Some [[2; 0], [[math.negate 1; 1]]]);
+	assert "matrix.solveGeneral-unique" (matrix.solveGeneral [[2; 0]; [0; 4]; [1; 1]] [2; 4; 2]) (Some [[1; 1], []]);
+	assert "matrix.solveGeneral-inconsistent" (matrix.solveGeneral [[1; 1]; [1; 1]] [1; 2]) None;
+	assert "matrix.nullSpace" (matrix.nullSpace [[1; 2]; [2; 4]]) [[math.negate 2; 1]];
+	assert "matrix.nullSpace-full-rank" (matrix.nullSpace (matrix.identity 3)) [];
+	assert "matrix.detInt" (matrix.detInt [[1; 2; 3]; [4; 5; 6]; [7; 8; 10]]) (Some (math.negate 3));
+	assert "matrix.detInt-swap" (matrix.detInt [[0; 2]; [3; 0]]) (Some (math.negate 6));
+	assert "matrix.detInt-singular" (matrix.detInt [[1; 2]; [2; 4]]) (Some 0);
+	assert "matrix.detInt-fraction" (matrix.detInt [[0.5; 0]; [0; 2]]) None;
+	assert "matrix.detInt-large" (matrix.detInt [[1000003; 1000033]; [1000037; 1000039]]) (Some (math.negate 28001104));
+	assert "matrix.solveInt" (matrix.solveInt [[2; 1]; [1; 3]] [3; 5]) (Some [[4; 7], 5]);
+	assert "matrix.solveInt-integral" (matrix.solveInt [[1; 2; 3]; [0; 1; 4]; [5; 6; 0]] [14; 14; 17]) (Some [[1; 2; 3], 1]);
+	assert "matrix.solveInt-negative-det" (matrix.solveInt [[0; 1]; [1; 0]] [2; 3]) (Some [[3; 2], 1]);
+	assert "matrix.solveInt-singular" (matrix.solveInt [[1; 2]; [2; 4]] [1; 1]) None;
+
+	-- linsys ------------------------------------------------------------------
+	assert "linsys.values" (linsys.solve [
+		[hashmap.fromList [["a", 1]; ["b", 1]], [3; 10]];
+		[hashmap.fromList [["a", 1]; ["b", math.negate 1]], [1; 2]]
+	] > linsys.values > hashmap.get "a") (Some [2; 6]);
+	assert "linsys.rank" (linsys.solve [
+		[hashmap.fromList [["a", 1]; ["b", 1]], [3]];
+		[hashmap.fromList [["a", 2]; ["b", 2]], [6]]
+	] > linsys.rank) 1;
+	assert "linsys.underdetermined" (linsys.solve [
+		[hashmap.fromList [["a", 1]; ["b", 1]], [3]];
+		[hashmap.fromList [["c", 2]], [4]]
+	] > linsys.values > hashmap.toList) [["c", [2]]];
+	assert "linsys.inconsistencies" (linsys.solve [
+		[hashmap.fromList [["a", 1]; ["b", 1]], [3]];
+		[hashmap.fromList [["a", 2]; ["b", 2]], [7]]
+	] > linsys.inconsistencies) 1;
+	assert "linsys.large-scale" (linsys.solve [
+		[hashmap.fromList [["x", 1000000000000]; ["y", 1]], [2000000000003]];
+		[hashmap.fromList [["x", 1]; ["y", 1]], [5]]
+	] > linsys.values > hashmap.get "y" > maybe.fmap (map round)) (Some [3])
 ]

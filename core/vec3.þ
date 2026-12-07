@@ -1,0 +1,70 @@
+-- vec3.þ: three-dimensional vectors, as triples of numbers.
+--
+-- The three-dimensional counterpart of vec2: a Vec3 is a plain [x, y, z]
+-- tuple, the operations reuse the arithmetic names and are chosen by type, and
+-- results are forced.
+import math, maybe in
+
+module
+
+alias Vec3 = [Number, Number, Number],
+
+zero : Vec3,
+zero = [0, 0, 0],
+
+-- fromList l: Some [x, y, z] for a three-element list, None otherwise
+fromList : List Number -> Maybe Vec3,
+fromList = { [x; y; z] -> Some [x, y, z], _ -> None },
+
+toList : Vec3 -> List Number,
+toList = [x, y, z] -> [x; y; z],
+
+add : Vec3 -> Vec3 -> Vec3,
+add = [a, b, c] -> [d, e, f] -> eval [builtin.add a d, builtin.add b e, builtin.add c f],
+
+-- sub k v: v - k, operand first like the builtin
+sub : Vec3 -> Vec3 -> Vec3,
+sub = [a, b, c] -> [d, e, f] -> eval [builtin.sub a d, builtin.sub b e, builtin.sub c f],
+
+negate : Vec3 -> Vec3,
+negate = [a, b, c] -> eval [math.negate a, math.negate b, math.negate c],
+
+-- scale k v: k·v
+scale : Number -> Vec3 -> Vec3,
+scale = k -> [a, b, c] -> eval [mul k a, mul k b, mul k c],
+
+dot : Vec3 -> Vec3 -> Number,
+dot = [a, b, c] -> [d, e, f] -> builtin.add (mul a d) < builtin.add (mul b e) (mul c f),
+
+-- cross a b: the cross product a × b, orthogonal to both, right-handed
+cross : Vec3 -> Vec3 -> Vec3,
+cross = [a1, a2, a3] -> [b1, b2, b3] -> eval [
+	builtin.sub (mul a3 b2) (mul a2 b3),
+	builtin.sub (mul a1 b3) (mul a3 b1),
+	builtin.sub (mul a2 b1) (mul a1 b2)
+],
+
+normSq : Vec3 -> Number,
+normSq = v -> dot v v,
+
+norm : Vec3 -> Number,
+norm = v -> sqrt (normSq v),
+
+distance : Vec3 -> Vec3 -> Number,
+distance = a -> b -> norm (sub a b),
+
+-- manhattan a b: |Δx| + |Δy| + |Δz|, the L1 distance
+manhattan : Vec3 -> Vec3 -> Number,
+manhattan = a -> b -> sub a b > ([x, y, z] -> builtin.add (abs x) < builtin.add (abs y) (abs z)),
+
+-- chebyshev a b: the largest of |Δx|, |Δy|, |Δz|, the L∞ distance
+chebyshev : Vec3 -> Vec3 -> Number,
+chebyshev = a -> b -> sub a b > ([x, y, z] -> max (abs x) < max (abs y) (abs z)),
+
+-- normalize v: v scaled to length 1, or None for the zero vector
+normalize : Vec3 -> Maybe Vec3,
+normalize = v -> let n = norm v in when (neq 0 n) (v > ([a, b, c] -> eval [fdiv n a, fdiv n b, fdiv n c])),
+
+-- lerp t a b: a + t·(b − a); a at t = 0, b at t = 1
+lerp : Number -> Vec3 -> Vec3 -> Vec3,
+lerp = t -> a -> b -> add a (scale t (sub a b))

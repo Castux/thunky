@@ -1069,6 +1069,6 @@ write (take 5 stdin)        -- echo the first five characters of the input
 
 ## 16. Standard library
 
-The standard library — the thirteen modules embedded in the binary, with their
+The standard library — the twenty-two modules embedded in the binary, with their
 types, interfaces and conventions — has a reference of its own:
 [STDLIB.md](STDLIB.md).

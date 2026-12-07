@@ -30,7 +30,9 @@ const STDLIB_MODULES = [
     ["core", "core"], ["maybe", "maybe"], ["result", "result"], ["math", "math"],
     ["list", "list"], ["comb", "comb"], ["heap", "heap"], ["table", "table"],
     ["hashmap", "hashmap"], ["set", "set"], ["bit", "bit"],
-    ["bigint", "bigint, bigfloat"], ["json", "json"], ["text", "text"],
+    ["bigint", "bigint, bigfloat"], ["vec2", "vec2, vec3"], ["mat2", "mat2, mat3"],
+    ["vector", "vector"], ["matrix", "matrix"], ["linsys", "linsys"],
+    ["json", "json"], ["text", "text"],
 ];
 
 // Pages, grouped for the sidebar. `file` is relative to the site root, which
