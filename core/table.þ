@@ -4,12 +4,7 @@
 -- O(n): for many keys, use hashmap, which shares these names.
 import core, list, maybe in
 
-let
--- A Table holds its entries as a list of pairs, most recently set first.
--- fromList and toList convert.
-type Table k v = Table (List [k, v])
-
-in module
+module
 
 empty : Table k v,
 empty = Table [],
@@ -86,3 +81,9 @@ filterByValue = p -> { Table pairs -> Table (filter (second *> p) pairs) },
 -- union t1 t2: the entries of both, t1's first; for a key in both, t1's value
 union : Table k v -> Table k v -> Table k v,
 union = t1 -> t2 -> toList t1 > foldr ([k, v] -> t -> set k v t) t2
+
+internal
+
+-- A Table holds its entries as a list of pairs, most recently set first.
+-- fromList and toList convert.
+type Table k v = Table (List [k, v])

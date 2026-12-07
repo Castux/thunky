@@ -1,0 +1,4 @@
+tests/cases/modules/internal-constructor-error.þ:3:7: Counter is internal to module counter
+show (counter.Counter 0 [])
+      ^^^^^^^^^^^^^^^
+Analyzer found 1 error

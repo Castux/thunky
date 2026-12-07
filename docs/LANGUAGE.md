@@ -82,7 +82,7 @@ decides the class, everywhere:
 `_` alone is not a name: it is the wildcard in patterns and the hole in types.
 
 **Keywords** are reserved and are not names: `alias`, `as`, `import`, `in`,
-`let`, `module`, `type`.
+`internal`, `let`, `module`, `type`.
 
 **Numbers** are an optional `-` glued to the digits, then a decimal,
 hexadecimal or binary literal:
@@ -126,7 +126,7 @@ tokens of [§2](#2-lexical-elements).
 
 ```ebnf
 Program     := Imports? Expr
-Module      := Imports? ( 'let' DeclList 'in' )? 'module' DeclList
+Module      := Imports? 'module' DeclList? ( 'internal' DeclList? )?
 Imports     := 'import' Name ( ',' Name )* 'in'
 
 DeclList    := Decl ( ',' Decl )*
@@ -613,35 +613,36 @@ area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h }
 The file run by `thunky` is a program; an imported file is a module named after
 it. A module's declarations are in scope in the whole module.
 
-### Private declarations
+### Internal declarations
 
-A module may start its declarations with `let … in`: those are **private**, and
-the declarations after `module` are its **interface**, all an import sees.
+A module may end with an `internal` section: its declarations are visible only
+inside the module, and those after `module` are its **interface**, all an
+import sees.
 
 ```thunky-static
-let
-  type Stack a = Stack (List a),
-  wrap = Stack
-in module
-  empty : Stack a,
-  empty = wrap [],
-  push : a -> Stack a -> Stack a,
-  push = x -> { Stack l -> wrap (List x l) }
+module
+
+empty : Stack a,
+empty = wrap [],
+
+push : a -> Stack a -> Stack a,
+push = x -> { Stack l -> wrap (List x l) }
+
+internal
+
+type Stack a = Stack (List a),
+wrap = Stack
 ```
 
-The scoping is a `let`'s for values: the private bindings see each other and
-the imports, not the public bindings; the interface sees both, and one of its
-names shadows a private one of the same name. A private function that the
-interface exports is therefore written under another name and re-exported
-(`stringify = compact`). Types are the exception: the public types, aliases
-and constructors are visible in the private part too, since a type cannot be
-re-exported under another name and a public data type's helpers need it.
+The two sections are one scope: every declaration sees every other, and a name
+declared in both is declared twice (an error). They differ only in what an
+import sees.
 
-A private type or alias that the interface names (in a signature, a
+An internal type or alias that the interface names (in a signature, a
 constructor's field, an alias) is exported **abstract**: an import can write
-`stack.Stack Number`, but not use or match its constructors. A private type
-the interface never names is not exported at all. A qualified use of a private
-name is the error "x is private to module m".
+`stack.Stack Number`, but not use or match its constructors. An internal type
+the interface never names is not exported at all. A qualified use of an
+internal name is the error "x is internal to module m".
 
 ### Imports
 

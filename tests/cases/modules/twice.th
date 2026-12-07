@@ -1,0 +1,4 @@
+module
+x = 1
+internal
+x = 2

@@ -1,3 +1,0 @@
--- A private type the interface never names is not exported at all.
-import counter in
-let x : counter.Cell, x = x in 0

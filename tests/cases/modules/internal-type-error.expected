@@ -1,0 +1,4 @@
+tests/cases/modules/internal-type-error.þ:3:9: Cell is internal to module counter
+let x : counter.Cell, x = x in 0
+        ^^^^^^^^^^^^
+Analyzer found 1 error

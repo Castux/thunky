@@ -13,54 +13,7 @@
 -- not an error, and contradictory equations are counted, not fatal.
 import core, list, maybe, math, hashmap in
 
-let
--- The pivot rows after forward elimination, keyed by their pivot: a pivot row
--- has coefficient 1 for its pivot, and none for the pivots added before it.
--- Also counts the equations found inconsistent with the previous ones.
-type System k = System (HashMap k (Equation k)) Number,
-
--- A difference smaller than this fraction of its operands is taken to have
--- cancelled out: a relative test, so it holds at any scale of coefficients.
-cancelTolerance : Number,
-cancelTolerance = 0.000000001,
-
--- cancel a b: b − a, or exactly 0 when that is within cancelTolerance of the
--- larger of the two
-cancel : Number -> Number -> Number,
-cancel = a -> b -> let
-	c = builtin.sub a b
-in
-	if (lte (mul cancelTolerance (max (abs a) (abs b))) (abs c)) 0 c,
-
--- subScaledEquation f o e: e − f·o, dropping the coefficients that cancel out
-subScaledEquation : Number -> Equation k -> Equation k -> Equation k,
-subScaledEquation = f -> [oc, orhs] -> [ec, erhs] -> eval [
-	oc > hashmap.toList > foldlStrict (m -> [k, x] -> let
-		c = cancel (mul f x) (getOr 0 k m)
-	in
-		if (eq 0 c) (remove k m) (hashmap.set k c m)
-	) ec,
-	zipWith (a -> b -> cancel (mul f b) a) erhs orhs
-],
-
--- normalizeEquation k c e: e divided by c, its coefficient for k, which
--- becomes exactly 1
-normalizeEquation : k -> Number -> Equation k -> Equation k,
-normalizeEquation = k -> c -> [cs, rhs] ->
-	eval [cs > mapValues (fdiv c) > hashmap.set k 1, rhs > map (fdiv c)],
-
--- reduceEquation pivots e: e with every pivot eliminated. Terminates: a pivot
--- row only contains pivots added after its own, so each substitution moves to
--- later pivots.
-reduceEquation : HashMap k (Equation k) -> Equation k -> Equation k,
-reduceEquation = pivots -> e -> e
-	> first
-	> hashmap.toList
-	> mapFilter ([k, c] -> pivots > get k > fmap (row -> [c, row]))
-	> head
-	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots }
-
-in module
+module
 
 alias Equation k = [HashMap k Number, List Number],
 
@@ -114,3 +67,51 @@ values = sys -> sys
 	> hashmap.toList
 	> mapFilter ([k, [c, rhs]] -> when (eq 1 (size c)) [k, rhs])
 	> hashmap.fromList
+
+internal
+
+-- The pivot rows after forward elimination, keyed by their pivot: a pivot row
+-- has coefficient 1 for its pivot, and none for the pivots added before it.
+-- Also counts the equations found inconsistent with the previous ones.
+type System k = System (HashMap k (Equation k)) Number,
+
+-- A difference smaller than this fraction of its operands is taken to have
+-- cancelled out: a relative test, so it holds at any scale of coefficients.
+cancelTolerance : Number,
+cancelTolerance = 0.000000001,
+
+-- cancel a b: b − a, or exactly 0 when that is within cancelTolerance of the
+-- larger of the two
+cancel : Number -> Number -> Number,
+cancel = a -> b -> let
+	c = builtin.sub a b
+in
+	if (lte (mul cancelTolerance (max (abs a) (abs b))) (abs c)) 0 c,
+
+-- subScaledEquation f o e: e − f·o, dropping the coefficients that cancel out
+subScaledEquation : Number -> Equation k -> Equation k -> Equation k,
+subScaledEquation = f -> [oc, orhs] -> [ec, erhs] -> eval [
+	oc > hashmap.toList > foldlStrict (m -> [k, x] -> let
+		c = cancel (mul f x) (getOr 0 k m)
+	in
+		if (eq 0 c) (remove k m) (hashmap.set k c m)
+	) ec,
+	zipWith (a -> b -> cancel (mul f b) a) erhs orhs
+],
+
+-- normalizeEquation k c e: e divided by c, its coefficient for k, which
+-- becomes exactly 1
+normalizeEquation : k -> Number -> Equation k -> Equation k,
+normalizeEquation = k -> c -> [cs, rhs] ->
+	eval [cs > mapValues (fdiv c) > hashmap.set k 1, rhs > map (fdiv c)],
+
+-- reduceEquation pivots e: e with every pivot eliminated. Terminates: a pivot
+-- row only contains pivots added after its own, so each substitution moves to
+-- later pivots.
+reduceEquation : HashMap k (Equation k) -> Equation k -> Equation k,
+reduceEquation = pivots -> e -> e
+	> first
+	> hashmap.toList
+	> mapFilter ([k, c] -> pivots > get k > fmap (row -> [c, row]))
+	> head
+	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots }

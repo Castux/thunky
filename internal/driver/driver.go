@@ -173,28 +173,12 @@ func (u *Unit) Checked() bool {
 }
 
 // IsModule reports whether tokens are a module's: `module` after the optional
-// import clause and the optional `let … in` of its private declarations.
+// import clause.
 func IsModule(tokens []syntax.Token) bool {
 	i := 0
 	if len(tokens) > 0 && tokens[0].Kind == "import" {
 		for i < len(tokens) && tokens[i].Kind != "in" {
 			i++
-		}
-		i++
-	}
-	// Skip a let to its own `in`: every `in` past the imports closes a let.
-	if i < len(tokens) && tokens[i].Kind == "let" {
-		depth := 0
-		for ; i < len(tokens); i++ {
-			switch tokens[i].Kind {
-			case "let":
-				depth++
-			case "in":
-				depth--
-			}
-			if depth == 0 {
-				break
-			}
 		}
 		i++
 	}

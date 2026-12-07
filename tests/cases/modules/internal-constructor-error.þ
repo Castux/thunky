@@ -1,0 +1,3 @@
+-- The constructor of an abstract type is internal.
+import counter in
+show (counter.Counter 0 [])

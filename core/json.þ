@@ -30,7 +30,96 @@
 
 import core, list, maybe, math, text, table, result in
 
-let
+module
+
+type Json = JNull | JBool Bool | JNumber Number | JString String
+	| JArray (List Json) | JObject (List [String, Json]),
+
+-- A Step of a path: an object key or an array index.
+type Step = Key String | Index Number,
+
+-- --- inspection -----------------------------------------------------------
+
+isNull : Json -> Bool,
+isNull = { JNull -> True, _ -> False },
+
+-- get key value: the value for a key of an object, or None.
+get : String -> Json -> Maybe Json,
+get = key -> {
+	JObject pairs -> pairs > find ([k, _] -> equal k key) > fmap second,
+	_ -> None
+},
+
+-- at index value: the element at a zero-based index of an array, or None.
+at : Number -> Json -> Maybe Json,
+at = index -> {
+	JArray items -> if (gte 0 index) (items > drop index > head) None,
+	_ -> None
+},
+
+-- path steps value: follow a chain of object keys and array indices.
+path : List Step -> Json -> Maybe Json,
+path = steps -> value -> foldl (current -> step ->
+	current > andThen (v -> step > { Key k -> get k v, Index i -> at i v }))
+	(Some value) steps,
+
+-- Extractors, each None if the value is not of that type.
+asNumber : Json -> Maybe Number,
+asNumber = { JNumber n -> Some n, _ -> None },
+asString : Json -> Maybe String,
+asString = { JString s -> Some s, _ -> None },
+asBool : Json -> Maybe Bool,
+asBool   = { JBool b -> Some b, _ -> None },
+asArray : Json -> Maybe (List Json),
+asArray  = { JArray items -> Some items, _ -> None },
+asObject : Json -> Maybe (List [String, Json]),
+asObject = { JObject pairs -> Some pairs, _ -> None },
+
+-- toTable value: an object's pairs as a `table`, for the get/set/update family.
+toTable : Json -> Table String Json,
+toTable = { JObject pairs -> table.fromList pairs, _ -> table.empty },
+
+-- --- parsing --------------------------------------------------------------
+
+-- parse text: Ok value if the whole of text is one JSON document, or Err
+-- with the reason and the offset of the first error.
+parse : String -> Result Json String,
+parse = text -> parseValue text
+	> andThen ([value, rest] -> skipSpace rest > {
+		Empty -> Ok [value, []],
+		trailing -> Err ["text after the document", trailing]
+	})
+	> fold
+		([reason, at] -> Err (flatten ["invalid JSON at offset "; string (sub (length at) (length text)); ": "; reason]))
+		([value, _] -> Ok value),
+
+-- parse! text: the JSON document in text; fails, showing parse's reason, if it is
+-- not one.
+parse! : String -> Json,
+parse! = parse *> value!,
+
+-- --- printing -------------------------------------------------------------
+
+-- stringify value: compact, no spaces.
+stringify : Json -> String,
+stringify = {
+	JNull         -> "null",
+	JBool b       -> if b "true" "false",
+	JNumber n     -> string n,
+	JString s     -> quote s,
+	JArray items  -> flatten ["["; items > map stringify > join ","; "]"],
+	JObject pairs -> flatten ["{";
+		pairs > map ([k, v] -> flatten [quote k; ":"; stringify v]) > join ",";
+		"}"]
+},
+
+-- stringifyPretty indent value: one member or element per line, indented by
+-- `indent` spaces per level. prettyAt indent depth value does the work.
+stringifyPretty : Number -> Json -> String,
+stringifyPretty = indent -> prettyAt indent 0
+
+internal
+
 -- A parser's outcome: the value and the rest, or the reason and where.
 alias Parsed a = Result [a, String] [String, String],
 
@@ -201,19 +290,6 @@ toHex4 = n -> if (eq n 0) "0" (toHexGo n),
 toHexGo : Number -> String,
 toHexGo = n -> if (eq n 0) [] (append [nthOr 0 (mod 16 n) hexDigits] (toHexGo (div 16 n))),
 
--- compact value: the public stringify
-compact : Json -> String,
-compact = {
-	JNull         -> "null",
-	JBool b       -> if b "true" "false",
-	JNumber n     -> string n,
-	JString s     -> quote s,
-	JArray items  -> flatten ["["; items > map compact > join ","; "]"],
-	JObject pairs -> flatten ["{";
-		pairs > map ([k, v] -> flatten [quote k; ":"; compact v]) > join ",";
-		"}"]
-},
-
 prettyAt : Number -> Number -> Json -> String,
 prettyAt = indent -> depth ->
 	let
@@ -232,84 +308,5 @@ prettyAt = indent -> depth ->
 				> map ([k, v] -> flatten [pad inner; quote k; ": "; prettyAt indent inner v])
 				> join (flatten [","; [lf]]);
 			[lf]; pad depth; "}"]),
-		v -> compact v
+		v -> stringify v
 	}
-
-in module
-
-type Json = JNull | JBool Bool | JNumber Number | JString String
-	| JArray (List Json) | JObject (List [String, Json]),
-
--- A Step of a path: an object key or an array index.
-type Step = Key String | Index Number,
-
--- --- inspection -----------------------------------------------------------
-
-isNull : Json -> Bool,
-isNull = { JNull -> True, _ -> False },
-
--- get key value: the value for a key of an object, or None.
-get : String -> Json -> Maybe Json,
-get = key -> {
-	JObject pairs -> pairs > find ([k, _] -> equal k key) > fmap second,
-	_ -> None
-},
-
--- at index value: the element at a zero-based index of an array, or None.
-at : Number -> Json -> Maybe Json,
-at = index -> {
-	JArray items -> if (gte 0 index) (items > drop index > head) None,
-	_ -> None
-},
-
--- path steps value: follow a chain of object keys and array indices.
-path : List Step -> Json -> Maybe Json,
-path = steps -> value -> foldl (current -> step ->
-	current > andThen (v -> step > { Key k -> get k v, Index i -> at i v }))
-	(Some value) steps,
-
--- Extractors, each None if the value is not of that type.
-asNumber : Json -> Maybe Number,
-asNumber = { JNumber n -> Some n, _ -> None },
-asString : Json -> Maybe String,
-asString = { JString s -> Some s, _ -> None },
-asBool : Json -> Maybe Bool,
-asBool   = { JBool b -> Some b, _ -> None },
-asArray : Json -> Maybe (List Json),
-asArray  = { JArray items -> Some items, _ -> None },
-asObject : Json -> Maybe (List [String, Json]),
-asObject = { JObject pairs -> Some pairs, _ -> None },
-
--- toTable value: an object's pairs as a `table`, for the get/set/update family.
-toTable : Json -> Table String Json,
-toTable = { JObject pairs -> table.fromList pairs, _ -> table.empty },
-
--- --- parsing --------------------------------------------------------------
-
--- parse text: Ok value if the whole of text is one JSON document, or Err
--- with the reason and the offset of the first error.
-parse : String -> Result Json String,
-parse = text -> parseValue text
-	> andThen ([value, rest] -> skipSpace rest > {
-		Empty -> Ok [value, []],
-		trailing -> Err ["text after the document", trailing]
-	})
-	> fold
-		([reason, at] -> Err (flatten ["invalid JSON at offset "; string (sub (length at) (length text)); ": "; reason]))
-		([value, _] -> Ok value),
-
--- parse! text: the JSON document in text; fails, showing parse's reason, if it is
--- not one.
-parse! : String -> Json,
-parse! = parse *> value!,
-
--- --- printing -------------------------------------------------------------
-
--- stringify value: compact, no spaces.
-stringify : Json -> String,
-stringify = compact,
-
--- stringifyPretty indent value: one member or element per line, indented by
--- `indent` spaces per level. prettyAt indent depth value does the work.
-stringifyPretty : Number -> Json -> String,
-stringifyPretty = indent -> prettyAt indent 0

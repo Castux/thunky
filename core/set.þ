@@ -10,10 +10,7 @@
 -- (list.nub is lazy and keeps the order, but is O(n^2)).
 import core, list, maybe, hashmap in
 
-let
-type Set a = Set (HashMap a Bool)
-
-in module
+module
 
 -- empty: the set with no elements
 empty : Set a,
@@ -66,3 +63,7 @@ difference = a -> b -> toList a > filter (x -> has x b > not) > fromList,
 -- isSubset a b: True if every element of a is in b
 isSubset : Set a -> Set a -> Bool,
 isSubset = a -> b -> toList a > allMatch (x -> has x b)
+
+internal
+
+type Set a = Set (HashMap a Bool)

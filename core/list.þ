@@ -3,17 +3,7 @@
 -- since literals build them.
 import core, maybe, math in
 
-let
--- initCell: init of a non-empty list, as a lazy copy (the empty case cannot
--- be reached from init and init!, which match a cell first).
-initCell : List a -> List a,
-initCell = {
-	List _ Empty -> [],
-	List h t -> List h (initCell t),
-	Empty -> []
-}
-
-in module
+module
 
 -- Construction and inspection
 
@@ -776,3 +766,14 @@ repeat : a -> List a,
 repeat   = iterate id, -- lazy infinite list of x
 cycle : List a -> List a,
 cycle    = l -> prepend l (cycle l) -- lazy infinite cycle of list l
+
+internal
+
+-- initCell: init of a non-empty list, as a lazy copy (the empty case cannot
+-- be reached from init and init!, which match a cell first).
+initCell : List a -> List a,
+initCell = {
+	List _ Empty -> [],
+	List h t -> List h (initCell t),
+	Empty -> []
+}

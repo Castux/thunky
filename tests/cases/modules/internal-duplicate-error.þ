@@ -1,0 +1,3 @@
+-- A name declared in both sections is defined twice: they are one scope.
+import twice in
+show twice.x

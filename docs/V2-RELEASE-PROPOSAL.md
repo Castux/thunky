@@ -13,14 +13,14 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Module interfaces: private bindings, abstract types | **done**: `let … in module` |
+| 1 | Module interfaces: private bindings, abstract types | **done**: an `internal` section |
 | 2 | String escapes, negative / exponent / hex / binary literals | **done** (b241a8a) |
 | 3 | I/O model | **deferred** (out of scope for now) |
-| 4 | Standard library freeze audit | audit below; **Decision** per item |
+| 4 | Standard library freeze audit | **decided** (below), two questions left |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **decided**; indexed sequence: question answered below |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
-| 8 | `thunky fmt` | full proposal in [FMT-PROPOSAL.md](FMT-PROPOSAL.md); not decided |
+| 8 | `thunky fmt` | proposal in [FMT-PROPOSAL.md](FMT-PROPOSAL.md), not decided |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
 | 11 | Diagnostics: more warnings, suggestions | **deferred** |
@@ -37,52 +37,49 @@ Order of work: §2 (done) → §1 (done) → §4 → §6
 
 ## 1. Module interfaces — done
 
-Decided: option C of the five considered (export list, signatures as exports,
-`let … in module`, `private`/`abstract` keywords, a leading `_`). Implemented:
+Of the five syntaxes considered (an export list, signatures as exports, `let …
+in module`, `private`/`abstract` keywords, a leading `_`), `let … in module`
+was implemented first. Converting the library showed that its one-way scoping
+does not work for types (`json`'s helpers need the public `Json`'s
+constructors, and a type cannot be re-exported under another name), so the
+module became one scope, with the interface first:
 
 ```text
 import list in
-let
-  type Stack a = Stack (List a),      -- private; named below, so abstract
-  wrap = Stack                        -- private
-in module
-  empty : Stack a,
-  empty = wrap [],
-  push : a -> Stack a -> Stack a,
-  push = x -> { Stack l -> wrap (List x l) }
+module
+
+empty : Stack a,
+empty = wrap [],
+
+push : a -> Stack a -> Stack a,
+push = x -> { Stack l -> wrap (List x l) }
+
+internal
+
+type Stack a = Stack (List a),       -- named by the interface: exported abstract
+wrap = Stack
 ```
 
-- Values follow `let` scoping: the private part does not see the public
-  bindings. A private function the interface exports is re-exported under
-  another name (`stringify = compact` in `json`).
-- **Deviation, for review**: the private part *does* see the public types,
-  aliases and constructors. Without it, a public data type with private
-  helpers is impossible (`json`'s parser builds `Json` values, and `Json`'s
-  constructors must stay public), and a type cannot be re-exported under
-  another name the way a value can. The alternative is to make the whole
-  module one scope (private and public see each other, privacy is only what
-  an import sees), which would also remove the re-export renaming.
-- A private type or alias the public declarations name is exported abstract
-  (by name, without constructors); one they never name is not exported.
-- A qualified use of a private name: "x is private to module m".
-- The library is converted: §4.6's internals are private, and `Heap`,
-  `HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System` are
-  abstract. Changes this forced: `bigint.bitLength` (public; `bigfloat` used
-  `magBitLength`), `bigint.sign` via a private `signOf`, `json.stringify` via
-  a private `compact`, `text.tableLines`' numeric test moved into its `let`,
-  `set.isEmpty` through `hashmap.isEmpty`, and `examples/pentomino.þ` stopped
-  using `bit.powerOfTwo`.
-- Still open with it: `bigfloat.mantissa`/`exponent`/`precision` are public
-  (§4.6 [choose]).
+- `internal` is a keyword. Both sections are one scope; a name declared in
+  both is an error. An import sees only the declarations before `internal`.
+- An internal type or alias the interface names is exported abstract (by
+  name, without constructors); one it never names is not exported.
+- A qualified use of an internal name: "x is internal to module m".
+- The library is converted: §4.6's helpers are internal; `Heap`, `HashMap`,
+  `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System` are abstract. New
+  public function it required: `bigint.bitLength` (`bigfloat` used
+  `bigint`'s `magBitLength`). `examples/pentomino.þ` stopped using
+  `bit.powerOfTwo`.
+- Open: `bigfloat.mantissa`/`exponent`/`precision` are still public (§4.6).
 
 ---
 
 ## 2. Lexical gaps — done
 
-Decided and implemented in b241a8a:
+Decided and implemented in b241a8a and 039290a:
 
-- `"…"` decodes `\n \t \r \\ \"` and `\uX…` (1–6 hex digits, greedy, a Unicode
-  scalar value); any other escape is an error. `'…'` is raw (option B).
+- `"…"` decodes `\n \t \r \\ \"`, and `\u` followed by up to six hex digits
+  read greedily (a Unicode scalar value); any other escape is an error. `'…'` is raw (option B).
   Breaking only for a `"…"` literal containing a backslash: none in the
   repository.
 - `-` glued to digits is part of a number literal, in expressions and patterns
@@ -95,8 +92,8 @@ Decided and implemented in b241a8a:
 Updated with it: LANGUAGE.md §2, STDLIB.md (`text` constants), the tutorial,
 MIGRATING.md, CHANGELOG, the library and examples (negative constants written
 as literals), `pointfree`'s string printing, and the four highlighters
-(CodeMirror, micro, nano, tree-sitter-thunky `b5431da`, pinned in
-`etc/zed/extension.toml`; that commit is not pushed yet).
+(CodeMirror, micro, nano, tree-sitter-thunky, pinned in
+`etc/zed/extension.toml`).
 
 ---
 
@@ -152,35 +149,53 @@ marks all), and `replaceOneWith` mixes both.
 - **B**: as A, element forms kept as `substitute old new` (all).
 - **C**: status quo, the 2×3 matrix documented.
 
+**Decided:** A
+
 Cost: about 2 real uses, +20ct.
 
 **N2. `hasSub`** **[choose]**: keep / `contains` / `hasInfix`. 0 +4ct.
 (`contains` next to `has` is subtle.)
 
+**Decided:** hasInfix and to be consistent hasPrefix/hasSuffix?
+
 **N3. Quantifiers** **[choose]**: `anyMatch`/`allMatch`/`noneMatch` →
 `any`/`all`/`none`, keep `orList`/`andList`; or keep all. (`none` next to
 `None` reads poorly.) allMatch 8/8f +7ct, others ≤1 real use.
+
+**Decided:** `any`/`all`/`none` ok. probably remove orList and andList as there will rarely be a list of bools (and even then it's easy to pass id to the other functions)
 
 **N4. `maybe.withDefault`, `result.withDefault` → `valueOr`** (**rename**):
 the `…Or` convention, pairs with `value!`. Alternative: keep the Elm name.
 **[choose]** 8/6f +4ct.
 
+**Decided:** ok
+
 **N5. `maybe.fmap`, `result.fmap` → `map`** **[choose]**: overloading
 resolves by type; risk of "ambiguous" in unannotated point-free top-level
 uses. 5/5f +9ct.
 
+**Decided:** ok with map
+
 **N6. `math.even`/`odd` → `isEven`/`isOdd`** (**rename**): predicates are
 `isX` (`isInteger`); two corpus files define their own `isEven`. 10/9f +4ct.
 
+**Decided:** ok
+
 **N7. `bigint.sign` → `signum`** (**rename**), like `math.signum`. 0 +6ct.
+
+**Decided:** ok
 
 **N8. `bigfloat.fromInt` → `fromBigInt`** (**rename**): "Int" is no type
 here. 0 +2ct.
+
+**Decided:** ok
 
 **N9. text** **[choose]**: `stringToLower`/`stringToUpper` → overload
 `toLower`/`toUpper` at `String -> String`, or `lowercase`/`uppercase`, or
 keep (2/1f +4ct). `digitToInt`/`intToDigit` → keep, or
 `digitValue`/`digitChar` (3/3f +3ct each).
+
+**Decided:** can't overload in same module, so `lowercase`/`uppercase`. ok for `digitValue`/`digitChar`, clearer.
 
 **N10. Parsing vs converting** **[choose]**: `text.toNumber` parses,
 `bigint.toNumber` converts; `bigint.fromString` parses leniently (D2);
@@ -190,29 +205,45 @@ keep (2/1f +4ct). `digitToInt`/`intToDigit` → keep, or
 - (b) every parser named `parse…`: `text.parseNumber` (+`!`), `bigint.parse`
   (+`!`), with `json.parse`. toNumber 14/10f +29ct.
 
+**Decided:** parse* is clearer and consistent everywhere (string to something)
+
 **N11. `bit.size : Number`** (2³²) clashes with the container `size`.
 **rename** **[choose]**: `modulus` / `range` / `count`. 0 +2ct.
+
+**Decided:** modulus
 
 **N12. matrix**: `rows m`, `cols m : Matrix -> Number` read as "the rows" →
 `rowCount`/`colCount` or `nRows`/`nCols` **[choose]**; `diag m` (extract)
 next to `diagonal v` (build) → `mainDiagonal`, or leave. Few uses.
 
+**Decided:** *Count better. leave diagonal.
+
 **N13. `json.toTable`** (total, lossy) → `asTable : Json -> Maybe (Table
 String Json)`, joining the `as…` family. **rename** 0 +2ct.
 
+**Decided:** ok
+
 **N14. `comb.cross`** (Cartesian product) vs `vec2.cross`/`vec3.cross`
 **[choose]**: `cartesian`, or keep. 3/3f +12ct.
+
+**Decided:** cartesian
 
 **N15. `…With`** means a predicate in `splitWith`, a tolerance in
 `matrix.rrefWith`/`rankWith`/`nullSpaceWith` **[choose]**: rename the
 matrix ones `…Tol`, or document. 0 uses.
 
+**Decided:** document
+
 **N16. `foldl` (lazy) vs `foldlStrict`** **[choose]**: keep; or make `foldl`
 strict and drop `foldlStrict` (a lazy left fold is almost never wanted);
 or document which to use. foldl 31/25f, foldlStrict 8/6f.
 
+**Decided:** ok, drop and rename, with document
+
 **N17. `text.char : List a -> a`** → `String -> Number` (**fix** the type;
 narrowing, nothing plausible breaks).
+
+**Decided:** ok
 
 ### 4.2 Argument order (subject last, so pipes read right)
 
@@ -230,6 +261,8 @@ narrowing, nothing plausible breaks).
   `updateOr k f def m` third. Keep, or `updateOr def k f m`. 5/4f +8ct.
 - **R6.** `table.union`/`hashmap.union`: first argument wins, so in
   `m > union new`, `new` wins. **doc** with a pipe example.
+
+**Decided:** ok to all
 
 Checked and fine: bigint/bigfloat/matrix/vec operand orders, `startsWith`,
 `padLeft`, `format`, `json.get`/`at`/`path`, `orElse`, `powMod`, `slice`,
@@ -250,6 +283,8 @@ Checked and fine: bigint/bigfloat/matrix/vec operand orders, `startsWith`,
 | P9 | `maybe.orAbort msg`, `result.orAbort` (no message) | **doc** the difference |
 | P10 | `result` | **add** `allOk : List (Result a e) -> Result (List a) e`; `json` reimplements it |
 
+**Decided:** ok to all
+
 ### 4.4 Container parity
 
 | Operation | list | set | hashmap | table | heap |
@@ -267,22 +302,25 @@ Checked and fine: bigint/bigfloat/matrix/vec operand orders, `startsWith`,
   the last **[choose]**: keep (documented), or align.
 - The ordered map/set of §6 joins this table.
 
+**Decided:** ok to all. is the `table` library really useful? it's a thin wrapper over lists, and any long application would use a hashmap.
+
 ### 4.5 Duplicates and overlaps
 
-- **O1** `maybe.fromList` is `list.head`: **remove**.
-- **O2** `maybe.cat` = `mapFilter id` **[choose]**: keep / `somes` / remove.
+- **O1** `maybe.fromList` is `list.head`: **remove**. **Decided:** Ok
+- **O2** `maybe.cat` = `mapFilter id` **[choose]**: keep / `somes` / remove. **Decided:** somes
 - **O3** `list.lookup` = `table.get` on a raw pair list **[choose]**: keep
-  with an O(n) note, or remove.
+  with an O(n) note, or remove. **Decided:** keep especially if we remove table
 - **O5** `bit.bitAt` (0/1) vs `testBit` (Bool) **[choose]**: keep both, or
-  remove `bitAt`.
+  remove `bitAt`. **Decided:** remove bitat
 - **O6** `bit.toBits`/`fromBits` are least significant first,
   `math.digitsBase 2` and `bigint.digits` most significant first: **doc**
-  prominently, or rename `toBitsLE`.
-- **O7** `trimStart`/`trimEnd`, `dropWhileEnd`: **add** (low).
+  prominently, or rename `toBitsLE`. **Decided:** make them big endian for consistency. they're anyway not used internally, so they could even wrap digitsBase 2
+- **O7** `trimStart`/`trimEnd`, `dropWhileEnd`: **add** (low). **Decided:** ok
 - **O9** text constants (`lf`, `tab`, …) stay, as code points: **doc** (done
-  with §2).
+  with §2). **Decided:** Ok
 
-### 4.6 Internals to make private — done with §1
+
+### 4.6 Internals — done with §1
 
 | Module | Names |
 | --- | --- |
@@ -299,9 +337,13 @@ Checked and fine: bigint/bigfloat/matrix/vec operand orders, `startsWith`,
 | `text` | `numericColumn` |
 | abstract | `Heap`, `HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `System` |
 
+**Decided:** ok
+
 Live clashes today: `json.hexDigits`/`bit.hexDigits` (same type: a real
 ambiguity), `json.quote`/`text.quote`, `bigint.normalize`/`vector.normalize`
 (same argument type), `bigfloat.round`/`math.round`.
+
+**Decided:** unlikely to be used in the same context, explicit disambiguation is ok
 
 ### 4.7 Complexity notes to add (doc)
 
@@ -320,32 +362,53 @@ ambiguity), `json.quote`/`text.quote`, `bigint.normalize`/`vector.normalize`
 - **json**: `at` O(index). **matrix**: `col` O(rows). **text**: `trim`,
   `lines`, `words` O(n).
 
+**Decided:** yes to all
+
 ### 4.8 Other
 
 - **X1** `list.times` is filed under "Infinite lists": move it (doc).
 - **X2** additions with corpus evidence: `group` (= `groupBy equal`, 5 uses),
   adjacent pairs (`zip l (drop 1 l)`, 4 files) as `pairwise` or `windows n`
-  **[choose]**; low: `indexed`, a stepped range.
-- **X3** additive gaps, not freeze items: `log`, `exp`, trigonometry; `swap`.
+  **[choose]**; low: `indexed`, a stepped range. **Decided:** pairwise and indexed ok
+- **X3** additive gaps, not freeze items: `log`, `exp`, trigonometry; `swap`. **Decided:** they would need to be implemented in thunky, that's maybe a bit much? ok if not too heavy
 - **X5** `bigint` (`gcd`, `isqrt`, `min`/`max`, `isEven`) and `bigfloat`
-  (`fromString`, `toNumber`, `abs`, `pow`): additive.
-- **X6** `mat2.adjugate` (mat3 has it): additive.
+  (`fromString`, `toNumber`, `abs`, `pow`): additive. **Decided:** ok
+- **X6** `mat2.adjugate` (mat3 has it): additive. **Decided:** ok
 - **X7** every rename gets a MIGRATING.md line; no aliases (pre-2.0 renames
   are plain breaks).
 
-### 4.9 Proposed order
+**Decided:** no real need for migrating, this has 0 users. once 2.0 is done and released, we'll be more strict with that
 
-1. Defects D1, D2 (with N10), docs D3–D9; R1, R2 (pipes read right, old uses
-   fail to compile).
-2. §4.6 privacy, with §1.
-3. Cheap coherence (≈0 real uses): N1 (A), N7, N8, N11, N13, N17, C1, C2,
-   R3, R4, O1.
-4. Decisions costing real uses: N4, N6, N3, N5, N16, R5, N10, N9, N12, N14,
-   N2, O3.
-5. Additions: `stripSuffix`, `floorDiv`, `maximumOn`/`minimumOn`, `group`,
-   `pairwise`/`windows`, `get!`, `result.allOk`, `unzip3`,
-   `trimStart`/`trimEnd`.
-6. The complexity doc pass (§4.7), R6, P1, O6, X1.
+### 4.9 Decisions and the remaining questions
+
+Where an "ok to all" covered a **[choose]** item, the first option listed is
+taken: R1 `set.difference` reordered in place, R5 `updateOr` kept, P3
+`get!` added, C3 `hashmap.hasValue` added, C4 the `fromList` policies kept.
+N2 extends to `startsWith`/`endsWith` → `hasPrefix`/`hasSuffix`. N16: `foldl`
+becomes strict and `foldlStrict` goes. X7: no MIGRATING.md entries (no users
+yet); the CHANGELOG records the changes.
+
+Two questions back to you:
+
+- **Remove `table`?** It is a list of pairs with O(n) operations; any program
+  of size uses `hashmap`. What it offers that `hashmap` does not: insertion
+  order, keys that are only `equal`-comparable (no `hash` needed; every value
+  hashes, so this is moot), and the first-wins `fromList`. Its uses: 0 in the
+  examples outside `core_tests.þ`, `json.toTable`/`asTable` (would return a
+  `HashMap`, losing member order, or a plain `List [String, Json]`). Recommended:
+  remove it, keep `list.lookup` for pair lists, and make `json.asObject` the
+  pair-list accessor (it exists).
+- **`log`, `exp`, trigonometry**: written in Thunky over `Number` they are
+  range reduction plus a polynomial, about 30 lines each family, a few ulps
+  off and slow. As builtins (Go's `math.Log`, `Exp`, `Sin`, `Cos`, `Atan2`)
+  they are exact to the platform, fast, and five lines each in the runtime,
+  plus their signatures in `core/builtin.þ`. Recommended: builtins `exp`,
+  `log`, `sin`, `cos`, `atan2` (the rest derive in `math`: `tan`, `asin`
+  via `atan2`, `log2`, …).
+
+Work order: D1, D2 with N10; R1–R4; the renames (N1–N17, O1, O2, O5, O6, C1);
+the additions (P1–P10, C2, C3, O7, X2, X5, X6); the doc pass (§4.7, R6, N15,
+X1).
 
 ---
 
@@ -455,8 +518,8 @@ numbers per release.
 
 ## Decisions needed, in order
 
-1. Module privacy (§1): keep the private part seeing public types, or one
-   scope for the whole module.
-2. Stdlib audit (§4): the **[choose]** items, and approval of the rest.
-3. `fmt` layout: the twelve choices of FMT-PROPOSAL.md §10.
-4. README stance wording (§15).
+1. `table`: remove or keep (§4.9).
+2. `log`/`exp`/trigonometry: builtins or Thunky (§4.9).
+3. `bigfloat.mantissa`/`exponent`/`precision`: public or internal (§4.6).
+4. `fmt`: the twelve choices of FMT-PROPOSAL.md §10.
+5. README stance wording (§15).

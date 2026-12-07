@@ -30,37 +30,37 @@ type Decls struct {
 	Aliases    []*AliasDecl
 }
 
-// A Module is `module decls`, or `let private in module decls`. Decls is its
-// interface: what an import sees. Private is visible only to the module, and
-// with let scoping: the private declarations see each other and the imports,
-// not the public ones. A private type or alias that the public declarations
-// name is exported by name only (abstract: its constructors stay private).
+// A Module is `module decls`, optionally followed by `internal decls`. Decls
+// is its interface: what an import sees. Internal is visible only to the
+// module. Both lists are one scope: every declaration sees every other. An
+// internal type or alias that the public declarations name is exported by
+// name only (abstract: its constructors stay internal).
 type Module struct {
-	Name    string
-	Imports []*Name
-	Private Decls
+	Name     string
+	Imports  []*Name
+	Internal Decls
 	Decls
 
 	Start, End source.SourcePos
 }
 
-// AllBindings returns the module's bindings, private ones first.
+// AllBindings returns the module's bindings, internal ones first.
 func (m *Module) AllBindings() []*Binding {
-	return append(append([]*Binding(nil), m.Private.Bindings...), m.Bindings...)
+	return append(append([]*Binding(nil), m.Internal.Bindings...), m.Bindings...)
 }
 
-// AllTypes returns the module's type declarations, private ones first.
+// AllTypes returns the module's type declarations, internal ones first.
 func (m *Module) AllTypes() []*TypeDecl {
-	return append(append([]*TypeDecl(nil), m.Private.Types...), m.Types...)
+	return append(append([]*TypeDecl(nil), m.Internal.Types...), m.Types...)
 }
 
-// AllAliases returns the module's aliases, private ones first.
+// AllAliases returns the module's aliases, internal ones first.
 func (m *Module) AllAliases() []*AliasDecl {
-	return append(append([]*AliasDecl(nil), m.Private.Aliases...), m.Aliases...)
+	return append(append([]*AliasDecl(nil), m.Internal.Aliases...), m.Aliases...)
 }
 
 // ExportedTypes returns the type and alias names an import of the module sees:
-// the public ones, and the private ones the public declarations name, which
+// the public ones, and the internal ones the public declarations name, which
 // are exported abstract. Constructors are only those of the public types.
 func (m *Module) ExportedTypes() map[string]Node {
 	out := make(map[string]Node)
@@ -71,10 +71,10 @@ func (m *Module) ExportedTypes() map[string]Node {
 		out[a.Name.Value] = a
 	}
 	private := make(map[string]Node)
-	for _, t := range m.Private.Types {
+	for _, t := range m.Internal.Types {
 		private[t.Name.Value] = t
 	}
-	for _, a := range m.Private.Aliases {
+	for _, a := range m.Internal.Aliases {
 		private[a.Name.Value] = a
 	}
 	if len(private) == 0 {

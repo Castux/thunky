@@ -477,32 +477,23 @@ func (r *Resolver) run() {
 	}
 }
 
-// analyzeModule resolves a module with let scoping: its private declarations
-// in a scope over the imports, then its public ones in a scope over that. Both
-// scopes belong to the module, so a use of either kind of binding is a
-// module-level reference.
+// analyzeModule resolves a module: its public and internal declarations form
+// one scope, in which every declaration sees every other.
 func (r *Resolver) analyzeModule(mod *Module) {
 	r.handleImports(mod.Imports)
 	r.pushScope(mod)
-	// The public types, aliases and constructors are visible in the private
-	// part too: a private helper of a public data type (json's parser and
-	// Json) needs them, and a type cannot be re-exported under another name
-	// the way a value can.
-	r.defineDecls(&Decls{Types: mod.Types, Aliases: mod.Aliases})
-	r.defineDecls(&mod.Private)
-	r.pairSignatures(&mod.Private)
-	r.analyzeDecls(&mod.Private)
-
-	r.pushScope(mod)
 	r.defineDecls(&mod.Decls)
+	r.defineDecls(&mod.Internal)
 	if mod.Name != BuiltinModule {
 		r.pairSignatures(&mod.Decls)
+		r.pairSignatures(&mod.Internal)
 	} else {
 		for _, sig := range mod.Signatures {
 			r.defining[sig.Name] = true
 		}
 	}
 	r.analyzeDecls(&mod.Decls)
+	r.analyzeDecls(&mod.Internal)
 }
 
 func (r *Resolver) analyzeDecls(d *Decls) {
@@ -523,8 +514,8 @@ func (r *Resolver) loadBuiltinModule() bool {
 	}
 	errors := r.res.Errors
 	if len(mod.Imports) > 0 || len(mod.AllBindings()) > 0 ||
-		len(mod.Private.Types)+len(mod.Private.Aliases)+len(mod.Private.Signatures) > 0 {
-		r.errorf("the builtin module has only types, aliases and signatures, all public", mod.FirstPos())
+		len(mod.Internal.Types)+len(mod.Internal.Aliases)+len(mod.Internal.Signatures) > 0 {
+		r.errorf("the builtin module has only types, aliases and signatures, none internal", mod.FirstPos())
 	}
 	for _, t := range mod.Types {
 		switch {
@@ -644,9 +635,9 @@ func ScopeModuleName(node Node) string {
 }
 
 // missingIn words the error for a qualified name mod has no public definition
-// of: "private to mod" when its private declarations define it.
+// of: "internal to mod" when its internal declarations define it.
 func missingIn(mod *Module, name, missing string) string {
-	p := &mod.Private
+	p := &mod.Internal
 	private := false
 	for _, b := range p.Bindings {
 		private = private || b.Name.Value == name
@@ -661,7 +652,7 @@ func missingIn(mod *Module, name, missing string) string {
 		private = private || a.Name.Value == name
 	}
 	if private {
-		return name + " is private to module " + mod.Name
+		return name + " is internal to module " + mod.Name
 	}
 	return missing + " in module " + mod.Name
 }

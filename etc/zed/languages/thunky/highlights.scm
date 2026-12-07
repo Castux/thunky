@@ -5,7 +5,7 @@
 ; node gets two competing captures.
 
 ; ----------------------------------------------------------------- keywords
-["import" "in" "let" "module" "type" "alias" "as"] @keyword
+["import" "in" "let" "module" "internal" "type" "alias" "as"] @keyword
 
 ; ----------------------------------------------------------------- builtins
 ((identifier) @function.builtin

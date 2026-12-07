@@ -79,13 +79,14 @@ func (t Token) Number() float64 {
 }
 
 var keywords = map[string]bool{
-	"let":    true,
-	"in":     true,
-	"import": true,
-	"module": true,
-	"type":   true,
-	"alias":  true,
-	"as":     true,
+	"let":      true,
+	"in":       true,
+	"import":   true,
+	"module":   true,
+	"type":     true,
+	"alias":    true,
+	"as":       true,
+	"internal": true,
 }
 
 var symbols = []string{

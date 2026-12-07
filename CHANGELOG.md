@@ -28,12 +28,12 @@ interface is the language, the standard library, and the command line.
   still no minus operator; `f x-1` is `f x (-1)`.
 - Number literals with an exponent (`1e9`, `2.5e-3`), hexadecimal (`0xFF`) and
   binary (`0b1010`).
-- Private module declarations: `let … in module …`. The `let` part is visible
-  only inside the module, with a `let`'s scoping for values (it does not see
-  the public bindings; it does see the public types and constructors); a
-  private type the interface names is exported abstract, by name without its
-  constructors. A qualified use of a private name is the error "x is private
-  to module m".
+- Internal module declarations: a module may end with `internal` and
+  declarations visible only inside it. The module is one scope; an import sees
+  only the declarations before `internal`. An internal type the interface
+  names is exported abstract, by name without its constructors. A qualified
+  use of an internal name is the error "x is internal to module m".
+  `internal` is a keyword.
 - `bigint.bitLength`: the number of bits of an integer's magnitude.
 - Escapes in `"…"` strings: `\n`, `\t`, `\r`, `\\`, `\"` and `\u` followed by
   one to six hexadecimal digits, read greedily (`\ue9`, `\u1F600`; `\u0000e9f`
@@ -41,7 +41,7 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
-- **Breaking:** the library's internals are private, and its container and
+- **Breaking:** the library's helpers are internal, and its container and
   number types are abstract: `Heap`, `HashMap`, `Set`, `Table`, `BigInt`,
   `BigFloat`, `linsys.System` export no constructors; `bigint`'s limb
   arithmetic (`magAdd`, `normalize`, `order`, …), `json`'s parser and printer

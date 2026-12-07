@@ -1,3 +1,3 @@
-core/list.þ:55:12: head!: unhandled case: []
+core/list.þ:45:12: head!: unhandled case: []
 head! = {! List h _ -> h },
            ^^^^^^^^

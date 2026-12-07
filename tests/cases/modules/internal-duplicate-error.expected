@@ -1,0 +1,7 @@
+tests/cases/modules/twice.th:4:1: x was already defined
+x = 2
+^
+tests/cases/modules/twice.th:2:1: here
+x = 1
+^
+Analyzer found 1 error

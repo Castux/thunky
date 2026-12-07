@@ -1,4 +1,0 @@
-tests/cases/modules/private-type-error.þ:3:9: Cell is private to module counter
-let x : counter.Cell, x = x in 0
-        ^^^^^^^^^^^^
-Analyzer found 1 error

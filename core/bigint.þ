@@ -30,7 +30,182 @@
 
 import core, list, math, text, bit in
 
-let
+module
+
+-- --- integers -------------------------------------------------------------
+
+zero : BigInt,
+zero = BigInt 1 [],
+one : BigInt,
+one  = BigInt 1 [1],
+
+sign : BigInt -> Number,
+sign      = { BigInt sign mag -> if (magIsZero mag) 0 sign },
+isZero : BigInt -> Bool,
+isZero    = { BigInt _ mag -> magIsZero mag },
+
+-- fromNumber n: from an integer-valued number; exact below 2^53.
+fromNumber : Number -> BigInt,
+fromNumber = n -> if (builtin.lt 0 n)
+	(BigInt -1 (magFromNumber (math.negate n)))
+	(BigInt 1 (magFromNumber n)),
+
+negate : BigInt -> BigInt,
+negate = { BigInt sign mag -> if (magIsZero mag) (BigInt 1 mag) (BigInt (math.negate sign) mag) },
+abs : BigInt -> BigInt,
+abs    = { BigInt _ mag -> BigInt 1 mag },
+
+add : BigInt -> BigInt -> BigInt,
+add = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
+	if (eq sa sb)
+		(BigInt sa (magAdd ma mb))
+		(let c = magCompare ma mb in
+			if (eq c 0)   zero
+			< if (eq c 1) (BigInt sa (magSub ma mb))      -- |a| > |b|
+			< BigInt sb (magSub mb ma)))),
+
+-- sub k n: n - k. The operand comes first and the value it applies to last,
+-- exactly as the `sub` builtin does, so `n > sub k` reads as "subtract k"
+-- and the partial application is the useful one. The same holds for div,
+-- mod, divMod, pow and powMod below: a library that ordered these
+-- mathematically would silently compute the reverse when piped into.
+sub : BigInt -> BigInt -> BigInt,
+sub = k -> n -> add n (negate k),
+
+mul : BigInt -> BigInt -> BigInt,
+mul = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
+	let mag = magMul ma mb in
+		if (magIsZero mag) zero (BigInt (builtin.mul sa sb) mag))),
+
+-- divMod d n: [n / d, n mod d], truncating, the remainder taking the sign
+-- of n — the convention of the div and mod builtins.
+divMod : BigInt -> BigInt -> [BigInt, BigInt],
+divMod = d -> n -> n > (BigInt sa ma -> d > (BigInt sb mb ->
+	let
+		divided   = magDivMod ma mb,
+		quotient  = first divided,
+		remainder = second divided
+	in
+		[
+			if (magIsZero quotient) zero (BigInt (builtin.mul sa sb) quotient),
+			if (magIsZero remainder) zero (BigInt sa remainder)
+		])),
+
+-- div d n, mod d n: the two halves of divMod.
+div : BigInt -> BigInt -> BigInt,
+div = d -> divMod d *> first,
+mod : BigInt -> BigInt -> BigInt,
+mod = d -> divMod d *> second,
+
+mulSmall : Number -> BigInt -> BigInt,
+mulSmall = k -> BigInt sign mag -> if (builtin.lt 0 k)
+	(BigInt (math.negate sign) (magMulSmall (math.negate k) mag))
+	(let m = magMulSmall k mag in if (magIsZero m) zero (BigInt sign m)),
+
+-- pow e b: b^e for a non-negative e, by squaring — the argument order of the
+-- `pow` builtin, where `pow 2 x` is x squared.
+pow : Number -> BigInt -> BigInt,
+pow = e -> b ->
+	if (eq e 0)   one
+	< if (even e) (let half = pow (builtin.div 2 e) b in mul half half)
+	< mul b (pow (pred e) b),
+
+-- powMod m e b: b^e mod m, for a non-negative exponent. Square-and-multiply
+-- with a reduction at every step, so the operands stay the size of m instead of
+-- growing to the size of b^e. Computing the power first and reducing afterwards
+-- is the same answer and a different order of cost: 1000^1000 has 3001 digits.
+powMod : BigInt -> Number -> BigInt -> BigInt,
+powMod = m -> e -> b ->
+	if (eq e 0)   (mod m one)
+	< if (even e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
+	< mod m (mul b (powMod m (pred e) b)),
+
+-- powModBig m e b: b^e mod m with the exponent itself an arbitrary-precision
+-- integer. `powMod` takes a plain number, which caps the exponent at 2^53 —
+-- and that is exactly where the interesting uses start: an RSA private exponent
+-- is the size of the modulus, and passing it as a number makes `pred e` a no-op
+-- and the recursion endless. This walks the exponent's bits instead, most
+-- significant first, squaring at each step and multiplying where the bit is set.
+powModBig : BigInt -> BigInt -> BigInt -> BigInt,
+powModBig = m -> e -> b ->
+	let
+		mag = magnitude e,
+		rec = i -> acc -> if (builtin.lt 0 i)
+			acc
+			(let squared = mod m (mul acc acc) in
+				rec (pred i) (if (eq 1 (magTestBit i mag))
+					(mod m (mul squared b))
+					squared))
+	in
+		if (isZero e) (mod m one) (rec (pred (magBitLength mag)) one),
+
+-- Threshold-first predicates, matching the lt/lte/gt/gte builtins: the
+-- reference value comes first and the value under test last, so
+-- `n > lt limit` reads as "is n less than limit". order is deliberately
+-- *not* of this shape — a three-way result is not a predicate, and it answers
+-- "how does a compare to b" in the usual order.
+lt : BigInt -> BigInt -> Bool,
+lt  = threshold -> value -> eq -1 (order value threshold),
+lte : BigInt -> BigInt -> Bool,
+lte = threshold -> value -> neq 1 (order value threshold),
+gt : BigInt -> BigInt -> Bool,
+gt  = threshold -> value -> eq 1 (order value threshold),
+gte : BigInt -> BigInt -> Bool,
+gte = threshold -> value -> neq -1 (order value threshold),
+
+-- bitLength n: the number of bits of |n|, 0 for zero; O(1) in the limbs plus
+-- one limb's bits.
+bitLength : BigInt -> Number,
+bitLength = n -> magBitLength (magnitude n),
+
+-- toNumber: back to a plain number, losing exactness past 2^53.
+toNumber : BigInt -> Number,
+toNumber = BigInt sign mag -> builtin.mul sign
+	(mag > foldr (limb -> acc -> builtin.add limb (builtin.mul base acc)) 0),
+
+-- toString: repeated division by 10^9, so nine decimal digits come out per
+-- division rather than one.
+toString : BigInt -> String,
+toString = BigInt sign mag -> if (magIsZero mag) "0"
+	(let
+		-- The chunks are matched rather than taken apart with head and tail, so
+		-- nothing here assumes the list is non-empty. The empty case cannot arise —
+		-- magIsZero rules it out above — but handling it costs one line.
+		body = magToChunks mag > {
+			Empty -> "",
+			List hd rest -> flatten [
+				string hd;
+				rest > map (c -> padLeft chunkDigits (char '0') (string c)) > flatten
+			]
+		}
+	in
+		if (builtin.lt 0 sign) (prepend "-" body) body),
+
+fromString : String -> BigInt,
+fromString = {
+	Empty -> zero,
+	List c rest as s -> if (eq c (char '-'))
+		(negate (fromDigits (digitValues rest)))
+		(fromDigits (digitValues s))
+},
+
+-- fromDigits ds: the non-negative integer whose decimal digits are ds, most
+-- significant first; the inverse of digits
+fromDigits : List Number -> BigInt,
+fromDigits = ds -> BigInt 1 (ds
+	> foldl (acc -> d -> magAdd (magMulSmall 10 acc) (magFromNumber d)) []),
+
+-- digits: the decimal digits, most significant first.
+digits : BigInt -> List Number,
+digits = n -> toString n > filter isDigit > map digitToInt,
+
+-- compare a b: how b compares to a (threshold first, like core.compare, which
+-- it overloads)
+compare : BigInt -> BigInt -> Ordering,
+compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }
+
+internal
+
 type BigInt = BigInt Number (List Number),
 
 base : Number,
@@ -277,14 +452,10 @@ magDivModSmall = d -> mag ->
 magnitude : BigInt -> List Number,
 magnitude = { BigInt _ mag -> mag },
 
--- signOf n: -1, 0 or 1; the public sign
-signOf : BigInt -> Number,
-signOf = { BigInt sign mag -> if (magIsZero mag) 0 sign },
-
 -- order a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
 order : BigInt -> BigInt -> Number,
 order = a -> b ->
-	let sa = signOf a, sb = signOf b in
+	let sa = sign a, sb = sign b in
 		if (neq sa sb) (if (builtin.lt sb sa) -1 1)
 		< if (eq sa 0) 0
 		< builtin.mul sa (magCompare (magnitude a) (magnitude b)),
@@ -312,177 +483,3 @@ magToChunks = mag ->
 -- ignored
 digitValues : String -> List Number,
 digitValues = filter isDigit *> map digitToInt
-
-in module
-
--- --- integers -------------------------------------------------------------
-
-zero : BigInt,
-zero = BigInt 1 [],
-one : BigInt,
-one  = BigInt 1 [1],
-
-sign : BigInt -> Number,
-sign      = signOf,
-isZero : BigInt -> Bool,
-isZero    = { BigInt _ mag -> magIsZero mag },
-
--- fromNumber n: from an integer-valued number; exact below 2^53.
-fromNumber : Number -> BigInt,
-fromNumber = n -> if (builtin.lt 0 n)
-	(BigInt -1 (magFromNumber (math.negate n)))
-	(BigInt 1 (magFromNumber n)),
-
-negate : BigInt -> BigInt,
-negate = { BigInt sign mag -> if (magIsZero mag) (BigInt 1 mag) (BigInt (math.negate sign) mag) },
-abs : BigInt -> BigInt,
-abs    = { BigInt _ mag -> BigInt 1 mag },
-
-add : BigInt -> BigInt -> BigInt,
-add = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
-	if (eq sa sb)
-		(BigInt sa (magAdd ma mb))
-		(let c = magCompare ma mb in
-			if (eq c 0)   zero
-			< if (eq c 1) (BigInt sa (magSub ma mb))      -- |a| > |b|
-			< BigInt sb (magSub mb ma)))),
-
--- sub k n: n - k. The operand comes first and the value it applies to last,
--- exactly as the `sub` builtin does, so `n > sub k` reads as "subtract k"
--- and the partial application is the useful one. The same holds for div,
--- mod, divMod, pow and powMod below: a library that ordered these
--- mathematically would silently compute the reverse when piped into.
-sub : BigInt -> BigInt -> BigInt,
-sub = k -> n -> add n (negate k),
-
-mul : BigInt -> BigInt -> BigInt,
-mul = a -> b -> a > (BigInt sa ma -> b > (BigInt sb mb ->
-	let mag = magMul ma mb in
-		if (magIsZero mag) zero (BigInt (builtin.mul sa sb) mag))),
-
--- divMod d n: [n / d, n mod d], truncating, the remainder taking the sign
--- of n — the convention of the div and mod builtins.
-divMod : BigInt -> BigInt -> [BigInt, BigInt],
-divMod = d -> n -> n > (BigInt sa ma -> d > (BigInt sb mb ->
-	let
-		divided   = magDivMod ma mb,
-		quotient  = first divided,
-		remainder = second divided
-	in
-		[
-			if (magIsZero quotient) zero (BigInt (builtin.mul sa sb) quotient),
-			if (magIsZero remainder) zero (BigInt sa remainder)
-		])),
-
--- div d n, mod d n: the two halves of divMod.
-div : BigInt -> BigInt -> BigInt,
-div = d -> divMod d *> first,
-mod : BigInt -> BigInt -> BigInt,
-mod = d -> divMod d *> second,
-
-mulSmall : Number -> BigInt -> BigInt,
-mulSmall = k -> BigInt sign mag -> if (builtin.lt 0 k)
-	(BigInt (math.negate sign) (magMulSmall (math.negate k) mag))
-	(let m = magMulSmall k mag in if (magIsZero m) zero (BigInt sign m)),
-
--- pow e b: b^e for a non-negative e, by squaring — the argument order of the
--- `pow` builtin, where `pow 2 x` is x squared.
-pow : Number -> BigInt -> BigInt,
-pow = e -> b ->
-	if (eq e 0)   one
-	< if (even e) (let half = pow (builtin.div 2 e) b in mul half half)
-	< mul b (pow (pred e) b),
-
--- powMod m e b: b^e mod m, for a non-negative exponent. Square-and-multiply
--- with a reduction at every step, so the operands stay the size of m instead of
--- growing to the size of b^e. Computing the power first and reducing afterwards
--- is the same answer and a different order of cost: 1000^1000 has 3001 digits.
-powMod : BigInt -> Number -> BigInt -> BigInt,
-powMod = m -> e -> b ->
-	if (eq e 0)   (mod m one)
-	< if (even e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
-	< mod m (mul b (powMod m (pred e) b)),
-
--- powModBig m e b: b^e mod m with the exponent itself an arbitrary-precision
--- integer. `powMod` takes a plain number, which caps the exponent at 2^53 —
--- and that is exactly where the interesting uses start: an RSA private exponent
--- is the size of the modulus, and passing it as a number makes `pred e` a no-op
--- and the recursion endless. This walks the exponent's bits instead, most
--- significant first, squaring at each step and multiplying where the bit is set.
-powModBig : BigInt -> BigInt -> BigInt -> BigInt,
-powModBig = m -> e -> b ->
-	let
-		mag = magnitude e,
-		rec = i -> acc -> if (builtin.lt 0 i)
-			acc
-			(let squared = mod m (mul acc acc) in
-				rec (pred i) (if (eq 1 (magTestBit i mag))
-					(mod m (mul squared b))
-					squared))
-	in
-		if (isZero e) (mod m one) (rec (pred (magBitLength mag)) one),
-
--- Threshold-first predicates, matching the lt/lte/gt/gte builtins: the
--- reference value comes first and the value under test last, so
--- `n > lt limit` reads as "is n less than limit". order is deliberately
--- *not* of this shape — a three-way result is not a predicate, and it answers
--- "how does a compare to b" in the usual order.
-lt : BigInt -> BigInt -> Bool,
-lt  = threshold -> value -> eq -1 (order value threshold),
-lte : BigInt -> BigInt -> Bool,
-lte = threshold -> value -> neq 1 (order value threshold),
-gt : BigInt -> BigInt -> Bool,
-gt  = threshold -> value -> eq 1 (order value threshold),
-gte : BigInt -> BigInt -> Bool,
-gte = threshold -> value -> neq -1 (order value threshold),
-
--- bitLength n: the number of bits of |n|, 0 for zero; O(1) in the limbs plus
--- one limb's bits.
-bitLength : BigInt -> Number,
-bitLength = n -> magBitLength (magnitude n),
-
--- toNumber: back to a plain number, losing exactness past 2^53.
-toNumber : BigInt -> Number,
-toNumber = BigInt sign mag -> builtin.mul sign
-	(mag > foldr (limb -> acc -> builtin.add limb (builtin.mul base acc)) 0),
-
--- toString: repeated division by 10^9, so nine decimal digits come out per
--- division rather than one.
-toString : BigInt -> String,
-toString = BigInt sign mag -> if (magIsZero mag) "0"
-	(let
-		-- The chunks are matched rather than taken apart with head and tail, so
-		-- nothing here assumes the list is non-empty. The empty case cannot arise —
-		-- magIsZero rules it out above — but handling it costs one line.
-		body = magToChunks mag > {
-			Empty -> "",
-			List hd rest -> flatten [
-				string hd;
-				rest > map (c -> padLeft chunkDigits (char '0') (string c)) > flatten
-			]
-		}
-	in
-		if (builtin.lt 0 sign) (prepend "-" body) body),
-
-fromString : String -> BigInt,
-fromString = {
-	Empty -> zero,
-	List c rest as s -> if (eq c (char '-'))
-		(negate (fromDigits (digitValues rest)))
-		(fromDigits (digitValues s))
-},
-
--- fromDigits ds: the non-negative integer whose decimal digits are ds, most
--- significant first; the inverse of digits
-fromDigits : List Number -> BigInt,
-fromDigits = ds -> BigInt 1 (ds
-	> foldl (acc -> d -> magAdd (magMulSmall 10 acc) (magFromNumber d)) []),
-
--- digits: the decimal digits, most significant first.
-digits : BigInt -> List Number,
-digits = n -> toString n > filter isDigit > map digitToInt,
-
--- compare a b: how b compares to a (threshold first, like core.compare, which
--- it overloads)
-compare : BigInt -> BigInt -> Ordering,
-compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }

@@ -23,7 +23,7 @@ CodeMirror.defineMode("thunky", () => {
             if (stream.match(/^--.*/)) return "comment";
             if (stream.match(/^('[^']*'|"(\\.|[^"\\])*")/)) return "string";
             if (stream.match(/^-?(0x[0-9a-fA-F]+|0b[01]+|\d+(\.\d+)?([eE][+-]?\d+)?)/)) return "number";
-            if (stream.match(/^(let|in|import|module|type|alias|as)\b/)) return "keyword";
+            if (stream.match(/^(let|in|import|module|internal|type|alias|as)\b/)) return "keyword";
 
             const word = stream.match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
             if (word) {

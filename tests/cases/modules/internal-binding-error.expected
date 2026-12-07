@@ -1,0 +1,4 @@
+tests/cases/modules/internal-binding-error.þ:3:7: bump is internal to module counter
+show (counter.bump 1)
+      ^^^^^^^
+Analyzer found 1 error

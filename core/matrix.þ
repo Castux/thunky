@@ -17,92 +17,7 @@
 -- solveInt are exact on integer matrices instead (fraction-free elimination).
 import core, list, math, maybe, vector in
 
-let
--- gaussJordan tol k m: Gauss–Jordan elimination with partial pivoting, the
--- pivots chosen among the first k columns only: the others are carried along
--- (right-hand sides, an identity to invert). Returns [pivotRows, rest,
--- pivotCols, det]:
---   pivotRows: one row per pivot, in column order, scaled to 1 at its pivot,
---     with that column eliminated from every other row;
---   rest: the rows left without a pivot, whose first k entries are all within
---     tol of zero (a non-zero entry after them is an inconsistent equation);
---   pivotCols: the pivot columns, ascending;
---   det: for a square coefficient part, its determinant, 0 when singular.
--- Each step picks the largest candidate in its column and forces the rows it
--- produces: left lazy, each entry would become a chain of one thunk per step.
-gaussJordan : Number -> Number -> Matrix -> [Matrix, Matrix, List Number, Number],
-gaussJordan = tol -> k -> m -> let
-	step = j -> done -> rest -> pivots -> d -> let
-		best = rest
-			> mapIndex (i -> r -> [i, abs (nthOr 0 j r)])
-			> foldlStrict (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
-		i = first best
-	in
-		if (or (gte k j) (isEmpty rest)) [done, rest, reverse pivots, if (isEmpty rest) d 0]
-		< if (lte tol (second best)) (step (succ j) done rest pivots d)
-		< (splitAt i rest > ([before, after] -> after > {
-				Empty -> unreachable "gaussJordan: the pivot row is in range",
-				List p tl -> let
-					pj = nthOr 0 j p,
-					pivot = p > map (fdiv pj) > replaceAt j 1 > eval,
-					eliminate = r -> let c = nthOr 0 j r in
-						if (eq 0 c) r (vector.sub (vector.scale c pivot) r),
-					done2 = done > map eliminate > append [pivot;] > eval,
-					rest2 = prepend before tl > map eliminate > eval,
-					-- bringing row i to the top is a cycle of i + 1 rows
-					d2 = builtin.mul d (if (even i) pj (math.negate pj))
-				in
-					seq d2 < seq done2 < step (succ j) done2 rest2 (List j pivots) d2
-			}))
-in
-	step 0 [] m [] 1,
-
--- particular n pivots done: the solution of reduced pivot rows (augmented by
--- one right-hand side) with every free unknown at 0
-particular : Number -> List Number -> Matrix -> Vector,
-particular = n -> pivots -> done -> let
-	byCol = zip pivots (map (lastOr 0) done)
-in
-	range 0 n > map (c -> byCol > find (p -> first p > eq c) > maybe.fold 0 second) > eval,
-
--- nullBasis n pivots done: for each free column f, the solution of the
--- homogeneous system with x_f = 1 and the other free unknowns at 0
-nullBasis : Number -> List Number -> Matrix -> List Vector,
-nullBasis = n -> pivots -> done -> let
-	byCol = zip pivots done,
-	entry = f -> c -> if (eq c f) 1
-		(byCol > find (p -> first p > eq c) > maybe.fold 0 (p -> second p > nthOr 0 f > math.negate))
-in
-	range 0 n
-	> filter (c -> not (has c pivots))
-	> map (f -> range 0 n > map (entry f))
-	> eval,
-
--- bareiss prev sign rows: the determinant of the remaining rows, prev being
--- the previous pivot, which divides every updated entry exactly
-bareiss : Number -> Number -> Matrix -> Number,
-bareiss = prev -> sign -> {
-	Empty -> builtin.mul sign prev,
-	rs -> rs > findIndex (r -> headOr 0 r > neq 0) > {
-		None -> 0,
-		Some i -> splitAt i rs > ([before, after] -> after > {
-			Empty -> unreachable "bareiss: the pivot row is in range",
-			List p tl -> p > {
-				Empty -> unreachable "bareiss: a square matrix has a column per row",
-				List pk pt -> let
-					update = {
-						Empty -> unreachable "bareiss: a square matrix has a column per row",
-						List r0 rt -> eval (zipWith (pij -> rij ->
-							div prev (builtin.sub (builtin.mul r0 pij) (builtin.mul pk rij))) pt rt)
-					}
-				in
-					bareiss pk (if (even i) sign (math.negate sign)) (prepend before tl > map update)
-			}
-		})
-	}
-}
-
-in module
+module
 
 alias Matrix = List (List Number),
 
@@ -289,3 +204,89 @@ solveInt = a -> b -> detInt a > andThen (d -> let
 in
 	if (or (eq 0 d) (not (and (eq (rows a) (length b)) (allMatch isInteger b)))) None
 		(Some (eval [map (div s) nums, div s d])))
+
+internal
+
+-- gaussJordan tol k m: Gauss–Jordan elimination with partial pivoting, the
+-- pivots chosen among the first k columns only: the others are carried along
+-- (right-hand sides, an identity to invert). Returns [pivotRows, rest,
+-- pivotCols, det]:
+--   pivotRows: one row per pivot, in column order, scaled to 1 at its pivot,
+--     with that column eliminated from every other row;
+--   rest: the rows left without a pivot, whose first k entries are all within
+--     tol of zero (a non-zero entry after them is an inconsistent equation);
+--   pivotCols: the pivot columns, ascending;
+--   det: for a square coefficient part, its determinant, 0 when singular.
+-- Each step picks the largest candidate in its column and forces the rows it
+-- produces: left lazy, each entry would become a chain of one thunk per step.
+gaussJordan : Number -> Number -> Matrix -> [Matrix, Matrix, List Number, Number],
+gaussJordan = tol -> k -> m -> let
+	step = j -> done -> rest -> pivots -> d -> let
+		best = rest
+			> mapIndex (i -> r -> [i, abs (nthOr 0 j r)])
+			> foldlStrict (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
+		i = first best
+	in
+		if (or (gte k j) (isEmpty rest)) [done, rest, reverse pivots, if (isEmpty rest) d 0]
+		< if (lte tol (second best)) (step (succ j) done rest pivots d)
+		< (splitAt i rest > ([before, after] -> after > {
+				Empty -> unreachable "gaussJordan: the pivot row is in range",
+				List p tl -> let
+					pj = nthOr 0 j p,
+					pivot = p > map (fdiv pj) > replaceAt j 1 > eval,
+					eliminate = r -> let c = nthOr 0 j r in
+						if (eq 0 c) r (vector.sub (vector.scale c pivot) r),
+					done2 = done > map eliminate > append [pivot;] > eval,
+					rest2 = prepend before tl > map eliminate > eval,
+					-- bringing row i to the top is a cycle of i + 1 rows
+					d2 = builtin.mul d (if (even i) pj (math.negate pj))
+				in
+					seq d2 < seq done2 < step (succ j) done2 rest2 (List j pivots) d2
+			}))
+in
+	step 0 [] m [] 1,
+
+-- particular n pivots done: the solution of reduced pivot rows (augmented by
+-- one right-hand side) with every free unknown at 0
+particular : Number -> List Number -> Matrix -> Vector,
+particular = n -> pivots -> done -> let
+	byCol = zip pivots (map (lastOr 0) done)
+in
+	range 0 n > map (c -> byCol > find (p -> first p > eq c) > maybe.fold 0 second) > eval,
+
+-- nullBasis n pivots done: for each free column f, the solution of the
+-- homogeneous system with x_f = 1 and the other free unknowns at 0
+nullBasis : Number -> List Number -> Matrix -> List Vector,
+nullBasis = n -> pivots -> done -> let
+	byCol = zip pivots done,
+	entry = f -> c -> if (eq c f) 1
+		(byCol > find (p -> first p > eq c) > maybe.fold 0 (p -> second p > nthOr 0 f > math.negate))
+in
+	range 0 n
+	> filter (c -> not (has c pivots))
+	> map (f -> range 0 n > map (entry f))
+	> eval,
+
+-- bareiss prev sign rows: the determinant of the remaining rows, prev being
+-- the previous pivot, which divides every updated entry exactly
+bareiss : Number -> Number -> Matrix -> Number,
+bareiss = prev -> sign -> {
+	Empty -> builtin.mul sign prev,
+	rs -> rs > findIndex (r -> headOr 0 r > neq 0) > {
+		None -> 0,
+		Some i -> splitAt i rs > ([before, after] -> after > {
+			Empty -> unreachable "bareiss: the pivot row is in range",
+			List p tl -> p > {
+				Empty -> unreachable "bareiss: a square matrix has a column per row",
+				List pk pt -> let
+					update = {
+						Empty -> unreachable "bareiss: a square matrix has a column per row",
+						List r0 rt -> eval (zipWith (pij -> rij ->
+							div prev (builtin.sub (builtin.mul r0 pij) (builtin.mul pk rij))) pt rt)
+					}
+				in
+					bareiss pk (if (even i) sign (math.negate sign)) (prepend before tl > map update)
+			}
+		})
+	}
+}

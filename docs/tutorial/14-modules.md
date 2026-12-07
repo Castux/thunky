@@ -35,7 +35,7 @@ variance = xs ->
   in mean ds
 ```
 
-Every declaration in a module is automatically **public** — there is no concept of private bindings.
+Every declaration after `module` is **public**: an importer can use it. Helpers that are not part of the interface go in an `internal` section ([below](#internal-declarations)).
 
 ---
 
@@ -175,27 +175,32 @@ Signatures are optional: `shape.þ` type-checks without them, and `thunky --dump
 
 ---
 
-## Private declarations
+## Internal declarations
 
-Helpers that are not part of a module's interface go in a `let` before `module`:
+Helpers that are not part of a module's interface go in an `internal` section after the public declarations:
 
 ```thunky-static
 -- stack.þ
-let
-  type Stack a = Stack (List a),
-  wrap = Stack
-in module
-  empty : Stack a,
-  empty = wrap [],
-  push : a -> Stack a -> Stack a,
-  push = x -> { Stack l -> wrap (List x l) },
-  toList : Stack a -> List a,
-  toList = { Stack l -> l }
+module
+
+empty : Stack a,
+empty = wrap [],
+
+push : a -> Stack a -> Stack a,
+push = x -> { Stack l -> wrap (List x l) },
+
+toList : Stack a -> List a,
+toList = { Stack l -> l }
+
+internal
+
+type Stack a = Stack (List a),
+wrap = Stack
 ```
 
-An importer sees `empty`, `push` and `toList`, and nothing of the `let`: `stack.wrap` is the error "wrap is private to module stack". The type `Stack` is private too, but the public signatures name it, so it is exported **abstract**: an importer can write `stack.Stack Number` in a signature, but cannot build a `Stack` or match on its constructor. Only `empty` and `push` make stacks, so the representation can change without breaking any importer.
+An importer sees `empty`, `push` and `toList`, and nothing of the `internal` section: `stack.wrap` is the error "wrap is internal to module stack". The type `Stack` is internal too, but the public signatures name it, so it is exported **abstract**: an importer can write `stack.Stack Number` in a signature, but cannot build a `Stack` or match on its constructor. Only `empty` and `push` make stacks, so the representation can change without breaking any importer.
 
-For values, the scoping is exactly a `let`'s: the private part cannot use the public one. A public function whose body needs a private helper calls it; a private helper cannot call back into `push`. When the interface should export a private function, it does so under another name: `stringify = compact`. Public types and their constructors are the exception: the private part sees them, so the helpers of a public data type can build and match it.
+Inside the module, the two sections are one scope: public and internal declarations use each other freely.
 
 ---
 
@@ -380,7 +385,7 @@ Output: `[[[19; 22]; [43; 50]], [[1; 3]; [2; 4]], [[1; 0]; [0; 1]]]`
 ## Summary
 
 - A module file starts with `module` and contains a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
-- Declarations after `module` are public; those in a `let … in` before it are private. A private type named by the public signatures is exported abstract.
+- Declarations after `module` are public; those after `internal` are visible only inside the module. An internal type named by the public signatures is exported abstract.
 - Import with `import name1, name2, ... in`, standard library modules included. Only the builtin module (`Bool`, `List`, `String`, the builtins) is imported implicitly.
 - Names, types and constructors are available unqualified and as `module.name` / `module.Name`.
 - The program's directory, then the current directory, are searched before the embedded stdlib.
@@ -435,7 +440,7 @@ Output: `[78.53981625, 24, 12, 5]`
 
 ### Exercise 14.2 — Module with internal helpers
 
-Write a `roman.þ` module that converts positive integers to Roman numerals. The module should export only `toRoman`; the mapping table and the conversion loop are private.
+Write a `roman.þ` module that converts positive integers to Roman numerals. The module should export only `toRoman`; the mapping table and the conversion loop are internal.
 
 <details>
 <summary>Solution</summary>
@@ -444,22 +449,26 @@ Write a `roman.þ` module that converts positive integers to Roman numerals. The
 
 ```thunky-static
 import list in
-let
-  table = [
-    [1000, "M"]; [900, "CM"]; [500, "D"]; [400, "CD"];
-    [100, "C"]; [90, "XC"]; [50, "L"]; [40, "XL"];
-    [10, "X"]; [9, "IX"]; [5, "V"]; [4, "IV"]; [1, "I"]
-  ],
-  convert = remaining -> {
-    Empty -> [],
-    List [val, sym] rest ->
-      prepend
-        (replicate (div val remaining) sym)
-        (convert (mod val remaining) rest)
-  }
-in module
-  toRoman : Number -> String,
-  toRoman = n -> convert n table > flatten
+module
+
+toRoman : Number -> String,
+toRoman = n -> convert n table > flatten
+
+internal
+
+table = [
+  [1000, "M"]; [900, "CM"]; [500, "D"]; [400, "CD"];
+  [100, "C"]; [90, "XC"]; [50, "L"]; [40, "XL"];
+  [10, "X"]; [9, "IX"]; [5, "V"]; [4, "IV"]; [1, "I"]
+],
+
+convert = remaining -> {
+  Empty -> [],
+  List [val, sym] rest ->
+    prepend
+      (replicate (div val remaining) sym)
+      (convert (mod val remaining) rest)
+}
 ```
 
 `main.þ`:
@@ -469,7 +478,7 @@ import roman in
 write (roman.toRoman 2024)    -- MMXXIV
 ```
 
-`table` and `convert` are module-level but private: `roman.table` is the error "table is private to module roman". Defining them in a `let` inside `toRoman` would hide them as well, but would rebuild the table at every call.
+`table` and `convert` are module-level but internal: `roman.table` is the error "table is internal to module roman". Defining them in a `let` inside `toRoman` would hide them as well, but would rebuild the table at every call.
 
 </details>
 

@@ -1,4 +1,0 @@
-tests/cases/modules/oneway.th:3:16: no definition for double
-	helper = x -> double x
-	              ^^^^^^
-Analyzer found 1 error

@@ -176,7 +176,7 @@ func Traverse(node Node, pre, post func(n Node)) {
 
 	case *Module:
 		TraverseList(n.Imports, pre, post)
-		traverseDecls(&n.Private, pre, post)
+		traverseDecls(&n.Internal, pre, post)
 		traverseDecls(&n.Decls, pre, post)
 
 	case *Binding:

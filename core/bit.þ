@@ -21,30 +21,7 @@
 
 import core, list, math in
 
-let
--- powerOfTwo k: 2^k, for k in [0, 32].
-powerOfTwo : Number -> Number,
-powerOfTwo = k -> pow k 2,
-
--- combine f a b: the general shape of a logical operation. It walks both
--- operands bit by bit, applying f to the two bits, and rebuilds the result as
--- it goes; it stops when both operands have run out, so the cost is the width
--- of the larger operand rather than a fixed 32 steps.
-combine : (Number -> Number -> Number) -> Number -> Number -> Number,
-combine = f -> a -> b ->
-	let go = weight -> x -> y -> if (core.and (eq x 0) (eq y 0))
-		0
-		(add
-			(mul weight (f (mod 2 x) (mod 2 y)))
-			(go (mul 2 weight) (div 2 x) (div 2 y)))
-	in
-		go 1 a b,
-
--- toHex n: eight lowercase hex digits, most significant first.
-hexDigits : List Number,
-hexDigits = "0123456789abcdef"
-
-in module
+module
 
 width : Number,
 width = 32, -- bits per word
@@ -112,3 +89,27 @@ toHex = n -> range 0 8
 	-- `and 15` is always in [0, 15] and hexDigits has sixteen entries, so the
 	-- default is unreachable; nthOr keeps the lookup total regardless.
 	> map (i -> nthOr 0 (and 15 (shiftRight (mul 4 (sub i 7)) n)) hexDigits)
+
+internal
+
+-- powerOfTwo k: 2^k, for k in [0, 32].
+powerOfTwo : Number -> Number,
+powerOfTwo = k -> pow k 2,
+
+-- combine f a b: the general shape of a logical operation. It walks both
+-- operands bit by bit, applying f to the two bits, and rebuilds the result as
+-- it goes; it stops when both operands have run out, so the cost is the width
+-- of the larger operand rather than a fixed 32 steps.
+combine : (Number -> Number -> Number) -> Number -> Number -> Number,
+combine = f -> a -> b ->
+	let go = weight -> x -> y -> if (core.and (eq x 0) (eq y 0))
+		0
+		(add
+			(mul weight (f (mod 2 x) (mod 2 y)))
+			(go (mul 2 weight) (div 2 x) (div 2 y)))
+	in
+		go 1 a b,
+
+-- toHex n: eight lowercase hex digits, most significant first.
+hexDigits : List Number,
+hexDigits = "0123456789abcdef"

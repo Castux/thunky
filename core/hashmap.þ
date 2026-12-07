@@ -6,26 +6,7 @@
 -- right subtree, so lookup and removal continue rightward past a key miss.
 import core, list, maybe in
 
-let
-type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
-
--- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
-minNode : HashMap k v -> [Number, k, v],
-minNode = {
-	Bin h k v Tip _ -> [h, k, v],
-	Bin _ _ _ left _ -> minNode left,
-	Tip -> unreachable "hashmap.minNode: empty tree" -- only called on a Bin
-},
-
--- removeMin t: tree t with its leftmost node removed
-removeMin : HashMap k v -> HashMap k v,
-removeMin = {
-	Bin _ _ _ Tip right -> right,
-	Bin h k v left right -> Bin h k v (removeMin left) right,
-	Tip -> Tip
-}
-
-in module
+module
 
 empty : HashMap k v,
 empty = Tip,
@@ -169,3 +150,23 @@ mapValues = f -> {
 -- union m1 m2: the entries of both; for a key in both, m1's value
 union : HashMap k v -> HashMap k v -> HashMap k v,
 union = m1 -> m2 -> toList m1 > foldlStrict (m -> [k, v] -> set k v m) m2
+
+internal
+
+type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
+
+-- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
+minNode : HashMap k v -> [Number, k, v],
+minNode = {
+	Bin h k v Tip _ -> [h, k, v],
+	Bin _ _ _ left _ -> minNode left,
+	Tip -> unreachable "hashmap.minNode: empty tree" -- only called on a Bin
+},
+
+-- removeMin t: tree t with its leftmost node removed
+removeMin : HashMap k v -> HashMap k v,
+removeMin = {
+	Bin _ _ _ Tip right -> right,
+	Bin h k v left right -> Bin h k v (removeMin left) right,
+	Tip -> Tip
+}

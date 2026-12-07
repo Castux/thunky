@@ -11,33 +11,7 @@
 
 import core, list, math, text, bigint in
 
-let
-type BigFloat = BigFloat BigInt Number Number,
-
--- round: bring a value back to its precision by dropping low bits of the
--- mantissa and raising the exponent to match. Truncation toward zero.
-round : BigFloat -> BigFloat,
-round = { BigFloat m e p as f ->
-	let excess = builtin.sub p (bigint.bitLength m) in
-		if (builtin.lt 1 excess)
-			f
-			(let shifted = first (bigint.divMod (bigint.pow excess (bigint.fromNumber 2)) m) in
-				BigFloat shifted (builtin.add e excess) p)
-},
-
--- Align two floats on the lower exponent, so their mantissas can be combined.
-align : BigFloat -> BigFloat -> [BigInt, BigInt, Number],
-align = BigFloat ma ea _ -> BigFloat mb eb _ ->
-	let
-		low = min ea eb,
-		lift = m -> e -> bigint.mul m (bigint.pow (builtin.sub low e) (bigint.fromNumber 2))
-	in
-		[lift ma ea, lift mb eb, low],
-
-order : BigFloat -> BigFloat -> Number,
-order = a -> b -> align a b > ([ma, mb, _] -> bigint.compare mb ma > { Less -> -1, Equal -> 0, Greater -> 1 })
-
-in module
+module
 
 -- BigFloat mantissa exponent precision means mantissa * 2^exponent, with the
 -- mantissa held to `precision` significand bits.
@@ -154,3 +128,30 @@ sqrt = value ->
 -- compare a b: how b compares to a (threshold first, like core.compare)
 compare : BigFloat -> BigFloat -> Ordering,
 compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }
+
+internal
+
+type BigFloat = BigFloat BigInt Number Number,
+
+-- round: bring a value back to its precision by dropping low bits of the
+-- mantissa and raising the exponent to match. Truncation toward zero.
+round : BigFloat -> BigFloat,
+round = { BigFloat m e p as f ->
+	let excess = builtin.sub p (bigint.bitLength m) in
+		if (builtin.lt 1 excess)
+			f
+			(let shifted = first (bigint.divMod (bigint.pow excess (bigint.fromNumber 2)) m) in
+				BigFloat shifted (builtin.add e excess) p)
+},
+
+-- Align two floats on the lower exponent, so their mantissas can be combined.
+align : BigFloat -> BigFloat -> [BigInt, BigInt, Number],
+align = BigFloat ma ea _ -> BigFloat mb eb _ ->
+	let
+		low = min ea eb,
+		lift = m -> e -> bigint.mul m (bigint.pow (builtin.sub low e) (bigint.fromNumber 2))
+	in
+		[lift ma ea, lift mb eb, low],
+
+order : BigFloat -> BigFloat -> Number,
+order = a -> b -> align a b > ([ma, mb, _] -> bigint.compare mb ma > { Less -> -1, Equal -> 0, Greater -> 1 })

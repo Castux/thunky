@@ -1,3 +1,0 @@
--- A private declaration cannot use a public one (let scoping).
-import oneway in
-show (oneway.quadruple 1)

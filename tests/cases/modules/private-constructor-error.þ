@@ -1,3 +1,0 @@
--- The constructor of an abstract type is private.
-import counter in
-show (counter.Counter 0 [])

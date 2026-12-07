@@ -9,13 +9,7 @@
 -- systems with integer solutions come out exact.
 import core, list, math, maybe, vec3 in
 
-let
--- divBy d v: v / d, a true division per component (not a product with 1/d,
--- which can round an exact quotient)
-divBy : Number -> Vec3 -> Vec3,
-divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c]
-
-in module
+module
 
 alias Mat3 = [Vec3, Vec3, Vec3],
 
@@ -102,3 +96,10 @@ in
 	> flatMap ([a, b, c] -> signed > flatMap (f -> signed > flatMap (g -> signed > map (h ->
 		[f a, g b, h c]))))
 	> filter (m -> det m > eq 1)
+
+internal
+
+-- divBy d v: v / d, a true division per component (not a product with 1/d,
+-- which can round an exact quotient)
+divBy : Number -> Vec3 -> Vec3,
+divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c]

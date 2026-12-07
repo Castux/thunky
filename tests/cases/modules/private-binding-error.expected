@@ -1,4 +1,0 @@
-tests/cases/modules/private-binding-error.þ:3:7: bump is private to module counter
-show (counter.bump 1)
-      ^^^^^^^
-Analyzer found 1 error

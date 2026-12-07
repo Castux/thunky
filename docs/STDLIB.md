@@ -24,9 +24,9 @@ The tables below list each module's **public interface**: the bindings that are
 supported and will not change shape without notice. Each binding's type is its
 signature in the module's source, where every public binding has one.
 
-A module's internals are private ([§8](LANGUAGE.md#private-declarations)): the
-helpers in the `let` before `module` (`bigint`'s limb arithmetic, `json`'s
-parser, …) cannot be imported. The container and number types (`Heap`,
+A module's internals are not importable ([§8](LANGUAGE.md#internal-declarations)):
+the helpers in its `internal` section (`bigint`'s limb arithmetic, `json`'s
+parser, …) are visible only inside it. The container and number types (`Heap`,
 `HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System`) are
 **abstract**: a program names the type in its signatures, but builds and takes
 values apart only through the functions below. The representations described
@@ -519,7 +519,7 @@ numbers, `heap.empty (flip compare)` a max-heap, `heap.empty (on compare
 first)` orders pairs by their first field. Equal elements are not kept in any
 particular order. `insert`, `pop` and `union` are O(log n); `top` is O(1).
 
-`Heap a` is abstract: a comparator and a leftist tree, private to the module.
+`Heap a` is abstract: a comparator and a leftist tree, internal to the module.
 
 | Name | Type | Description |
 |------|------|-------------|

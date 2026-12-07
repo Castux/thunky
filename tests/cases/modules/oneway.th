@@ -1,6 +1,0 @@
--- Let scoping: the private declarations do not see the public ones.
-let
-	helper = x -> double x
-in module
-	double = x -> mul 2 x,
-	quadruple = x -> helper (helper x)
