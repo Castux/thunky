@@ -25,17 +25,17 @@ We print with `list.join` and `write` rather than `show`, because `show` renders
 
 ## Step 2: classifying a token
 
-Each token is either a number to push or an operator to apply. `text.isDigit` classifies a single code point; `list.allMatch` lifts it to the whole token:
+Each token is either a number to push or an operator to apply. `text.isDigit` classifies a single code point; `list.all` lifts it to the whole token:
 
 ```
 import list, text in
-let isNumber = tok -> allMatch text.isDigit tok in
+let isNumber = tok -> all text.isDigit tok in
   show (list.split " " "3 4 + 2 *" > map isNumber)
 ```
 
 Output: `[True; True; False; True; False]`.
 
-Note what `allMatch` does on the *empty* string: it returns `True`, because vacuously every character of nothing is a digit. So the empty token classifies as a number. Hold that thought — it comes back to bite us at the end of this section.
+Note what `all` does on the *empty* string: it returns `True`, because vacuously every character of nothing is a digit. So the empty token classifies as a number. Hold that thought — it comes back to bite us at the end of this section.
 
 ---
 
@@ -96,16 +96,16 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack)
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack)
 in
   show (foldl step [] (list.split " " "3 4 + 2 *"))
 ```
 
 Output: `[14]`
 
-The step function branches on the classification with `if`: a number token is pushed, anything else is applied as an operator. `number` converts a token the way `operator` looks one up: `text.toNumber` returns a `Maybe`, and `orAbort` refuses what is not a number. The two branches are lazy arguments of an ordinary function, so only the chosen one is evaluated.
+The step function branches on the classification with `if`: a number token is pushed, anything else is applied as an operator. `number` converts a token the way `operator` looks one up: `text.parseNumber` returns a `Maybe`, and `orAbort` refuses what is not a number. The two branches are lazy arguments of an ordinary function, so only the chosen one is evaluated.
 
 Note the argument order: `step = stack -> tok -> …`, accumulator first. That is the order `foldl` calls it in.
 
@@ -122,9 +122,9 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
 in show [rpn "3 4 +", rpn "3 4 + 2 *", rpn "10 2 -", rpn "20 4 /"]
 ```
@@ -148,9 +148,9 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack)
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack)
 in
   show (scanl step [] (list.split " " "3 4 + 2 *"))
 ```
@@ -174,11 +174,11 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
-in show [allMatch text.isDigit "", text.toNumber "", list.split " " "3  4 +"]
+in show [all text.isDigit "", text.parseNumber "", list.split " " "3  4 +"]
 ```
 
 Output: `[True, None, [[51]; []; [52]; [43]]]` — and `rpn "3  4 +"` stops with `not a number: ` (the empty token).
@@ -196,9 +196,9 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack),
   tokens = s -> s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)),
   rpn    = s -> s > tokens > foldl step [] > head > maybe.orAbort "empty expression"
 in show [rpn "3  4 +", rpn "  10 2 -  ", rpn "3 4 + 2 *"]
@@ -274,9 +274,9 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack),
   rpn   = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression",
   lines = stdin > list.split [text.lf] > filter (l -> gt 0 (length l))
 in
@@ -314,7 +314,7 @@ operators : List [String, Number -> Number -> Number],
 operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
 
 isNumber : String -> Bool,
-isNumber = tok -> allMatch text.isDigit tok,
+isNumber = tok -> all text.isDigit tok,
 
 apply! : String -> Stack -> Stack,
 apply! = tok -> {!
@@ -323,7 +323,7 @@ apply! = tok -> {!
 
 step! : Stack -> String -> Stack,
 step! = stack -> tok ->
-  if (isNumber tok) (List (text.toNumber! tok) stack) (apply! tok stack),
+  if (isNumber tok) (List (text.parseNumber! tok) stack) (apply! tok stack),
 
 evalLine! : String -> Number,
 evalLine! = line -> line > list.split " " > foldl step! [] > head!
@@ -355,7 +355,7 @@ Five things about this split are worth noting.
 
 **The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers.
 
-**The `!` says the module can fail.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` leaves a stack underflow unhandled, and an unknown operator too (through `maybe.value!`), `step!` calls it and `text.toNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
+**The `!` says the module can fail.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` leaves a stack underflow unhandled, and an unknown operator too (through `maybe.value!`), `step!` calls it and `text.parseNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
 
 **The entry point is named `evalLine!`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
 
@@ -377,7 +377,7 @@ The **`examples/`** directory in the repository holds programs written to be rea
 
 - **`examples/streams.þ`** — infinite lists as an everyday tool. A lazy prime sieve, self-referential `fibonacci` and `hamming` (the latter defined as the merge of its own multiples), Pascal's triangle and look-and-say via `iterate`, Newton's method as a stream terminated by a separate `within` predicate, and the Collatz record-holders as an infinite filter over an infinite map. The clearest demonstration that laziness plus memoization make self-reference an *efficient* construction, not just a legal one (Chapters 9 and 10).
 
-- **`examples/wordfreq.þ`** — a word-frequency report over `stdin`, with a bar chart. Shows the input as what it is — a lazy list of code points that ordinary list functions consume — and refines the strictness lesson of `random-chisquare.þ`: `foldlStrict` forces the accumulator's spine, and a single `seq` on the count just updated forces the value, without the O(size of map) cost of forcing the entire map at every step.
+- **`examples/wordfreq.þ`** — a word-frequency report over `stdin`, with a bar chart. Shows the input as what it is — a lazy list of code points that ordinary list functions consume — and refines the strictness lesson of `random-chisquare.þ`: `foldl` forces the accumulator's spine, and a single `seq` on the count just updated forces the value, without the O(size of map) cost of forcing the entire map at every step.
 
 - **`examples/dijkstra.þ`** — shortest paths with a purely functional priority queue. No mutable distance array and no decrease-key: stale entries are simply re-inserted and skipped when they surface. The settled nodes are produced as a lazy list in distance order, so `find` over it stops the search as soon as the target is reached.
 
@@ -391,7 +391,7 @@ The **`examples/`** directory in the repository holds programs written to be rea
 
 - **`examples/sudoku.þ`** — constraint propagation. A board is a `hashmap` from cell index to value, peer lists are precomputed once at startup, and the search is a lazy list of solutions produced by `flatten`-ing recursive branches — so asking for the first solution never explores the rest of the tree.
 
-- **`examples/random-chisquare.þ`** — a written-up case study in strictness. It tallies a million pseudorandom values into bins and explains, in comments, exactly why `foldlStrict` plus an `eval` inside the step function is required and why plain `foldl` falls over: the accumulator chain and the unforced counts inside the map are two separate space leaks. Read it alongside Chapter 11.
+- **`examples/random-chisquare.þ`** — a written-up case study in strictness. It tallies a million pseudorandom values into bins and explains, in comments, exactly why `foldl` plus an `eval` inside the step function is required and why plain `foldl` falls over: the accumulator chain and the unforced counts inside the map are two separate space leaks. Read it alongside Chapter 11.
 
 - **`examples/core_tests.þ`** — the compiler's own regression suite, written in Thunky. Useful as a broad usage catalogue for the standard library.
 
@@ -431,9 +431,9 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
-    if (allMatch text.isDigit tok) (List (number tok) stack) (apply tok stack),
+    if (all text.isDigit tok) (List (number tok) stack) (apply tok stack),
   rpn = s -> s > list.split " " > foldl step [] > head > maybe.orAbort "empty expression"
 in
   show [rpn "2 10 ^", rpn "17 5 %", rpn "3 4 + 2 ^", rpn "2 3 ^ 5 %"]
@@ -459,7 +459,7 @@ An expression is well formed when every token is a number or a known operator, a
 ```
 import core, list, maybe, text in
 let
-  isNumber = tok -> allMatch text.isDigit tok,
+  isNumber = tok -> all text.isDigit tok,
   known    = tok -> or (isNumber tok) (maybe.isSome (lookup tok operators)),
 
   operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
@@ -468,14 +468,14 @@ let
     List b (List a rest) -> List (operator tok a b) rest,
     _ -> abort "stack underflow"
   },
-  number = tok -> text.toNumber tok > maybe.orAbort (prepend "not a number: " tok),
+  number = tok -> text.parseNumber tok > maybe.orAbort (prepend "not a number: " tok),
   step = stack -> tok ->
     if (isNumber tok) (List (number tok) stack) (apply tok stack),
 
   valid = toks ->
     let depths = scanl (d -> tok -> if (isNumber tok) (add 1 d) (sub 1 d)) 0 toks in
-      and (allMatch known toks)
-        (and (drop 1 depths > allMatch (gte 1)) (equal (Some 1) (last depths))),
+      and (all known toks)
+        (and (drop 1 depths > all (gte 1)) (equal (Some 1) (last depths))),
 
   rpnSafe = s ->
     let toks = s > list.splitWith text.isSpace > filter (t -> gt 0 (length t)) in
@@ -502,7 +502,7 @@ You are given sales records as `"region,amount"` strings. Total the amounts per 
 ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"]
 ```
 
-Use `hashmap` for the tally and `foldlStrict` for the fold, as Chapter 11 recommends for accumulator loops.
+Use `hashmap` for the tally and `foldl` for the fold, as Chapter 11 recommends for accumulator loops.
 
 <details>
 <summary>Solution</summary>
@@ -513,13 +513,13 @@ let
   rows = ["north,120"; "south,80"; "north,45"; "east,200"; "south,15"; "east,30"],
 
   parse = row -> list.split "," row > {
-    [r; a] -> [r, text.toNumber a > maybe.orAbort (prepend "bad amount: " row)],
+    [r; a] -> [r, text.parseNumber a > maybe.orAbort (prepend "bad amount: " row)],
     _ -> abort (prepend "bad record: " row)
   },
 
   totals = rows
     > map parse
-    > foldlStrict (m -> [r, a] -> eval (hashmap.updateOr r (add a) a m)) hashmap.empty,
+    > foldl (m -> [r, a] -> eval (hashmap.updateOr r (add a) a m)) hashmap.empty,
 
   line = [r, t] -> flatten [
     list.padRight 8 text.space r;
@@ -539,7 +539,7 @@ north     165
 south      95
 ```
 
-Watch the two shapes. `parse` matches the *list* `list.split` returns with the list pattern `[r; a]` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.toList` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does: it is refused with `abort`, and so is an amount that `text.toNumber` cannot read.
+Watch the two shapes. `parse` matches the *list* `list.split` returns with the list pattern `[r; a]` (exactly two fields), then builds the *tuple* `[r, a]`; `line` destructures the tuple `hashmap.toList` hands back with `[r, t]`. A list pattern on a tuple, or a tuple pattern on a list, does not compile (Chapter 4); and since a split can produce any number of fields, the match has to say what a malformed record does: it is refused with `abort`, and so is an amount that `text.parseNumber` cannot read.
 
 `hashmap.updateOr r (add a) a m` adds `a` to the running total for `r`, or inserts `a` if this is the first record for that region. The `eval` inside the step function forces the accumulated total, not just the map spine — without it you build a chain of unforced `add` thunks, which is the leak `examples/random-chisquare.þ` documents at length.
 
@@ -558,7 +558,7 @@ Write a filter that reads text on standard input and prints the three most frequ
 import core, list, text, hashmap in
 let
   words  = stdin > list.splitWith text.isSpace > filter (w -> gt 0 (length w)),
-  counts = words > foldlStrict (m -> w -> eval (hashmap.updateOr w (add 1) 1 m)) hashmap.empty,
+  counts = words > foldl (m -> w -> eval (hashmap.updateOr w (add 1) 1 m)) hashmap.empty,
   report = counts > hashmap.toList > sortBy (flip (on compare second)) > take 3
              > map ([w, n] -> flatten [w; ": "; string n])
 in report > map write > eval

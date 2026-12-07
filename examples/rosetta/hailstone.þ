@@ -5,7 +5,7 @@
 import core, list, math, text in
 
 let
-	next = n -> if (even n) (div 2 n) (succ (mul 3 n)),
+	next = n -> if (isEven n) (div 2 n) (succ (mul 3 n)),
 
 	hailstone = n -> append [1] (takeWhile (neq 1) (iterate next n)),
 

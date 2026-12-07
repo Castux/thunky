@@ -35,7 +35,7 @@ let
 	rightOf = a -> b -> eq a (succ b),
 	nextTo  = a -> b -> eq 1 (abs (sub a b)),
 
-	guardAll = conditions -> results -> if (andList conditions) results [],
+	guardAll = conditions -> results -> if (all id conditions) results [],
 
 	solutions =
 		arrangements > flatMap ([red, green, ivory, yellow, blue] ->

@@ -11,8 +11,8 @@
 --
 -- Chunked into 175 passes of 4000 so no single fold forces a pathologically
 -- deep thunk; the work, not the depth, is what scales.
-import core, list, math in
+import list, math in
 let
-  pass = seed -> range 1 4000 > map (mul 3) > filter even > sum
+  pass = seed -> range 1 4000 > map (mul 3) > filter isEven > sum
 in
 range 1 175 > map pass > sum > show

@@ -12,7 +12,7 @@ import list, text in
 let window = 13 in
 	stdin
 	> filter isDigit
-	> map digitToInt
+	> map digitValue
 	> tails
 	> map (take window)
 	> filter (w -> eq window (length w))

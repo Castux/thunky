@@ -22,4 +22,4 @@ let
 			}
 	}
 in
-	choose 999999 (rangeIncl 0 9) > map intToDigit > write
+	choose 999999 (rangeIncl 0 9) > map digitChar > write

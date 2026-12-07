@@ -8,7 +8,6 @@
 -- depth (~n), so no deep-thunk forcing.
 --
 -- A common, well-known algorithm; also a clean apples-to-apples dispatch test.
-import core, math in
 let fib = {
   0 -> 0,
   1 -> 1,

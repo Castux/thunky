@@ -177,7 +177,7 @@ import list, text in
     > list.take 200
     > list.split [text.lf]
     > list.take 3
-    > list.map text.stringToUpper
+    > list.map text.uppercase
     > list.map write
     > eval
 ```
@@ -228,14 +228,21 @@ import list in
 
 This doesn't terminate: `foldl` on an infinite list never reaches the end to return the accumulator.
 
-On large *finite* lists a subtler problem arises. `foldl add 0` does not add as it goes — it builds a chain of a million unevaluated `add` thunks and only collapses it at the very end, so the whole chain is live at once. The fix is `list.foldlStrict`, which forces the accumulator at each step (using `seq`, see the reference) and so runs in constant depth and live space:
+On large *finite* lists a subtler problem arises with a left fold written the obvious way:
+
+```
+let lazyFoldl = f -> acc -> { Empty -> acc, List h t -> lazyFoldl f (f acc h) t } in
+  lazyFoldl add 0 [1; 2; 3] > show    -- 6
+```
+
+`lazyFoldl add 0` does not add as it goes — `f acc h` is passed on unevaluated, so it builds a chain of unevaluated `add` thunks and only collapses it at the very end, with the whole chain live at once. The library's `list.foldl` forces the accumulator at each step (using `seq`, see the reference) and so runs in constant depth and live space:
 
 ```
 import list in
-  list.range 0 200000 > list.foldlStrict add 0 > show    -- 19999900000
+  list.range 0 200000 > list.foldl add 0 > show    -- 19999900000
 ```
 
-As a rule: use `foldr` for building a list (it works on infinite lists when the combining function is lazy), `foldlStrict` for reducing a long list to a single strict value, and plain `foldl` only for short lists.
+As a rule: use `foldr` for building a list (it works on infinite lists when the combining function is lazy) and `foldl` for reducing a list to a single value.
 
 ---
 
@@ -428,7 +435,7 @@ In Exercise 7.3 you wrote `collatz` as a recursive function. Rewrite it as a laz
 ```
 import core, list, math in
 let
-  collatzStep   = n -> if (math.even n) (div 2 n) (add 1 (mul 3 n)),
+  collatzStep   = n -> if (math.isEven n) (div 2 n) (add 1 (mul 3 n)),
   collatzStream = n -> list.iterate collatzStep n > list.takeWhile (gt 1)
 in
   collatzStream 27 > show
@@ -439,7 +446,7 @@ in
 ```
 import core, list, math in
 let
-  collatzStep   = n -> if (math.even n) (div 2 n) (add 1 (mul 3 n)),
+  collatzStep   = n -> if (math.isEven n) (div 2 n) (add 1 (mul 3 n)),
   collatzStream = n -> list.iterate collatzStep n > list.takeWhile (gt 1) > list.append [1]
 in
   collatzStream 27 > show
@@ -485,7 +492,7 @@ The lazy version is vastly faster because each Fibonacci number is computed exac
 
 ### Exercise 10.8 — Strict folds
 
-Sum `list.range 0 200000` two ways: with `list.foldl add 0` and with `list.foldlStrict add 0`. Both print the same number. Time them, and explain the difference — then say what you expect to happen as the list grows to millions of elements.
+Sum `list.range 0 200000` two ways: with `list.foldl add 0`, and with a left fold written without `seq`, `lazyFoldl = f -> acc -> { Empty -> acc, List h t -> lazyFoldl f (f acc h) t }`. Both print the same number. Time them, and explain the difference — then say what you expect to happen as the list grows to millions of elements.
 
 <details>
 <summary>Solution</summary>
@@ -499,14 +506,15 @@ Output: `19999900000`
 
 ```
 import list in
-  list.range 0 200000 > list.foldlStrict add 0 > show
+let lazyFoldl = f -> acc -> { Empty -> acc, List h t -> lazyFoldl f (f acc h) t } in
+  list.range 0 200000 > lazyFoldl add 0 > show
 ```
 
 Output: `19999900000`
 
-`foldl add 0` never adds anything while it walks the list. It returns `add (add (add 0 0) 1) 2 …` — a chain of 200000 nested thunks — and only `show` at the very end collapses it. Every link in that chain is live at once, so the cost is not just time but memory and evaluation depth. `foldlStrict` forces the accumulator at each step (with `seq`), so exactly one number is live at any moment.
+`lazyFoldl add 0` never adds anything while it walks the list. It returns `add (add (add 0 0) 1) 2 …` — a chain of 200000 nested thunks — and only `show` at the very end collapses it. Every link in that chain is live at once, so the cost is not just time but memory and evaluation depth. `list.foldl` forces the accumulator at each step (with `seq`), so exactly one number is live at any moment.
 
-The gap widens rather than staying a constant factor: the thunk chain that `foldl` builds grows with the list, and the machine spends progressively more of its time managing it. At five million elements `foldlStrict` still finishes while `foldl` does not finish at all. Reach for `foldlStrict` whenever a left fold reduces a long list to a single strict value.
+The gap widens rather than staying a constant factor: the thunk chain grows with the list, and the machine spends progressively more of its time managing it. At five million elements `list.foldl` still finishes while `lazyFoldl` does not finish at all.
 
 Chapter 11 measures this properly and covers the rest of the strictness story.
 

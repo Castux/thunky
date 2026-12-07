@@ -22,7 +22,7 @@
 -- use is resolved by type. The container modules are still used qualified
 -- below, which says at a glance which one is meant.
 
-import core, list, maybe, heap, table, math, comb, text in
+import core, list, maybe, heap, math, comb, text, hashmap in
 
 let
 	-- Output helpers. `string` is the pure counterpart of `show`: it returns the
@@ -92,21 +92,21 @@ let
 	-- Composition builds the function first and applies it later; the pipe
 	-- threads a value through the same steps. Both read left to right.
 
-	sumOfEvenSquares = filter even *> map (pow 2) *> sum,
+	sumOfEvenSquares = filter isEven *> map (pow 2) *> sum,
 
 	-- 9. A worked example ---------------------------------------------------
 	--
 	-- Run-length encoding: group equal neighbours, describe each run.
 
-	encodeRuns = groupBy equal *> mapFilter (run -> head run > maybe.fmap (h -> [h, length run])),
+	encodeRuns = groupBy equal *> mapFilter (run -> head run > maybe.map (h -> [h, length run])),
 	decodeRuns = flatMap ([value, n] -> replicate n value),
 
 	sample = "aaabccddddbbb",
 
-	inventory = table.empty
-		> table.set "apples" 12
-		> table.set "pears" 3
-		> table.set "apples" 20      -- upsert: the later value wins
+	inventory = hashmap.empty
+		> hashmap.set "apples" 12
+		> hashmap.set "pears" 3
+		> hashmap.set "apples" 20      -- upsert: the later value wins
 
 in
 
@@ -152,10 +152,10 @@ let report = [
 	line "[1, 'ab'] (mixed)"  [1, "ab"];
 
 	head_ "-- 7. strings";
-	row  "stringToUpper"      (stringToUpper "hello");
+	row  "stringToUpper"      (uppercase "hello");
 	row  "join"               (join ", " ["one"; "two"; "three"]);
 	row  "split"              (split "," "a,b,c" > join " | ");
-	line "toNumber"         (toNumber "-1234");
+	line "toNumber"         (parseNumber "-1234");
 	line "'hi' is a list"     "hi";
 	row  "padLeft"            (flatten [padLeft 8 (char '.') "42"; "|"]);
 
@@ -172,10 +172,10 @@ let report = [
 	line "heap, largest first" (heap.fromList (flip compare) [3; 1; 4; 1; 5] > heap.toList);
 	line "find (lt 3) : Some" (find (lt 3) [5; 1; 2]);
 	line "find (lt 0) : None" (find (lt 0) [5; 1; 2]);
-	line "maybe.withDefault"  (find (lt 0) [5; 1; 2] > maybe.withDefault 0);
-	line "table.get apples"   (table.get "apples" inventory);
-	line "table.get plums"    (table.get "plums" inventory);
-	row  "table.keys"         (table.keys inventory > join ", ");
+	line "maybe.withDefault"  (find (lt 0) [5; 1; 2] > maybe.valueOr 0);
+	line "hashmap.get apples"   (hashmap.get "apples" inventory);
+	line "hashmap.get plums"    (hashmap.get "plums" inventory);
+	row  "hashmap.keys"         (hashmap.keys inventory > join ", ");
 
 	head_ "-- 9. run-length encoding";
 	row  "input"              sample;

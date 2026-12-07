@@ -41,7 +41,7 @@ let
 		_ -> abort "a box is three coordinates"
 	},
 
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 	boxes = stdin > lines > map (split "," *> map number *> position),
 
 	-- the tree grows from the first box

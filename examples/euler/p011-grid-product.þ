@@ -11,7 +11,7 @@
 import core, list, maybe, math, text, hashmap in
 
 let
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 
 	rows = stdin
 		> split [lf]

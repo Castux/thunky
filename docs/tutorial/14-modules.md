@@ -491,7 +491,7 @@ Write `listx.þ`, a module that imports `math` and adds four functions the stand
 - `sumSquares xs` — the sum of the squares of `xs`.
 - `average xs` — the arithmetic mean.
 - `chunk n xs` — split `xs` into consecutive lists of at most `n` elements.
-- `evens xs` — the even elements of `xs` (use `math.even`).
+- `evens xs` — the even elements of `xs` (use `math.isEven`).
 
 Then write a program that uses them. Start with this one, which looks reasonable but does not compile — read the diagnostic and fix it:
 
@@ -518,7 +518,7 @@ chunk      = n -> {
   Empty -> [],
   xs -> List (take n xs) (chunk n (drop n xs))
 },
-evens      = filter math.even
+evens      = filter math.isEven
 ```
 
 The program above fails, and it is worth seeing exactly how:

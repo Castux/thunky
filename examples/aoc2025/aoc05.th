@@ -19,7 +19,7 @@ let
 	-- the two halves of the database, split at the blank line
 	database = stdin > lines > span (isEmpty *> not),
 
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 
 	bounds = {
 		[a; b] -> [a, b],
@@ -48,6 +48,6 @@ let
 in
 
 show [
-	onHand > count (id -> fresh > anyMatch (holds id));
+	onHand > count (id -> fresh > any (holds id));
 	fresh > map width > sum
 ]

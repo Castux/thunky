@@ -44,7 +44,7 @@ top! = top *> value!,
 
 -- pop h: Some heap without its first element, or None if h is empty
 pop : Heap a -> Maybe (Heap a),
-pop = h -> uncons h > fmap second,
+pop = h -> uncons h > map second,
 
 -- pop! h: h without its first element; fails on an empty heap
 pop! : Heap a -> Heap a,
@@ -58,9 +58,10 @@ uncons = {
 	Heap cmp (Node _ x left right) -> Some [x, Heap cmp (merge cmp left right)]
 },
 
--- union h1 h2: the elements of both, ordered by h1's comparator
+-- union other h: the elements of both, ordered by h's comparator, so that
+-- `h > union other` keeps h's order
 union : Heap a -> Heap a -> Heap a,
-union = h1 -> h2 -> [h1, h2] > { [Heap cmp a, Heap _ b] -> Heap cmp (merge cmp a b) }
+union = other -> h -> [other, h] > { [Heap _ a, Heap cmp b] -> Heap cmp (merge cmp b a) }
 
 internal
 

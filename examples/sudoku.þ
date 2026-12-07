@@ -80,7 +80,7 @@ let
 	-- 0 marks an empty cell in the literal above, and nowhere else.
 	givens      = puzzle > map { 0 -> None, n -> Some n },
 	indexed     = zip (rangeIncl 0 80) givens,
-	initBoard   = indexed > mapFilter ([i, cell] -> maybe.fmap (pair i) cell) > hashmap.fromList,
+	initBoard   = indexed > mapFilter ([i, cell] -> maybe.map (pair i) cell) > hashmap.fromList,
 	initEmpties = indexed > filter (second *> isNone) > map first
 in
 

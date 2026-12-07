@@ -16,8 +16,8 @@ isNone = {
 	Some _ -> False
 },
 
-fmap : (a -> b) -> Maybe a -> Maybe b,
-fmap = f -> {
+map : (a -> b) -> Maybe a -> Maybe b,
+map = f -> {
 	None -> None,
 	Some x -> Some (f x)
 },
@@ -41,8 +41,8 @@ orAbort : String -> Maybe a -> a,
 orAbort = message -> { Some x -> x, None -> abort message },
 
 -- withDefault def m: the value in Some x, or def for None
-withDefault : a -> Maybe a -> a,
-withDefault = def -> {
+valueOr : a -> Maybe a -> a,
+valueOr = def -> {
 	None -> def,
 	Some x -> x
 },
@@ -75,14 +75,11 @@ fold = def -> f -> {
 toList : Maybe a -> List a,
 toList = { None -> [], Some x -> [x] },
 
--- fromList l: Some first element of l, or None if it is empty
-fromList : List a -> Maybe a,
-fromList = { Empty -> None, List x _ -> Some x },
 
 -- cat ms: the values of the Somes in ms, in order
-cat : List (Maybe a) -> List a,
-cat = {
+somes : List (Maybe a) -> List a,
+somes = {
 	Empty -> [],
-	List None rest -> cat rest,
-	List (Some x) rest -> List x (cat rest)
+	List None rest -> somes rest,
+	List (Some x) rest -> List x (somes rest)
 }

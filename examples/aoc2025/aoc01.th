@@ -16,7 +16,7 @@ import core, list, maybe, text, math in
 let
 	toOffset = {
 		List direction steps -> steps
-			> toNumber > orAbort (prepend "not a number of steps: " steps)
+			> parseNumber > orAbort (prepend "not a number of steps: " steps)
 			> if (eq direction (char 'L')) negate id,
 		Empty -> abort "an empty line is not a turn"
 	},

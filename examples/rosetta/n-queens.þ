@@ -16,7 +16,7 @@ let
 		> mapIndex (i -> c -> and
 			(neq c column)
 			(neq (abs (sub c column)) (succ i)))
-		> andList,
+		> all id,
 
 	extend = placed -> rangeIncl 1 size
 		> filter (column -> safe column placed)

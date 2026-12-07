@@ -22,7 +22,7 @@ singleton = x -> Set (hashmap.singleton x True),
 
 -- fromList l: the distinct elements of the finite list l
 fromList : List a -> Set a,
-fromList = foldlStrict (s -> x -> insert x s) empty,
+fromList = foldl (s -> x -> insert x s) empty,
 
 -- toList s: the elements of s, in hash order
 toList : Set a -> List a,
@@ -50,19 +50,25 @@ remove = x -> { Set m -> Set (hashmap.remove x m) },
 
 -- union a b: the elements of a or b
 union : Set a -> Set a -> Set a,
-union = a -> b -> toList b > foldlStrict (s -> x -> insert x s) a,
+union = a -> b -> toList b > foldl (s -> x -> insert x s) a,
 
 -- intersection a b: the elements of both a and b
 intersection : Set a -> Set a -> Set a,
-intersection = a -> b -> toList a > filter (x -> has x b) > fromList,
+intersection = a -> b -> toList a > list.filter (x -> has x b) > fromList,
 
--- difference a b: the elements of a that are not in b
+-- difference x s: the elements of s that are not in x, so that
+-- `s > difference x` reads "s without x"
 difference : Set a -> Set a -> Set a,
-difference = a -> b -> toList a > filter (x -> has x b > not) > fromList,
+difference = x -> s -> toList s > list.filter (e -> has e x > not) > fromList,
 
--- isSubset a b: True if every element of a is in b
-isSubset : Set a -> Set a -> Bool,
-isSubset = a -> b -> toList a > allMatch (x -> has x b)
+-- isSubsetOf b a: True if every element of a is in b, so that
+-- `a > isSubsetOf b` reads "a is a subset of b"
+isSubsetOf : Set a -> Set a -> Bool,
+isSubsetOf = b -> a -> toList a > all (e -> has e b),
+
+-- filter p s: the elements of s satisfying p
+filter : (a -> Bool) -> Set a -> Set a,
+filter = p -> s -> toList s > list.filter p > fromList
 
 internal
 

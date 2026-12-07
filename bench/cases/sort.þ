@@ -9,7 +9,7 @@
 --
 -- A common, useful algorithm on real-ish data. The LCG keeps the input
 -- reproducible; `sum` forces the whole sorted spine.
-import core, list, math in
+import list in
 let
   randomNext = n -> mul 1664525 n > add 1013904223 > mod 100000,
   data       = iterate randomNext 1 > take 9000

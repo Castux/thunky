@@ -61,7 +61,7 @@ lookupIn : Env -> String -> Value,
 lookupIn = env -> name -> env > { Env locals table ->
 	locals > find ([bound, _] -> equal bound name) > {
 		Some [_, item] -> item,
-		None -> hashmap.get name table > withDefault (abort (prepend "unbound name " name))
+		None -> hashmap.get name table > valueOr (abort (prepend "unbound name " name))
 	}
 },
 

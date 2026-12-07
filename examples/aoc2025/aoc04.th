@@ -30,7 +30,7 @@ let
 
 	-- l lined up with itself shifted one step each way, combined by f, with pad
 	-- standing in for the elements that fall off either end
-	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (initCell l)) l (append [pad] (drop 1 l)),
+	blur = pad -> f -> l -> zipWith3 f (prepend [pad] (dropLast l)) l (append [pad] (drop 1 l)),
 
 	sum3 = a -> b -> c -> add a (add b c),
 

@@ -26,8 +26,8 @@ let
 		JObject pairs -> pairs > map (second *> total) > sum,
 		_ -> 0 },
 
-	name = json.path [Key "name"] value > andThen json.asString > withDefault "?",
-	third = json.path [Key "modules"; Index 2] value > andThen json.asString > withDefault "?",
+	name = json.path [Key "name"] value > andThen json.asString > valueOr "?",
+	third = json.path [Key "modules"; Index 2] value > andThen json.asString > valueOr "?",
 
 	-- Building a document and printing it.
 	built = JObject [

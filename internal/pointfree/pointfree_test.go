@@ -55,7 +55,7 @@ var cases = []struct {
 	{"x -> [x, x, x]", "x -> [x, x, x]", []string{"1"}},
 	{"x -> {0 -> x, n -> n}", "flip { 0 -> id, n -> const n }", []string{"7 0", "7 3"}},
 	{"xs -> map (add 1) (map (mul 2) xs)", "map (mul 2 *> add 1)", []string{"[1; 2; 3]"}},
-	{"f -> xs -> filter (x -> not (f x)) xs", "compose not *> filter", []string{"even [1; 2; 3; 4]"}},
+	{"f -> xs -> filter (x -> not (f x)) xs", "compose not *> filter", []string{"isEven [1; 2; 3; 4]"}},
 	{"n -> let y = mul n n in add y y", "dup mul *> dup add", []string{"3"}},
 	{"n -> let y = mul n 2 in add y 1", "mul 2 *> add 1", []string{"3"}},
 	{"let fact = {1 -> 1, n -> mul n (fact (sub 1 n))} in fact",

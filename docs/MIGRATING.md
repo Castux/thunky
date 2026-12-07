@@ -77,15 +77,15 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   a stable merge sort; new `sortOn`, `maximumBy`, `minimumBy`, `size`.
   `contains` is `has`.
   `splitEqual` is `chunksOf`. `intercalate` is now `join`. The sublist functions moved here from
-  `text`: `join`, `split`, `splitOne`, `startsWith`, `endsWith`, `containsSub` (now `hasSub`),
-  `replaceSub`, `replaceAllSub`, `splitWith`, `splitOneWith`,
-  `replaceOneWith`, `replaceAllWith`, `padLeft`, `padRight` (`text.split` →
+  `text`: `join`, `split`, `splitOne`, `hasPrefix`, `hasSuffix`, `containsSub` (now `hasInfix`),
+  `replaceOne`, `replace`, `splitWith`, `splitOneWith`,
+  `replaceOneWith`, `replaceWith`, `padLeft`, `padRight` (`text.split` →
   `list.split`). `splitOne` returns `Maybe [before, after]` instead of a
   one- or two-element list. New: `stripPrefix`.
 - `maybe`: declares `type Maybe a = None | Some a`; `some`, `none` and
   `isMaybe` are gone; `andThen` requires its function to return a `Maybe`.
-  `default` is `withDefault`, `mapDefault` is `fold`, `value` is `value!`; new
-  `toList`, `fromList`, `cat`.
+  `default` is `valueOr`, `mapDefault` is `fold`, `value` is `value!`; new
+  `toList`, `somes`.
 - `result` (new): `type Result a e = Ok a | Err e`.
 - `heap`: carries its comparator, an `Ordering` one: `heap.empty compare` is a
   min-heap, `heap.empty (flip compare)` a max-heap; `insert x h`, `pop h`,
@@ -105,13 +105,12 @@ is accepted (`[a;]`). Commas build tuples of two fields or more.
   `List Step` with `type Step = Key String | Index Number`. `parse` returns a
   `Result Json String` with the offset and reason of an error; `parse!`
   fails on them. `typeOf` is gone.
-- `table`: `type Table k v = Table (List [k, v])`, a type of its own:
-  `table.fromList [[k, v]; …]` builds one. `containsKey`/`containsValue` are
-  `hasKey`/`hasValue`, `merge` is `union`.
+- `table` is gone: use `hashmap` (same interface, `hasKey`/`hasValue`,
+  `union`), or `list.lookup` on a list of pairs.
 - `text`: `format : String -> List String -> String` (no `%v`: render values
   with `string` first); `render` is gone; `writeList` and `writeTable` take
-  strings. `stringToInt` and `stringToFloat` are replaced by `toNumber`
-  (a `Maybe`, checking its input) and `toNumber!`; `ltString`, `gtString` and
+  strings. `stringToInt` and `stringToFloat` are replaced by `parseNumber`
+  (a `Maybe`, checking its input) and `parseNumber!`; `ltString`, `gtString` and
   `sortStrings` by `compare` and `sort`.
 - `bit`: `testBit` returns a `Bool`; `bAnd`, `bOr`, `bXor`, `bNot` are `and`,
   `or`, `xor`, `not` (overloading `core`'s by type).

@@ -9,7 +9,7 @@
 -- thunk depth at the list length (15000), well under the deep-recursion ceiling.
 import core, list, math in
 let
-  step = n -> if (even n) (div 2 n) (mul 3 n > add 1),
+  step = n -> if (isEven n) (div 2 n) (mul 3 n > add 1),
   len  = n -> if (lte 1 n) 0 (step n > len > add 1)
 in
 range 1 15000 > map len > sum > show

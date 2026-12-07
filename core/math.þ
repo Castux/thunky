@@ -67,10 +67,10 @@ round = n -> floor (add 0.5 n),
 floorMod : Number -> Number -> Number,
 floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
 
-even : Number -> Bool,
-even = n -> eq 0 (mod 2 n), -- True if n is even
-odd : Number -> Bool,
-odd  = n -> eq 1 (mod 2 n), -- True if n is odd
+isEven : Number -> Bool,
+isEven = n -> eq 0 (mod 2 n), -- True if n is even
+isOdd : Number -> Bool,
+isOdd  = n -> neq 0 (mod 2 n), -- True if n is odd (mod keeps the sign of n)
 
 -- gcd a b: greatest common divisor of a and b
 gcd : Number -> Number -> Number,
@@ -107,7 +107,7 @@ digits = digitsBase 10,
 -- fromDigitsBase b ds: the number whose digits in base b are ds, most
 -- significant first; the inverse of digitsBase b. fromDigitsBase b [] is 0.
 fromDigitsBase : Number -> List Number -> Number,
-fromDigitsBase = b -> foldlStrict (n -> d -> add d (mul b n)) 0,
+fromDigitsBase = b -> foldl (n -> d -> add d (mul b n)) 0,
 
 -- fromDigits ds: the number whose decimal digits are ds; the inverse of digits
 fromDigits : List Number -> Number,

@@ -138,7 +138,7 @@ let
   decode = g -> foldl (acc -> shift -> bit.xor acc (bit.shiftRight shift acc))
     g [1; 2; 4; 8; 16]
 in
-  rangeIncl 0 1000 > allMatch (ap eq (encode *> decode)) > show
+  rangeIncl 0 1000 > all (ap eq (encode *> decode)) > show
 ```
 
 Output: `True`
@@ -302,10 +302,10 @@ A named lambda argument is documentation. `s -> equal s (reverse s)` is perfectl
 For each lambda, say whether it is a `*>` composition, an `ap`, a `fork`, or best left alone — then rewrite the ones worth rewriting.
 
 ```thunky-static
-a = xs -> length (filter even xs)
+a = xs -> length (filter isEven xs)
 b = n -> mul n (succ n)
 c = xs -> zip xs (reverse xs)
-d = n -> if (even n) (div 2 n) (succ (mul 3 n))
+d = n -> if (isEven n) (div 2 n) (succ (mul 3 n))
 ```
 
 <details>
@@ -314,10 +314,10 @@ d = n -> if (even n) (div 2 n) (succ (mul 3 n))
 ```
 import core, list, math in
 let
-  a = filter even *> length,
+  a = filter isEven *> length,
   b = ap mul succ,
   c = ap zip reverse,
-  d = n -> if (even n) (div 2 n) (succ (mul 3 n))
+  d = n -> if (isEven n) (div 2 n) (succ (mul 3 n))
 in
   show [a [1; 2; 3; 4; 5; 6], b 7, c [1; 2; 3], d 6, d 7]
 ```

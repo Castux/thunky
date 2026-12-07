@@ -36,7 +36,7 @@ func TestConstantSpace(t *testing.T) {
 		{"find", fmt.Sprintf("import list in list.range 0 %d > list.find (eq %d)", spaceN, last), fmt.Sprintf("Some %d", last)},
 		// filter's else branch is returned through core.if's pattern variable f.
 		{"filter", fmt.Sprintf("import list in list.range 0 %d > list.filter (eq %d)", spaceN, last), fmt.Sprintf("[%d]", last)},
-		{"anyMatch", fmt.Sprintf("import list in list.range 0 %d > list.anyMatch (eq %d)", spaceN, last), "True"},
+		{"any", fmt.Sprintf("import list in list.range 0 %d > list.any (eq %d)", spaceN, last), "True"},
 		// No list at all: one update frame per iteration was the whole leak.
 		{"if-loop", fmt.Sprintf("import core in let loop = n -> if (eq 0 n) 0 (loop (sub 1 n)) in loop %d", spaceN), "0"},
 	}

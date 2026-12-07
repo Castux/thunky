@@ -28,7 +28,7 @@
 -- `n > add (fromNumber 1)`. Inside this module its own names shadow the
 -- builtins, which the limb arithmetic therefore calls as builtin.add, … .
 
-import core, list, math, text, bit in
+import core, list, maybe, math, text in
 
 module
 
@@ -39,8 +39,8 @@ zero = BigInt 1 [],
 one : BigInt,
 one  = BigInt 1 [1],
 
-sign : BigInt -> Number,
-sign      = { BigInt sign mag -> if (magIsZero mag) 0 sign },
+signum : BigInt -> Number,
+signum      = { BigInt sign mag -> if (magIsZero mag) 0 sign },
 isZero : BigInt -> Bool,
 isZero    = { BigInt _ mag -> magIsZero mag },
 
@@ -107,7 +107,7 @@ mulSmall = k -> BigInt sign mag -> if (builtin.lt 0 k)
 pow : Number -> BigInt -> BigInt,
 pow = e -> b ->
 	if (eq e 0)   one
-	< if (even e) (let half = pow (builtin.div 2 e) b in mul half half)
+	< if (isEven e) (let half = pow (builtin.div 2 e) b in mul half half)
 	< mul b (pow (pred e) b),
 
 -- powMod m e b: b^e mod m, for a non-negative exponent. Square-and-multiply
@@ -117,7 +117,7 @@ pow = e -> b ->
 powMod : BigInt -> Number -> BigInt -> BigInt,
 powMod = m -> e -> b ->
 	if (eq e 0)   (mod m one)
-	< if (even e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
+	< if (isEven e) (let half = powMod m (builtin.div 2 e) b in mod m (mul half half))
 	< mod m (mul b (powMod m (pred e) b)),
 
 -- powModBig m e b: b^e mod m with the exponent itself an arbitrary-precision
@@ -181,13 +181,19 @@ toString = BigInt sign mag -> if (magIsZero mag) "0"
 	in
 		if (builtin.lt 0 sign) (prepend "-" body) body),
 
-fromString : String -> BigInt,
-fromString = {
-	Empty -> zero,
-	List c rest as s -> if (eq c (char '-'))
-		(negate (fromDigits (digitValues rest)))
-		(fromDigits (digitValues s))
-},
+-- parse s: the integer written in s, an optional '-' then decimal digits;
+-- None for anything else (including "", "-" and any other character).
+parse : String -> Maybe BigInt,
+parse = s ->
+	let unsigned = ds -> if (and (isEmpty ds > not) (all isDigit ds))
+		(Some (fromDigits (map digitValue ds)))
+		None
+	in s > {
+		List 45 rest -> unsigned rest > maybe.map negate,
+		_ -> unsigned s
+	},
+parse! : String -> BigInt,
+parse! = parse *> value!,
 
 -- fromDigits ds: the non-negative integer whose decimal digits are ds, most
 -- significant first; the inverse of digits
@@ -197,7 +203,7 @@ fromDigits = ds -> BigInt 1 (ds
 
 -- digits: the decimal digits, most significant first.
 digits : BigInt -> List Number,
-digits = n -> toString n > filter isDigit > map digitToInt,
+digits = n -> toString n > filter isDigit > map digitValue,
 
 -- compare a b: how b compares to a (threshold first, like core.compare, which
 -- it overloads)
@@ -332,7 +338,7 @@ bitLengthOf = n -> if (eq n 0) 0 (succ (bitLengthOf (builtin.div 2 n))),
 magTestBit : Number -> List Number -> Number,
 magTestBit = i -> mag ->
 	let limbIndex = builtin.div limbBits i in
-		bit.bitAt (builtin.mod limbBits i) (nthOr 0 limbIndex mag),
+		builtin.mod 2 (builtin.div (builtin.pow (builtin.mod limbBits i) 2) (nthOr 0 limbIndex mag)),
 
 -- divTwoByOne high low d: (high * 2^32 + low) / d, for high < d < 2^32, as
 -- [quotient, remainder]. The numerator reaches 2^64, so this cannot be a single
@@ -455,7 +461,7 @@ magnitude = { BigInt _ mag -> mag },
 -- order a b: -1, 0 or 1 as a is less than, equal to, or greater than b.
 order : BigInt -> BigInt -> Number,
 order = a -> b ->
-	let sa = sign a, sb = sign b in
+	let sa = signum a, sb = signum b in
 		if (neq sa sb) (if (builtin.lt sb sa) -1 1)
 		< if (eq sa 0) 0
 		< builtin.mul sa (magCompare (magnitude a) (magnitude b)),
@@ -477,9 +483,4 @@ magToChunks = mag ->
 		(let divided = magDivModSmall chunkBase m in
 			gather (List (second divided) chunks) (first divided))
 	in
-		gather [] mag,
-
--- digitValues s: the values of the decimal digit characters of s, others
--- ignored
-digitValues : String -> List Number,
-digitValues = filter isDigit *> map digitToInt
+		gather [] mag

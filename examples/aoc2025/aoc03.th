@@ -15,7 +15,7 @@
 import core, list, maybe, math, text in
 
 let
-	banks = stdin > lines > map (map digitToInt),
+	banks = stdin > lines > map (map digitValue),
 
 	-- the largest k-digit subsequence of a list of digits
 	best = {

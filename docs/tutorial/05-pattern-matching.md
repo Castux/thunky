@@ -37,7 +37,7 @@ let classify = { 0 -> "zero", 1 -> "one", _ -> "many" } in
 Or apply it directly:
 
 ```
-{ 0 -> "even", _ -> "odd" } (mod 2 4) > write    -- even
+{ 0 -> "isEven", _ -> "isOdd" } (mod 2 4) > write    -- isEven
 ```
 
 ---
@@ -218,7 +218,7 @@ let head! = {! List h _ -> h } in …
 
 The compiler then accepts the missing case (and insists there is one). If a value no case matches does arrive, the program stops with the value, the function's name, its location and a trace: `head!: unhandled case: []`.
 
-A binding that contains a partial lambda is named with a trailing `!`, like `head!`, and so is any named binding — a module's or a `let`'s — that uses one: the compiler checks the mark both ways, so a `!` always means "has cases nobody handled", and a name without one never does. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default. Two other ways to stop do not count as unhandled. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"`. For a case you *handle* by stopping — input your program refuses — use `abort "message"`, which prints just the message: `text.toNumber s > orAbort "not a number"` validates a number without marking anything.
+A binding that contains a partial lambda is named with a trailing `!`, like `head!`, and so is any named binding — a module's or a `let`'s — that uses one: the compiler checks the mark both ways, so a `!` always means "has cases nobody handled", and a name without one never does. Most of the time the better fix is the total form: `list.head` returns a `Maybe`, and `headOr 0` takes a default. Two other ways to stop do not count as unhandled. For a case that truly cannot happen, but that the compiler cannot see is impossible — a list you have just checked is non-empty — use `unreachable "message"`. For a case you *handle* by stopping — input your program refuses — use `abort "message"`, which prints just the message: `text.parseNumber s > orAbort "not a number"` validates a number without marking anything.
 
 ---
 

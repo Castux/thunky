@@ -7,6 +7,6 @@ import list, math in
 let fibonacci = prepend [1; 2] (zipWith add fibonacci (drop 1 fibonacci)) in
 	fibonacci
 	> takeWhile (lt 4000000)
-	> filter even
+	> filter isEven
 	> sum
 	> show

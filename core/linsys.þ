@@ -20,21 +20,21 @@ alias Equation k = [HashMap k Number, List Number],
 empty : System k,
 empty = System hashmap.empty 0,
 
--- addEquation s e: s with e added. Its pivot is its largest remaining
+-- addEquation e s: s with e added. Its pivot is its largest remaining
 -- coefficient (partial pivoting); an equation with none left is redundant if
 -- its right-hand sides cancelled too, and inconsistent otherwise.
-addEquation : System k -> Equation k -> System k,
-addEquation = { System pivots bad -> e -> let
+addEquation : Equation k -> System k -> System k,
+addEquation = e -> { System pivots bad -> let
 	r = reduceEquation pivots e
 in
 	r > first > hashmap.toList > maximumBy (on compare (p -> abs (second p))) > {
-		None -> System pivots (if (r > second > allMatch (eq 0)) bad (add 1 bad)),
+		None -> System pivots (if (r > second > all (eq 0)) bad (add 1 bad)),
 		Some [k, c] -> System (pivots > hashmap.set k (normalizeEquation k c r)) bad
 	}
 },
 
 solve : List (Equation k) -> System k,
-solve = foldlStrict addEquation empty,
+solve = foldl (flip addEquation) empty,
 
 -- rank s: the number of independent equations
 rank : System k -> Number,
@@ -51,7 +51,7 @@ inconsistencies = { System _ bad -> bad },
 reduced : System k -> HashMap k (Equation k),
 reduced = { System pivots _ -> let
 	full = pivots > hashmap.toList > map ([p, row] -> [p,
-		row > first > hashmap.toList > foldlStrict (acc -> [k, x] ->
+		row > first > hashmap.toList > foldl (acc -> [k, x] ->
 			if (equal k p) acc < (full > get k > maybe.fold acc (r -> acc > subScaledEquation x r))
 		) row
 	]) > hashmap.fromList
@@ -91,7 +91,7 @@ in
 -- subScaledEquation f o e: e − f·o, dropping the coefficients that cancel out
 subScaledEquation : Number -> Equation k -> Equation k -> Equation k,
 subScaledEquation = f -> [oc, orhs] -> [ec, erhs] -> eval [
-	oc > hashmap.toList > foldlStrict (m -> [k, x] -> let
+	oc > hashmap.toList > foldl (m -> [k, x] -> let
 		c = cancel (mul f x) (getOr 0 k m)
 	in
 		if (eq 0 c) (remove k m) (hashmap.set k c m)
@@ -112,6 +112,6 @@ reduceEquation : HashMap k (Equation k) -> Equation k -> Equation k,
 reduceEquation = pivots -> e -> e
 	> first
 	> hashmap.toList
-	> mapFilter ([k, c] -> pivots > get k > fmap (row -> [c, row]))
+	> mapFilter ([k, c] -> pivots > get k > map (row -> [c, row]))
 	> head
 	> { None -> e, Some [c, row] -> e > subScaledEquation c row > reduceEquation pivots }

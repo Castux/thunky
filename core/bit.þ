@@ -25,19 +25,16 @@ module
 
 width : Number,
 width = 32, -- bits per word
-size : Number,
-size  = 4294967296, -- 2^32
+modulus : Number,
+modulus  = 4294967296, -- 2^32
 maxValue : Number,
 maxValue = 4294967295, -- 2^32 - 1
 
 -- wrap n: bring any integer into [0, 2^32) by two's-complement wrapping.
 -- `mod` truncates toward zero, so a negative operand needs the extra step.
 wrap : Number -> Number,
-wrap = n -> let r = mod size n in if (lt 0 r) (add size r) r,
+wrap = n -> let r = mod modulus n in if (lt 0 r) (add modulus r) r,
 
--- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
-bitAt : Number -> Number -> Number,
-bitAt = k -> div (powerOfTwo k) *> mod 2,
 
 -- and a b, or a b, xor a b: the bitwise logical operations, overloading core's
 -- on Bool by type. not n: the one's complement within 32 bits.
@@ -53,7 +50,7 @@ not = n -> sub n maxValue,
 -- shiftLeft k n, shiftRight k n: shift n by k bits. A left shift drops the bits
 -- carried past bit 31.
 shiftLeft : Number -> Number -> Number,
-shiftLeft  = k -> mul (powerOfTwo k) *> mod size,
+shiftLeft  = k -> mul (powerOfTwo k) *> mod modulus,
 shiftRight : Number -> Number -> Number,
 shiftRight = k -> div (powerOfTwo k),
 
@@ -78,12 +75,13 @@ flipBit  = k -> n -> xor n (powerOfTwo k),
 popCount : Number -> Number,
 popCount = n -> if (eq n 0) 0 (add (mod 2 n) (popCount (div 2 n))),
 
--- toBits n: the bits of n, least significant first, exactly `width` of them.
--- fromBits bits: the inverse, accepting a list shorter than `width`.
+-- toBits n: the bits of n, most significant first (like math.digitsBase 2),
+-- exactly `width` of them. fromBits bits: the inverse, accepting a list shorter
+-- than `width`.
 toBits : Number -> List Number,
-toBits   = n -> range 0 width > map (k -> bitAt k n),
+toBits   = n -> wrap n > digitsBase 2 > padLeft width 0,
 fromBits : List Number -> Number,
-fromBits = bits -> bits > mapIndex (k -> b -> mul b (powerOfTwo k)) > sum,
+fromBits = fromDigitsBase 2,
 toHex : Number -> String,
 toHex = n -> range 0 8
 	-- `and 15` is always in [0, 15] and hexDigits has sixteen entries, so the
@@ -91,6 +89,10 @@ toHex = n -> range 0 8
 	> map (i -> nthOr 0 (and 15 (shiftRight (mul 4 (sub i 7)) n)) hexDigits)
 
 internal
+
+-- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
+bitAt : Number -> Number -> Number,
+bitAt = k -> div (powerOfTwo k) *> mod 2,
 
 -- powerOfTwo k: 2^k, for k in [0, 32].
 powerOfTwo : Number -> Number,

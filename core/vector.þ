@@ -41,7 +41,7 @@ scale : Number -> Vector -> Vector,
 scale = k -> v -> eval (map (mul k) v),
 
 dot : Vector -> Vector -> Number,
-dot = a -> b -> zipWith mul a b > foldlStrict builtin.add 0,
+dot = a -> b -> zipWith mul a b > foldl builtin.add 0,
 
 normSq : Vector -> Number,
 normSq = v -> dot v v,
@@ -54,11 +54,11 @@ distance = a -> b -> norm (sub a b),
 
 -- manhattan a b: the sum of the absolute differences, the L1 distance
 manhattan : Vector -> Vector -> Number,
-manhattan = a -> b -> sub a b > foldlStrict (s -> x -> builtin.add s (abs x)) 0,
+manhattan = a -> b -> sub a b > foldl (s -> x -> builtin.add s (abs x)) 0,
 
 -- chebyshev a b: the largest absolute difference, the L∞ distance
 chebyshev : Vector -> Vector -> Number,
-chebyshev = a -> b -> sub a b > foldlStrict (m -> x -> max m (abs x)) 0,
+chebyshev = a -> b -> sub a b > foldl (m -> x -> max m (abs x)) 0,
 
 -- normalize v: v scaled to length 1, or None for the zero vector
 normalize : Vector -> Maybe Vector,

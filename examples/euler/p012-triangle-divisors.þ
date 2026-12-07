@@ -10,7 +10,7 @@
 import core, list, math, euler in
 
 let
-	divisorCountOfTriangle = n -> if (even n)
+	divisorCountOfTriangle = n -> if (isEven n)
 		(mul (euler.divisorCount (div 2 n)) (euler.divisorCount (succ n)))
 		(mul (euler.divisorCount n) (euler.divisorCount (div 2 (succ n))))
 in

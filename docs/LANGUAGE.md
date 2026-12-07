@@ -588,7 +588,7 @@ of `!`:
 
 ```
 import list, maybe, text in
-let number = s -> text.toNumber s > orAbort (prepend "not a number: " s) in
+let number = s -> text.parseNumber s > orAbort (prepend "not a number: " s) in
   list.sum (map number ["3"; "4"; "5"])    -- 12; with "x5": not a number: x5
 ```
 

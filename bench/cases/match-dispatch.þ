@@ -10,7 +10,7 @@
 --
 -- Driven by a balanced recursive split (go lo hi) so ~600k leaf calls run at
 -- O(log n) recursion depth — high call volume without deep-thunk forcing.
-import core, list, math in
+import core in
 let
   classify = {
     0 -> 0,   1 -> 1,   2 -> 2,   3 -> 3,   4 -> 4,

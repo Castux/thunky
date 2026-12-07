@@ -3,5 +3,5 @@
 -- can reach one: the compiler checks both.
 import list, maybe, good in
 let helper! = l -> good.first! l in
-show [helper! [1; 2], good.first! [3], good.safeFirst [] > maybe.withDefault 0,
+show [helper! [1; 2], good.first! [3], good.safeFirst [] > maybe.valueOr 0,
       length (good.firstOfAll! [[1]; [2; 3]]), length (good.nonEmpty 5)]

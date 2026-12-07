@@ -28,11 +28,11 @@ Once that clicks, most imperative code translates almost mechanically.
 | body needs the index too | `list.mapIndex f` |
 | `if` in the body decides whether to keep | `list.filter p` |
 | transform *and* skip in one pass | `list.mapFilter f` |
-| a running total / accumulator variable | `list.foldl`, `list.foldlStrict`, `list.sum` |
+| a running total / accumulator variable | `list.foldl`, `list.sum` |
 | `while (cond) { … }` | `list.iterate` + `list.takeWhile`, or guarded recursion |
 | `break` out of a search | `list.find`, `list.takeWhile`, or laziness |
-| a mutable dictionary updated in the loop | a `hashmap` (or `table`) threaded through a fold |
-| nested loops | `comb.cross`, or nested `list.flatMap` |
+| a mutable dictionary updated in the loop | a `hashmap` threaded through a fold |
+| nested loops | `comb.cartesian`, or nested `list.flatMap` |
 | recursion over something that is not a list | plain recursion — see below |
 
 The rest of this section works through the entries.
@@ -145,17 +145,15 @@ import list in
 let xs = list.rangeIncl 1 100 in
 show [
   xs > list.sum,
-  xs > list.foldl add 0,
-  xs > list.foldlStrict add 0
+  xs > list.foldl add 0
 ]
 ```
 
-Output: `[5050, 5050, 5050]`
+Output: `[5050, 5050]`
 
-All three are the same computation at different levels of specialisation:
-`sum` is `foldl add 0` with a name, and `foldlStrict` is the version that
+Both are the same computation: `sum` is `foldl add 0` with a name. `foldl`
 forces the accumulator at every step instead of building a chain of pending
-additions. On a hundred elements it makes no difference; on a million it is
+additions; on a hundred elements that makes no difference, on a million it is
 the difference between running and running out of memory. Chapter 11 covers
 why.
 
@@ -279,7 +277,8 @@ Output: `[3, 2, 0]`
 `updateOr k f def m` applies `f` to the existing value or inserts `def` if the
 key is new — the functional spelling of `counts[k] = counts.get(k, 0) + 1`.
 Each step returns a *new* map; the old one is untouched and, being unreachable,
-costs nothing. Use `table` instead for a handful of keys (Chapter 12).
+costs nothing. For a handful of keys read once, a list of pairs and
+`list.lookup` do too (Chapter 12).
 
 ### Nested loops
 
@@ -293,7 +292,7 @@ Two loops produce one list of pairs. Either name it directly:
 
 ```
 import list, comb in
-comb.cross (list.rangeIncl 1 3) (list.rangeIncl 1 2) > show
+comb.cartesian (list.rangeIncl 1 3) (list.rangeIncl 1 2) > show
 ```
 
 Output: `[[1, 1]; [1, 2]; [2, 1]; [2, 2]; [3, 1]; [3, 2]]`
@@ -319,7 +318,7 @@ A full example — Pythagorean triples with both legs at most 20:
 
 ```
 import list, comb, math in
-comb.cross (list.rangeIncl 1 20) (list.rangeIncl 1 20)
+comb.cartesian (list.rangeIncl 1 20) (list.rangeIncl 1 20)
   > list.filter ([a, b] -> lt b a)
   > list.map ([a, b] -> [a, b, sqrt (add (mul a a) (mul b b))])
   > list.filter ([a, b, c] -> math.isInteger c)
@@ -364,7 +363,7 @@ accumulator logic remains.
 import core, list in
 let keep = i -> or (eq 0 (mod 3 i)) (eq 0 (mod 5 i)) in
   list.range 1 1000
-    > list.foldlStrict (total -> i -> if (keep i) (add total i) total) 0
+    > list.foldl (total -> i -> if (keep i) (add total i) total) 0
     > show
 ```
 
@@ -392,7 +391,7 @@ let
   loop     = i -> total -> if (lt 1000 i)
                (loop (add 1 i) (if (keep i) (add total i) total)) total,
   machine  = loop 1 0,
-  folded   = list.range 1 1000 > list.foldlStrict (t -> i -> if (keep i) (add t i) t) 0,
+  folded   = list.range 1 1000 > list.foldl (t -> i -> if (keep i) (add t i) t) 0,
   pipeline = list.range 1 1000 > list.filter keep > list.sum
 in
   show [machine, folded, pipeline]
@@ -594,7 +593,7 @@ import core, list in
 let isPrime = n -> and (lte n 2)
   (list.upFrom 2
     > list.takeWhile (d -> lte n (mul d d))
-    > list.noneMatch (d -> eq 0 (mod d n)))
+    > list.none (d -> eq 0 (mod d n)))
 in
   list.upFrom 2 > list.filter isPrime > list.take 15 > show
 ```
@@ -633,7 +632,7 @@ what it says. Chapter 10 goes into what forces what.
   rest.
 - A mutable dictionary is an accumulator like any other: thread a `hashmap`
   through a fold.
-- Nested loops are `cross` or nested `flatMap`.
+- Nested loops are `cartesian` or nested `flatMap`.
 - Prefer the pipeline: no index arithmetic, no off-by-one, each stage
   separately inspectable.
 - Drop back to recursion when the data is not a list, when consecutive elements
@@ -735,12 +734,12 @@ Output: `62`
 the inner loop starting at `b = a + 1`. `list.count p` is `filter p > length`
 in one step.
 
-The same with `cross`, which is the double loop over the full square,
+The same with `cartesian`, which is the double loop over the full square,
 needs a filter to cut it down to the triangle (`lt b a` asks whether `a < b`):
 
 ```
 import list, comb in
-comb.cross (list.rangeIncl 1 30) (list.rangeIncl 1 30)
+comb.cartesian (list.rangeIncl 1 30) (list.rangeIncl 1 30)
   > list.filter ([a, b] -> lt b a)
   > list.count ([a, b] -> eq 0 (mod 7 (add a b)))
   > show

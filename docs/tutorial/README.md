@@ -22,7 +22,7 @@ After completing it, you will know how to write Thunky programs and will have a 
 | 8 | [The List Library](08-list-library.md) | `map`, `filter`, folds, and deriving the rest from `foldr` |
 | 9 | [Thinking Functionally](09-thinking-functionally.md) | Replacing loops: `range`, `map`, `filter`, `fold` |
 | 10 | [Lazy Evaluation](10-lazy-evaluation.md) | Thunks, memoization, infinite lists, self-referential data |
-| 11 | [Performance and Space](11-performance-and-space.md) | WHNF vs normal form, `seq`, `foldlStrict`, sharing |
+| 11 | [Performance and Space](11-performance-and-space.md) | WHNF vs normal form, `seq`, `foldl`, sharing |
 | 12 | [The Standard Library](12-standard-library.md) | `core`, `math`, `maybe`, `list`, `text`, `table`, `hashmap`, `set`, `comb`, `heap`, `bit`, `bigint`, `bigfloat`, `json`, `result` |
 | 13 | [Point-Free Style](13-point-free-style.md) | `ap`, `fork`, `on`; when to drop the lambda and when to keep it |
 | 14 | [Modules](14-modules.md) | Writing and importing modules, the builtin module, types in modules, qualified access, design |

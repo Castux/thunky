@@ -21,7 +21,7 @@ primes = prepend [2] (upFrom 3 > filter isPrime),
 
 isPrime = n -> if (lte 1 n)
 	False
-	(primes > takeWhile (lte (sqrt n)) > noneMatch (p -> divides p n)),
+	(primes > takeWhile (lte (sqrt n)) > none (p -> divides p n)),
 
 -- multiplicity p n: how many times p divides n.
 multiplicity = p -> n -> if (divides p n) (succ (multiplicity p (div p n))) 0,

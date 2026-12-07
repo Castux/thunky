@@ -12,7 +12,7 @@
 import core, list, math, bigint in
 
 let
-	reverseDigits = bigint.toString *> reverse *> bigint.fromString,
+	reverseDigits = bigint.digits *> reverse *> bigint.fromDigits,
 
 	isPalindrome = bigint.toString *> ap equal reverse,
 

@@ -103,7 +103,7 @@ let
         positions = cells
           > map ([x, y] -> [sub anchorX x, sub anchorY y > add r])
       in
-        maybe.when (positions > allMatch cellInBoard) (masksOf positions)
+        maybe.when (positions > all cellInBoard) (masksOf positions)
   },
 
   -- masksOf positions: one 3-bit mask per column from 0 to the rightmost
@@ -150,7 +150,7 @@ let
     List mask restMasks -> cols > {
       Empty -> None,
       List column restCols -> if (conflict column mask > eq 0)
-        (place restMasks restCols > maybe.fmap (List (add column mask)))
+        (place restMasks restCols > maybe.map (List (add column mask)))
         None
     }
   },

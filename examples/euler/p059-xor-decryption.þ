@@ -20,7 +20,7 @@ let
 		> split ","
 		> map (filter (isDigit))
 		> filter (isEmpty *> not)
-		> map (s -> toNumber s > orAbort (prepend "not a number: " s)),
+		> map (s -> parseNumber s > orAbort (prepend "not a number: " s)),
 
 	bitAt = k -> n -> mod 2 (div (pow k 2) n),
 

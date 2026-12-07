@@ -14,7 +14,7 @@ let
 	champernowne = upFrom 1 > flatMap string,
 
 	digitAt = i -> nth (pred i) champernowne > {
-		Some d -> digitToInt d,
+		Some d -> digitValue d,
 		None -> unreachable "the constant is an infinite list"
 	}
 in

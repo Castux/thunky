@@ -96,7 +96,7 @@ let
 	-- first use, so later uses read it back rather than rebuilding it.
 	-- The memo is an association list, so the prelude's `lookup` reads it.
 
-	resultsOf = memo -> subset -> lookup subset memo > withDefault [],
+	resultsOf = memo -> subset -> lookup subset memo > valueOr [],
 
 	resultsFor = memo -> {
 		List x Empty -> [Given x],

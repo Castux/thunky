@@ -7,7 +7,7 @@
 -- data.
 --
 -- A classic recursion benchmark.
-import core, list, math in
+import list, math in
 let
 	ack = m -> n -> [m,n] > {
 		[0,n] -> succ n,

@@ -42,18 +42,18 @@ fromRows : List (List Number) -> Maybe Matrix,
 fromRows = l -> when (isRect l) l,
 
 -- rows m, cols m: the dimensions (cols reads the first row)
-rows : Matrix -> Number,
-rows = length,
+rowCount : Matrix -> Number,
+rowCount = length,
 
-cols : Matrix -> Number,
-cols = { Empty -> 0, List r _ -> length r },
+colCount : Matrix -> Number,
+colCount = { Empty -> 0, List r _ -> length r },
 
 -- isRect m: True when every row has the same length
 isRect : Matrix -> Bool,
-isRect = m -> let c = cols m in allMatch (r -> length r > eq c) m,
+isRect = m -> let c = colCount m in all (r -> length r > eq c) m,
 
 isSquare : Matrix -> Bool,
-isSquare = m -> and (isRect m) (eq (rows m) (cols m)),
+isSquare = m -> and (isRect m) (eq (rowCount m) (colCount m)),
 
 -- col j m: Some column j (from 0), or None when a row is too short
 col : Number -> Matrix -> Maybe Vector,
@@ -98,7 +98,7 @@ pow = e -> m -> let
 	h = pow (div 2 e) m,
 	h2 = mul h h
 in
-	if (lte 0 e) (identity (rows m)) < if (even e) h2 (mul m h2),
+	if (lte 0 e) (identity (rowCount m)) < if (isEven e) h2 (mul m h2),
 
 trace : Matrix -> Number,
 trace = m -> diag m > sum,
@@ -110,13 +110,13 @@ trace = m -> diag m > sum,
 -- tolerance). 0 for the zero matrix, so exact zeros are still recognized.
 tolerance : Matrix -> Number,
 tolerance = m -> let
-	big = m > foldlStrict (acc -> r -> foldlStrict (b -> x -> max b (abs x)) acc r) 0
+	big = m > foldl (acc -> r -> foldl (b -> x -> max b (abs x)) acc r) 0
 in
-	builtin.mul (max (rows m) (cols m)) (builtin.mul (builtin.pow 52 0.5) big),
+	builtin.mul (max (rowCount m) (colCount m)) (builtin.mul (builtin.pow 52 0.5) big),
 
 -- rrefWith tol m: the reduced row echelon form of m
 rrefWith : Number -> Matrix -> Matrix,
-rrefWith = tol -> m -> gaussJordan tol (cols m) m
+rrefWith = tol -> m -> gaussJordan tol (colCount m) m
 	> ([done, rest, _, _] -> append (map (r -> vector.zeros (length r)) rest) done),
 
 rref : Matrix -> Matrix,
@@ -124,7 +124,7 @@ rref = m -> rrefWith (tolerance m) m,
 
 -- rankWith tol m: the number of independent rows (or columns)
 rankWith : Number -> Matrix -> Number,
-rankWith = tol -> m -> gaussJordan tol (cols m) m > ([_, _, pivots, _] -> length pivots),
+rankWith = tol -> m -> gaussJordan tol (colCount m) m > ([_, _, pivots, _] -> length pivots),
 
 rank : Matrix -> Number,
 rank = m -> rankWith (tolerance m) m,
@@ -132,11 +132,11 @@ rank = m -> rankWith (tolerance m) m,
 -- det m: Some determinant of a square m (0 when singular within the
 -- tolerance), None when m is not square
 det : Matrix -> Maybe Number,
-det = m -> when (isSquare m) (gaussJordan (tolerance m) (cols m) m > ([_, _, _, d] -> d)),
+det = m -> when (isSquare m) (gaussJordan (tolerance m) (colCount m) m > ([_, _, _, d] -> d)),
 
 -- inverse m: Some m⁻¹, or None when m is not square or is singular
 inverse : Matrix -> Maybe Matrix,
-inverse = m -> let n = rows m in
+inverse = m -> let n = rowCount m in
 	if (not (isSquare m)) None
 	< (gaussJordan (tolerance m) n (zipWith prepend m (identity n))
 		> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > eval))),
@@ -146,10 +146,10 @@ inverse = m -> let n = rows m in
 -- dimension
 solveMany : Matrix -> List Vector -> Maybe (List Vector),
 solveMany = a -> bs -> let
-	n = rows a,
+	n = rowCount a,
 	rhs = if (isEmpty bs) (replicate n []) (transpose bs)
 in
-	if (not (and (isSquare a) (allMatch (b -> length b > eq n) bs))) None
+	if (not (and (isSquare a) (all (b -> length b > eq n) bs))) None
 	< (gaussJordan (tolerance a) n (zipWith prepend a rhs)
 		> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > transpose > eval))),
 
@@ -163,20 +163,20 @@ solve = a -> b -> solveMany a [b;] > andThen head,
 -- inconsistent or b does not have one entry per row.
 solveGeneral : Matrix -> Vector -> Maybe [Vector, List Vector],
 solveGeneral = a -> b -> let
-	n = cols a,
+	n = colCount a,
 	augmented = zipWith (r -> x -> append [x;] r) a b,
 	tol = tolerance augmented
 in
-	if (not (and (isRect a) (eq (rows a) (length b)))) None
+	if (not (and (isRect a) (eq (rowCount a) (length b)))) None
 	< (gaussJordan tol n augmented
 		> ([done, rest, pivots, _] ->
-			when (allMatch (r -> lastOr 0 r > abs > lte tol) rest)
+			when (all (r -> lastOr 0 r > abs > lte tol) rest)
 				[particular n pivots done, nullBasis n pivots done])),
 
 -- nullSpaceWith tol m: a basis of the vectors x with m·x = 0, one per free
 -- column (empty when the columns are independent)
 nullSpaceWith : Number -> Matrix -> List Vector,
-nullSpaceWith = tol -> m -> let n = cols m in
+nullSpaceWith = tol -> m -> let n = colCount m in
 	gaussJordan tol n m > ([done, _, pivots, _] -> nullBasis n pivots done),
 
 nullSpace : Matrix -> List Vector,
@@ -189,7 +189,7 @@ nullSpace = m -> nullSpaceWith (tolerance m) m,
 -- non-integer entry. Every intermediate value is a minor of m, so the result
 -- is exact while those stay below 2^53.
 detInt : Matrix -> Maybe Number,
-detInt = m -> when (and (isSquare m) (allMatch (allMatch isInteger) m)) (bareiss 1 1 m),
+detInt = m -> when (and (isSquare m) (all (all isInteger) m)) (bareiss 1 1 m),
 
 -- solveInt a b: for a square integer a with a non-zero determinant and an
 -- integer b, Some [nums, den] where the solution is nums / den exactly, in
@@ -198,11 +198,11 @@ detInt = m -> when (and (isSquare m) (allMatch (allMatch isInteger) m)) (bareiss
 -- O(n^4), and exact under the same 2^53 bound.
 solveInt : Matrix -> Vector -> Maybe [Vector, Number],
 solveInt = a -> b -> detInt a > andThen (d -> let
-	nums = range 0 (rows a) > map (i -> zipWith (bi -> r -> replaceAt i bi r) b a > bareiss 1 1),
-	g = foldlStrict gcd (abs d) nums,
+	nums = range 0 (rowCount a) > map (i -> zipWith (bi -> r -> replaceAt i bi r) b a > bareiss 1 1),
+	g = foldl gcd (abs d) nums,
 	s = if (lt 0 d) (math.negate g) g     -- carries d's sign, so den > 0
 in
-	if (or (eq 0 d) (not (and (eq (rows a) (length b)) (allMatch isInteger b)))) None
+	if (or (eq 0 d) (not (and (eq (rowCount a) (length b)) (all isInteger b)))) None
 		(Some (eval [map (div s) nums, div s d])))
 
 internal
@@ -224,7 +224,7 @@ gaussJordan = tol -> k -> m -> let
 	step = j -> done -> rest -> pivots -> d -> let
 		best = rest
 			> mapIndex (i -> r -> [i, abs (nthOr 0 j r)])
-			> foldlStrict (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
+			> foldl (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
 		i = first best
 	in
 		if (or (gte k j) (isEmpty rest)) [done, rest, reverse pivots, if (isEmpty rest) d 0]
@@ -239,7 +239,7 @@ gaussJordan = tol -> k -> m -> let
 					done2 = done > map eliminate > append [pivot;] > eval,
 					rest2 = prepend before tl > map eliminate > eval,
 					-- bringing row i to the top is a cycle of i + 1 rows
-					d2 = builtin.mul d (if (even i) pj (math.negate pj))
+					d2 = builtin.mul d (if (isEven i) pj (math.negate pj))
 				in
 					seq d2 < seq done2 < step (succ j) done2 rest2 (List j pivots) d2
 			}))
@@ -285,7 +285,7 @@ bareiss = prev -> sign -> {
 							div prev (builtin.sub (builtin.mul r0 pij) (builtin.mul pk rij))) pt rt)
 					}
 				in
-					bareiss pk (if (even i) sign (math.negate sign)) (prepend before tl > map update)
+					bareiss pk (if (isEven i) sign (math.negate sign)) (prepend before tl > map update)
 			}
 		})
 	}

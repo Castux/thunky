@@ -12,6 +12,6 @@ let
 	digitSignature = digits *> sort,
 
 	sharesDigits = x -> rangeIncl 2 6
-		> allMatch (k -> equal (digitSignature x) (digitSignature (mul k x)))
+		> all (k -> equal (digitSignature x) (digitSignature (mul k x)))
 in
 	upFrom 1 > find sharesDigits > maybe.value! > show

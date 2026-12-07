@@ -13,8 +13,8 @@
 -- be produced by the operating system as it is forced. A program that only
 -- needed the first line would read only the first line.
 --
--- The one thing worth care is the counting fold. `foldl` would build a chain of
--- N pending map updates and force it all at the end; `foldlStrict` forces the
+-- The one thing worth care is the counting fold. A lazy fold would build a
+-- chain of N pending map updates and force it all at the end; `foldl` forces the
 -- accumulator at each step, but only to weak head normal form — the *counts*
 -- inside the map would still be unforced `succ` chains. Forcing the one count
 -- just updated (the `seq` in `bump`) fixes that without the cost of forcing the
@@ -43,7 +43,7 @@ let
 		let updated = hashmap.updateOr word succ 1 counts in
 			seq (hashmap.getOr 0 word updated) updated,
 
-	counts = foldlStrict bump hashmap.empty words,
+	counts = foldl bump hashmap.empty words,
 
 	-- Ranking: by count descending, ties broken by the word ascending.
 	-- A comparator in the style of compare: byCount a b says how b compares to

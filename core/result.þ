@@ -15,8 +15,8 @@ isErr : Result a e -> Bool,
 isErr = { Ok _ -> False, Err _ -> True },
 
 -- fmap f r: f applied to the value of Ok; Err passes through
-fmap : (a -> b) -> Result a e -> Result b e,
-fmap = f -> { Ok x -> Ok (f x), Err e -> Err e },
+map : (a -> b) -> Result a e -> Result b e,
+map = f -> { Ok x -> Ok (f x), Err e -> Err e },
 
 -- mapErr f r: f applied to the reason of Err; Ok passes through
 mapErr : (e -> f) -> Result a e -> Result a f,
@@ -28,8 +28,8 @@ andThen : (a -> Result b e) -> Result a e -> Result b e,
 andThen = f -> { Ok x -> f x, Err e -> Err e },
 
 -- withDefault def r: the value of Ok, or def for Err
-withDefault : a -> Result a e -> a,
-withDefault = def -> { Ok x -> x, Err _ -> def },
+valueOr : a -> Result a e -> a,
+valueOr = def -> { Ok x -> x, Err _ -> def },
 
 -- fold onErr onOk r: onOk applied to the value, or onErr to the reason
 fold : (e -> b) -> (a -> b) -> Result a e -> b,

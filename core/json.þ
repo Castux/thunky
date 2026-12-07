@@ -17,8 +17,8 @@
 --
 -- Objects keep their pairs in document order rather than sorting or hashing
 -- them, because printing a parsed document should give it back unchanged. That
--- makes `get` O(n) in the number of keys; `toTable` hands the pairs to the
--- `table` module, and for a large object `hashmap.fromList` is one step away.
+-- makes `get` O(n) in the number of keys; for a large object, `asObject` then
+-- `hashmap.fromList` is one step away.
 --
 -- ## Parsing
 --
@@ -28,7 +28,7 @@
 -- below reads as the JSON spec does. `parse` turns the failing text back into
 -- an offset: the length of the input minus the length of what was left.
 
-import core, list, maybe, math, text, table, result in
+import core, list, maybe, math, text, result in
 
 module
 
@@ -46,7 +46,7 @@ isNull = { JNull -> True, _ -> False },
 -- get key value: the value for a key of an object, or None.
 get : String -> Json -> Maybe Json,
 get = key -> {
-	JObject pairs -> pairs > find ([k, _] -> equal k key) > fmap second,
+	JObject pairs -> pairs > find ([k, _] -> equal k key) > map second,
 	_ -> None
 },
 
@@ -75,9 +75,6 @@ asArray  = { JArray items -> Some items, _ -> None },
 asObject : Json -> Maybe (List [String, Json]),
 asObject = { JObject pairs -> Some pairs, _ -> None },
 
--- toTable value: an object's pairs as a `table`, for the get/set/update family.
-toTable : Json -> Table String Json,
-toTable = { JObject pairs -> table.fromList pairs, _ -> table.empty },
 
 -- --- parsing --------------------------------------------------------------
 
@@ -138,7 +135,7 @@ parseValue = skipSpace *> {
 	List c rest as all ->
 		if (eq c (char '{'))   (parseObjectBody (skipSpace rest))
 		< if (eq c (char '[')) (parseArrayBody (skipSpace rest))
-		< if (eq c dquote)     (parseStringBody rest > fmap ([s, r] -> [JString s, r]))
+		< if (eq c dquote)     (parseStringBody rest > map ([s, r] -> [JString s, r]))
 		< if (eq c (char 't')) (parseLiteral "true" (JBool True) all)
 		< if (eq c (char 'f')) (parseLiteral "false" (JBool False) all)
 		< if (eq c (char 'n')) (parseLiteral "null" JNull all)
@@ -159,7 +156,7 @@ isNumberChar = c -> or (isDigit c) (has c "+-.eE"),
 
 parseNumber : String -> Parsed Json,
 parseNumber = text -> span isNumberChar text > ([digits, rest] ->
-	if (startsWith "+" digits) (failure "a value was expected" text) (toNumber digits > {
+	if (hasPrefix "+" digits) (failure "a value was expected" text) (text.parseNumber digits > {
 		Some n -> Ok [JNumber n, rest],
 		None -> failure "a value was expected" text
 	})),
@@ -172,7 +169,7 @@ parseStringBody = {
 	List c rest ->
 		if (eq c dquote)      (Ok [[], rest])
 		< if (eq c backslash) (parseEscape rest)
-		< (parseStringBody rest > fmap ([chars, r] -> [List c chars, r]))
+		< (parseStringBody rest > map ([chars, r] -> [List c chars, r]))
 },
 
 parseEscape : String -> Parsed String,
@@ -181,7 +178,7 @@ parseEscape = {
 	List e rest as all -> if (eq e (char 'u'))
 		(parseHex4 rest)
 		(escapeChar e > {
-			Some ch -> parseStringBody rest > fmap ([chars, r] -> [List ch chars, r]),
+			Some ch -> parseStringBody rest > map ([chars, r] -> [List ch chars, r]),
 			None -> failure "invalid escape" all
 		})
 },
@@ -200,7 +197,7 @@ escapeChar = e ->
 
 hexValue : Number -> Maybe Number,
 hexValue = c ->
-	if (isDigit c)                                   (Some (digitToInt c))
+	if (isDigit c)                                   (Some (digitValue c))
 	< if (and (lte c (char 'a')) (lte (char 'f') c)) (Some (add 10 (sub (char 'a') c)))
 	< if (and (lte c (char 'A')) (lte (char 'F') c)) (Some (add 10 (sub (char 'A') c)))
 	< None,
@@ -213,7 +210,7 @@ parseHex4 = text ->
 	if (lt 4 (length text)) (failure "four hexadecimal digits expected" text) (take 4 text > map hexValue > allOrNone > {
 		None -> failure "four hexadecimal digits expected" text,
 		Some ds -> parseStringBody (drop 4 text)
-			> fmap ([chars, r] -> [List (foldl (acc -> d -> add d (mul 16 acc)) 0 ds) chars, r])
+			> map ([chars, r] -> [List (foldl (acc -> d -> add d (mul 16 acc)) 0 ds) chars, r])
 	}),
 
 -- parseArrayBody text, parseObjectBody text: called with the opening bracket
@@ -224,7 +221,7 @@ parseArrayBody : String -> Parsed Json,
 parseArrayBody = {
 	List c rest as all -> if (eq c (char ']'))
 		(Ok [JArray [], rest])
-		(parseElements all > fmap ([items, r] -> [JArray items, r])),
+		(parseElements all > map ([items, r] -> [JArray items, r])),
 	Empty -> failure "unterminated array" []
 },
 
@@ -232,7 +229,7 @@ parseElements : String -> Parsed (List Json),
 parseElements = text -> parseValue text > andThen ([value, rest] ->
 	skipSpace rest > {
 		List c more as here ->
-			if (eq c (char ','))   (parseElements more > fmap ([items, r] -> [List value items, r]))
+			if (eq c (char ','))   (parseElements more > map ([items, r] -> [List value items, r]))
 			< if (eq c (char ']')) (Ok [[value], more])
 			< failure "expected , or ]" here,
 		Empty -> failure "unterminated array" []
@@ -242,7 +239,7 @@ parseObjectBody : String -> Parsed Json,
 parseObjectBody = {
 	List c rest as all -> if (eq c (char '}'))
 		(Ok [JObject [], rest])
-		(parseMembers all > fmap ([pairs, r] -> [JObject pairs, r])),
+		(parseMembers all > map ([pairs, r] -> [JObject pairs, r])),
 	Empty -> failure "unterminated object" []
 },
 
@@ -250,7 +247,7 @@ parseMembers : String -> Parsed (List [String, Json]),
 parseMembers = text -> parseMember (skipSpace text) > andThen ([pair, rest] ->
 	skipSpace rest > {
 		List c more as here ->
-			if (eq c (char ','))   (parseMembers more > fmap ([pairs, r] -> [List pair pairs, r]))
+			if (eq c (char ','))   (parseMembers more > map ([pairs, r] -> [List pair pairs, r]))
 			< if (eq c (char '}')) (Ok [[pair], more])
 			< failure "expected , or }" here,
 		Empty -> failure "unterminated object" []
@@ -261,7 +258,7 @@ parseMember = {
 	List c rest as all -> if (eq c dquote)
 		(parseStringBody rest > andThen ([key, afterKey] ->
 			skipSpace afterKey > {
-				List 58 afterColon -> parseValue afterColon > fmap ([value, r] -> [[key, value], r]),
+				List 58 afterColon -> parseValue afterColon > map ([value, r] -> [[key, value], r]),
 				other -> failure "expected :" other
 			}))
 		(failure "a key (a string) was expected" all),

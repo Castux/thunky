@@ -150,8 +150,8 @@ show [
   math.max 3 7,       -- 7
   math.min 3 7,       -- 3
   math.clamp 0 10 15, -- 10 (clamped to upper bound)
-  math.even 4,        -- True
-  math.odd 7,         -- True
+  math.isEven 4,        -- True
+  math.isOdd 7,         -- True
   math.gcd 18 48,     -- 6
   math.factorial 6    -- 720
 ]
@@ -204,16 +204,16 @@ show [
 ```
 import maybe in
 show [
-  maybe.fmap (mul 2) (Some 5),   -- Some 10  (applied inside)
-  maybe.fmap (mul 2) None,       -- None     (propagated)
-  maybe.withDefault 0 (Some 42),     -- 42       (extract or default)
-  maybe.withDefault 0 None           -- 0
+  maybe.map (mul 2) (Some 5),   -- Some 10  (applied inside)
+  maybe.map (mul 2) None,       -- None     (propagated)
+  maybe.valueOr 0 (Some 42),     -- 42       (extract or default)
+  maybe.valueOr 0 None           -- 0
 ]
 ```
 
-`fmap f m` — applies `f` to the value inside `Some`, propagates `None`.
+`map f m` — applies `f` to the value inside `Some`, propagates `None`.
 
-`withDefault def m` — extracts the value from `Some`, or returns `def` if `None`. `fold def f m` applies `f` to the value, or returns `def`.
+`valueOr def m` — extracts the value from `Some`, or returns `def` if `None`. `fold def f m` applies `f` to the value, or returns `def`.
 
 ### Chaining: `andThen`
 
@@ -240,7 +240,7 @@ Many standard library functions return maybes:
 - `list.find p xs` — `Some x` for the first match, or `None`
 - `list.head xs`, `list.tail xs`, `list.nth n xs`, etc. (their `!` forms fail instead)
 - `list.lookup key assoc` — `Some value` or `None`
-- `table.get key t`, `hashmap.get key m`, `json.parse s` — `Some value` or `None`
+- `hashmap.get key m` — `Some value` or `None`; `json.parse s` — `Ok value` or `Err reason`
 
 ---
 
@@ -366,7 +366,7 @@ import list in
 write (list.join ", " ["one"; "two"; "three"])    -- one, two, three
 ```
 
-`join sep strings` concatenates a list of strings with `sep` between them. Like `split`, `startsWith` and `padLeft` below, it works on any list, so it lives in `list`; `text` keeps what is specific to characters, lines and words.
+`join sep strings` concatenates a list of strings with `sep` between them. Like `split`, `hasPrefix` and `padLeft` below, it works on any list, so it lives in `list`; `text` keeps what is specific to characters, lines and words.
 
 ```
 import list, text in
@@ -481,19 +481,19 @@ show [
 ```
 import text in
 show [
-  text.toNumber "123",                    -- Some 123
-  text.toNumber "-3.14e2",                -- Some (-314)
-  text.toNumber "12x"                     -- None: not a number
+  text.parseNumber "123",                    -- Some 123
+  text.parseNumber "-3.14e2",                -- Some (-314)
+  text.parseNumber "12x"                     -- None: not a number
 ]
 ```
 
-`text.toNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.toNumber!` is the same without the `Maybe`, for input you trust: it fails on anything that is not a number.
+`text.parseNumber` accepts exactly one decimal number — sign, digits, fraction, exponent — and nothing else, not even surrounding spaces. `text.parseNumber!` is the same without the `Maybe`, for input you trust: it fails on anything that is not a number.
 
 ```
 import list in
 show [
   list.split "," "a,b,c" > list.length,   -- 3 (the pieces are strings)
-  list.startsWith "he" "hello"            -- True
+  list.hasPrefix "he" "hello"            -- True
 ]
 ```
 
@@ -520,46 +520,9 @@ as its list of code points. `write` prints them as text.
 
 ---
 
-## `table` — association lists
-
-A table is a list of `[key, value]` pairs, `alias Table k v = List [k, v]`. Keys are compared with structural equality. Like any list it is homogeneous — every key has one type, every value another — so a record whose fields have different types is a tuple or a declared type, not a table.
-
-```
-import table in
-
-let
-  t = table.empty
-    > table.set "ada" 449
-    > table.set "bob" 312
-    > table.set "cy"  461
-in
-  show [
-    table.get "ada" t,           -- Some 449
-    table.getOr 0 "dan" t,       -- 0
-    table.values t,              -- [461; 312; 449]
-    table.hasKey "bob" t    -- True
-  ]
-```
-
-`table.set k v t` upserts: removes all existing entries for `k`, then prepends `[k, v]`. Because tables are association lists (first match wins), prepending is the correct update strategy.
-
-### Updating values
-
-```
-import table in
-let t = table.fromList [["x", 10]; ["y", 20]] in
-  show (table.update "x" (mul 3) t)
-```
-
-Output: `Table [["x", 30]; ["y", 20]]`
-
-`update k f t` applies `f` to the value for key `k` if present; no-op if absent.
-
----
-
 ## `hashmap` — hash maps
 
-`hashmap` provides an expected O(log n) key-value store backed by a binary search tree keyed on hash codes. It is the right tool when your dataset is large enough that the O(n) lookup in `table` becomes a bottleneck.
+`hashmap` is the library's key-value store: expected O(log n) lookups and updates, backed by a binary search tree keyed on hash codes.
 
 Under the hood, each key is reduced to a number by the builtin `hash` (which works on any value — numbers, strings, tuples). The BST is ordered by hash code; on a hash collision, `equal` resolves which key actually matches. The tree is never rebalanced and does not need to be: hash codes are scattered, so any insertion order builds a tree shaped like one built in random order, about 1.3 log₂ n deep on average.
 
@@ -598,7 +561,9 @@ Results from `get` are `Maybe` values, like the rest of the library's lookups. T
 | `values m` | all values in hash order |
 | `toList m` | all `[k, v]` pairs in hash order |
 | `isEmpty m`, `size m`, `hasKey k m` | inspection |
-| `mapValues f m`, `union m1 m2` | as for `table`: the two modules share their interface |
+| `mapValues f m` | `f` applied to every value |
+| `filterKeys p m`, `filterValues p m` | the entries whose key (value) satisfies `p` |
+| `union m1 m2` | the entries of both; for a key in both, `m1`'s value |
 
 ### Counting with `updateOr`
 
@@ -616,16 +581,9 @@ in
 
 `updateOr w (add 1) 1 m` means: if `w` is already in the map, add 1 to its count; otherwise insert it with count 1. `foldr` threads the map through each word from right to left.
 
-### `hashmap` vs `table`
+### Small association lists
 
-| | `table` | `hashmap` |
-|-|---------|-----------|
-| Lookup | O(n) | O(log n) |
-| Key order | insertion order (last `set` wins) | hash order |
-| Readable as literal | yes — just a list | no |
-| Switch to when | small maps, ad-hoc data | many keys, performance matters |
-
-Both modules use `equal` for key comparison so they support the same key types. For maps you construct inline and read once, `table` is simpler. For maps you update repeatedly in a loop, reach for `hashmap`.
+For a handful of pairs read once, a plain list of `[key, value]` pairs and `list.lookup` do without a map: `list.lookup "b" [["a", 1]; ["b", 2]]` is `Some 2`, in O(n).
 
 ---
 
@@ -662,13 +620,13 @@ show [
   comb.choose 2 [1; 2; 3; 4],         -- all 2-element subsets, as lists [a; b]
   comb.pairs [1; 2; 3; 4],             -- the same selections, as tuples [a, b]
   comb.permutations [1; 2; 3],         -- all orderings
-  comb.cross [1; 2] [10; 20]           -- Cartesian product, as tuples [x, y]
+  comb.cartesian [1; 2] [10; 20]           -- Cartesian product, as tuples [x, y]
 ]
 ```
 
 `subsets l` — the power set (all subsets, shortest first).
 
-`pairs` and `cross` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so its results are taken apart with `List` patterns, and the match must also cover the shorter lists the type allows (Exercise 12.8).
+`pairs` and `cartesian` give 2-tuples, ready for a `[a, b] -> …` pattern; `choose` gives lists at every size, so its results are taken apart with `List` patterns, and the match must also cover the shorter lists the type allows (Exercise 12.8).
 
 These operations can produce exponentially many results, so use `take` if you only need a few.
 
@@ -720,7 +678,7 @@ import bit, text in
 **`bigint` and `bigfloat`** — arbitrary-precision integers and floats, for when
 2⁵³ is not enough. Values have their own types, `BigInt` and `BigFloat`, so they
 cannot be mixed up with plain numbers: build them with `bigint.fromNumber` /
-`bigint.fromString`, combine them with `add`, `mul` and friends — the same names
+`bigint.parse!`, combine them with `add`, `mul` and friends — the same names
 as for numbers, chosen by type — and read them back with `toString`.
 
 ```
@@ -766,18 +724,17 @@ The full interface of all three is in
 | Module | What it provides |
 |--------|-----------------|
 | `core` | `id`, `flip`, `compose`, `const`, `on`, `ap`, `fork`, `if`, `and`, `or`, `not`, `curry`, `uncurry`, `fix`, `Ordering`, `compare` |
-| `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `even`, `odd`, `gcd`, `factorial`, `digits`, `divMod`, `isqrt`, rounding |
-| `maybe` | Optional values: `None`, `Some`, `fmap`, `andThen`, `withDefault`, `fold`, `value!`, `orAbort`, `orElse`, `when` |
-| `result` | Outcomes with a reason: `Ok`, `Err`, `fmap`, `andThen`, `withDefault`, `fold`, `toMaybe`, `orAbort` |
+| `math` | `succ`, `pred`, `abs`, `max`, `min`, `clamp`, `isEven`, `isOdd`, `gcd`, `factorial`, `digits`, `divMod`, `isqrt`, rounding |
+| `maybe` | Optional values: `None`, `Some`, `map`, `andThen`, `valueOr`, `fold`, `value!`, `orAbort`, `orElse`, `when` |
+| `result` | Outcomes with a reason: `Ok`, `Err`, `map`, `andThen`, `valueOr`, `fold`, `toMaybe`, `orAbort` |
 | `list` | Complete list library: construction, higher-order, folding, slicing, sorting, infinite lists |
-| `text` | Strings: `char`, constants, formatting, classification, `toNumber`, `compare`, `sort` |
-| `table` | Association lists (O(n)): `get`, `set`, `update`, `keys`, `values`, `union` |
+| `text` | Strings: `char`, constants, formatting, classification, `parseNumber`, `compare`, `sort` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `toList` |
 | `set` | Hash sets (O(log n)): `fromList`, `toList`, `has`, `insert`, `remove`, `union`, `intersection`, `difference` |
-| `comb` | `choose`, `pairs`, `permutations`, `cross`, `subsets` |
+| `comb` | `choose`, `pairs`, `permutations`, `cartesian`, `subsets` |
 | `heap` | Priority queues carrying their comparator: `empty`, `insert`, `top`, `pop`, `uncons`, `toList` |
 | `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |
-| `bigint`, `bigfloat` | Arbitrary precision: `fromString`, `add`, `pow`, `compare`, `toString`, `sqrt` |
+| `bigint`, `bigfloat` | Arbitrary precision: `parse`, `add`, `pow`, `compare`, `toString`, `sqrt` |
 | `json` | `parse` (a `Result`), `stringify`, `get`, `at`, `path` over the `Json` type |
 | `vec2`, `vec3`, `mat2`, `mat3` | Small vectors and matrices as tuples: `add`, `dot`, `cross`, `manhattan`, `det`, `inverse`, `solve`, `rotations` |
 | `vector`, `matrix` | Any size, as lists: `dot`, `mul`, `rref`, `rank`, `det`, `inverse`, `solve`, `solveGeneral`, `nullSpace`, exact `detInt`/`solveInt` |
@@ -799,7 +756,7 @@ import core, list, maybe in
 let
   safeSqrt = x -> if (gte 0 x) (Some (sqrt x)) None
 in
-  map (x -> safeSqrt x > maybe.fmap (mul 10)) [4; -1; 9; -4] > show
+  map (x -> safeSqrt x > maybe.map (mul 10)) [4; -1; 9; -4] > show
 ```
 
 Output: `[Some 20; None; Some 30; None]`
@@ -810,18 +767,18 @@ Output: `[Some 20; None; Some 30; None]`
 
 ### Exercise 12.2 — Word frequency
 
-Using `list.split`, `list.sortBy`, and `table`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
+Using `list.split`, `list.sortBy`, and `hashmap`, write a program that counts the frequency of each word in the string `"the cat sat on the mat the cat sat"`. Display the word-count pairs sorted by count (descending).
 
 <details>
 <summary>Solution</summary>
 
 ```
-import core, list, table in
+import core, list, hashmap in
 
 let
   words = list.split " " "the cat sat on the mat the cat sat",
-  count = list.foldr (w -> t -> table.updateOr w (add 1) 1 t) table.empty words,
-  pairs = table.keys count > list.map (w -> [w, table.getOr 0 w count])
+  count = list.foldl (m -> w -> hashmap.updateOr w (add 1) 1 m) hashmap.empty words,
+  pairs = hashmap.toList count
 in
   show (list.sortBy (core.flip (core.on core.compare core.second)) pairs)
 ```
@@ -838,7 +795,7 @@ Note: `on compare second` compares pairs by their second element (the count); `f
 
 The string `"12,,7,abc,30,4x,0"` is a comma-separated field list in which some fields are not numbers: one is empty, one is letters, one is a number with a letter stuck to it. Split it, and in a single pass keep only the fields that are numbers, converted. Then sum them.
 
-`text.toNumber` returns a `Maybe` — `Some` for a valid field, `None` otherwise — so `list.mapFilter` can do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `Maybe` is what makes "no value" distinct from "the value zero".
+`text.parseNumber` returns a `Maybe` — `Some` for a valid field, `None` otherwise — so `list.mapFilter` can do the filtering. Note that `0` is a perfectly good value, so a sentinel like `-1` or `0` would not work here; the `Maybe` is what makes "no value" distinct from "the value zero".
 
 <details>
 <summary>Solution</summary>
@@ -848,12 +805,12 @@ import list, text in
 let
   fields = list.split "," "12,,7,abc,30,4x,0"
 in
-  show [fields > mapFilter text.toNumber, fields > mapFilter text.toNumber > sum]
+  show [fields > mapFilter text.parseNumber, fields > mapFilter text.parseNumber > sum]
 ```
 
 Output: `[[12; 7; 30; 0], 49]`
 
-`mapFilter f` keeps the values of the `Some`s that `f` returns, in one pass. Written by hand, the test would be "non-empty and every character a digit" — `maybe.when (and (gt 0 (length s)) (allMatch text.isDigit s)) …` — but `toNumber` already refuses everything that is not a number, including the empty field.
+`mapFilter f` keeps the values of the `Some`s that `f` returns, in one pass. Written by hand, the test would be "non-empty and every character a digit" — `maybe.when (and (gt 0 (length s)) (all text.isDigit s)) …` — but `parseNumber` already refuses everything that is not a number, including the empty field.
 
 </details>
 
@@ -953,9 +910,9 @@ Since a string *is* a list of code points, concatenating two padded fields is ju
 
 ---
 
-### Exercise 12.7 — Word frequency with `hashmap`
+### Exercise 12.7 — The most frequent words
 
-Rewrite the word-frequency counter from Exercise 12.2 using `hashmap` instead of `table`. Then display the five most frequent words, sorted by frequency descending.
+Extend the word-frequency counter of Exercise 12.2 to a longer sentence, and display only the five most frequent words, sorted by frequency descending.
 
 <details>
 <summary>Solution</summary>

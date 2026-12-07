@@ -23,8 +23,8 @@ exponent  = { BigFloat _ e _ -> e },
 precision : BigFloat -> Number,
 precision = { BigFloat _ _ p -> p },
 
-fromInt : Number -> BigInt -> BigFloat,
-fromInt = precision -> n -> round (BigFloat n 0 precision),
+fromBigInt : Number -> BigInt -> BigFloat,
+fromBigInt = precision -> n -> round (BigFloat n 0 precision),
 
 -- fromNumber: a plain number keeps its fraction. Doubling is exact in
 -- binary, so scaling up until the value is integral loses nothing, and the
@@ -99,7 +99,7 @@ toString = digits -> BigFloat m e _ ->
 		shifted = if (builtin.lt 0 e)
 			(first (bigint.divMod (bigint.pow (math.negate e) (bigint.fromNumber 2)) scaled))
 			(bigint.mul scaled (bigint.pow e (bigint.fromNumber 2))),
-		negative = eq -1 (bigint.sign shifted),
+		negative = eq -1 (bigint.signum shifted),
 		text     = bigint.toString (bigint.abs shifted),
 		padded   = padLeft (succ digits) (char '0') text,
 		point    = builtin.sub digits (length padded)

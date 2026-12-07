@@ -158,16 +158,16 @@ This is also the real explanation for the `fibonacci` stream in chapter 10. It i
 
 The other classic failure mode is a lazily accumulated fold. Chapter 10's Exercise 10.8 timed it; here is why it happens.
 
-`list.foldl f acc` walks the list rebuilding the accumulator at each step:
+A left fold written the obvious way walks the list rebuilding the accumulator at each step:
 
 ```thunky-static
-foldl = f -> acc -> {
+lazyFoldl = f -> acc -> {
 	Empty -> acc,
-	List h t -> foldl f (f acc h) t
+	List h t -> lazyFoldl f (f acc h) t
 }
 ```
 
-Nothing here forces `f acc h`. It is a thunk, passed to the next step, which wraps it in another thunk, and so on. `foldl add 0` over 200000 elements does not add anything as it goes — it returns
+Nothing here forces `f acc h`. It is a thunk, passed to the next step, which wraps it in another thunk, and so on. `lazyFoldl add 0` over 200000 elements does not add anything as it goes — it returns
 
 ```text
 add (… (add (add 0 0) 1) …) 199999
@@ -175,12 +175,12 @@ add (… (add (add 0 0) 1) …) 199999
 
 a chain of 200000 nested unevaluated applications, and only the final `show` collapses it. The whole chain is live at once. The cost is not just time but memory, and evaluation depth proportional to the list.
 
-`list.foldlStrict` fixes it with one `seq`:
+The library's `list.foldl` avoids it with one `seq`:
 
 ```thunky-static
-foldlStrict = f -> acc -> seq acc {
+foldl = f -> acc -> seq acc {
 	Empty -> acc,
-	List h t -> foldlStrict f (f acc h) t
+	List h t -> foldl f (f acc h) t
 }
 ```
 
@@ -190,7 +190,8 @@ Measure it. Lazy:
 
 ```
 import list in
-list.range 0 200000 > list.foldl add 0 > show
+let lazyFoldl = f -> acc -> { Empty -> acc, List h t -> lazyFoldl f (f acc h) t } in
+range 0 200000 > lazyFoldl add 0 > show
 ```
 
 Output: `19999900000`
@@ -199,7 +200,7 @@ Strict:
 
 ```
 import list in
-list.range 0 200000 > list.foldlStrict add 0 > show
+list.range 0 200000 > list.foldl add 0 > show
 ```
 
 Output: `19999900000`
@@ -207,27 +208,16 @@ Output: `19999900000`
 Measured on a native build:
 
 ```text
-elements    foldl        foldlStrict
+elements    lazyFoldl      list.foldl
    200000     1.5 s          0.9 s
   1000000     7.4 s          4.2 s
   2000000    14.9 s          8.6 s
   5000000    over 3 min      21.0 s
 ```
 
-Notice that the gap is not a constant factor — it widens. At 200000 elements `foldl` is 1.7× slower; at two million it is still about 1.7×, but at five million it stops being a factor at all. This program does not finish:
+Notice that the gap is not a constant factor — it widens. At 200000 elements the lazy fold is 1.7× slower; at two million it is still about 1.7×, but at five million it stops being a factor at all: the lazy fold over `range 0 5000000` was killed after 3 minutes with no output, while the strict one completes in 21 seconds. That is the shape of a space problem: fine, fine, fine, then a cliff. It is why the library's left fold is the strict one.
 
-```thunky-static
-import list in
-list.range 0 5000000 > list.foldl add 0 > show
-```
-
-```text
-killed after 3 minutes with no output
-```
-
-while the strict version of the same thing completes in 21 seconds. That is the shape of a space problem: fine, fine, fine, then a cliff. Which is why `foldlStrict` is worth reaching for *before* you hit the cliff, not after.
-
-Note the placement of the `seq` in `foldlStrict`. Writing it the obvious way, wrapping the recursive call —
+Note the placement of the `seq` in `foldl`. Writing it the obvious way, wrapping the recursive call —
 
 ```text
 seq acc (goStrict (add acc h) t)
@@ -243,7 +233,7 @@ An honest accounting. Laziness is not free, and these are the places you pay:
 
 **Thunk allocation.** Every unevaluated expression is a heap object with room for its result. A tight arithmetic loop in Thunky allocates where a strict language would use a register. This is a constant factor, usually a small one, and it is the price of everything else in chapter 10 — but it is not zero.
 
-**Lazy accumulators are space leaks waiting to happen.** Any recursion that threads a value through many steps without forcing it builds a chain. `foldl` is the famous case, but a hand-written loop with an `acc -> ...` parameter has exactly the same problem, and so does a counter in a `table` or `hashmap` that is updated a million times and read once.
+**Lazy accumulators are space leaks waiting to happen.** Any recursion that threads a value through many steps without forcing it builds a chain. `foldl` is the famous case, but a hand-written loop with an `acc -> ...` parameter has exactly the same problem, and so does a counter in a `hashmap` that is updated a million times and read once.
 
 **`show` and `eval` force everything.** They are normal-form operations, and on a large structure that means the entire structure — built, forced, and held live while it is printed. Compare:
 
@@ -274,7 +264,7 @@ Output: `99999` — in about 1.25 s, thirty times longer, because `eval` built a
 A short checklist, roughly in order of how often it matters.
 
 1. **Bind repeated sub-expressions with `let`.** Two occurrences means two thunks means twice the work. This is the highest-yield fix by a wide margin and it costs nothing in readability.
-2. **Use `list.foldlStrict` when reducing a long list to a single strict value.** Sums, counts, maxima, building a `hashmap` of tallies — anything where the combiner is strict in the accumulator.
+2. **Use `list.foldl` when reducing a long list to a single strict value.** Sums, counts, maxima, building a `hashmap` of tallies — anything where the combiner is strict in the accumulator.
 3. **Use `foldr` when building a list.** It is the one that works on infinite lists, because a lazy combiner never demands the rest of the fold.
 4. **Prefer functions that force only what they need.** `list.length` over `eval`; `list.take n` before `show`; `peek` over `show` when you are only looking.
 5. **Reach for `seq` only when you have measured a problem.** Sprinkling `seq` around does not make a program faster; it makes it strict, which is sometimes slower and always harder to reason about. Chapter 10's laziness is the default for good reasons.
@@ -289,7 +279,7 @@ The order matters: (1) is a correctness-of-thinking issue you should apply alway
 - Name patterns force nothing; structure patterns force one cell; arithmetic forces numbers; `seq` forces to WHNF; `show`, `string` and `eval` force to normal form; `peek` forces to a bounded normal form.
 - `seq a b` forces `a` to WHNF and returns `b`. It is a builtin for speed only — a number pattern with a catch-all does the same thing, on numbers.
 - Sharing is **per binding, not per call**: each occurrence of an expression is its own thunk. Two occurrences, twice the work.
-- `foldl` on a long list builds an O(n) chain of live thunks; `foldlStrict` runs in constant space. The difference goes from a factor to a cliff as the list grows.
+- A left fold that does not force its accumulator builds an O(n) chain of live thunks on a long list; `list.foldl` forces it and runs in constant space. The difference goes from a factor to a cliff as the list grows.
 - Laziness costs thunk allocation, invites accumulator leaks, and turns `show`/`eval` into whole-structure operations. `peek` is the bounded alternative.
 
 ---
@@ -372,7 +362,7 @@ seq before the case lambda   0.84 s
 seq wrapping the recursion   1.25 s
 ```
 
-Both keep the accumulator in WHNF, so both run in constant space — the difference is not a leak. In the second version `seq`'s second argument is the recursive call, so each step allocates a thunk for it and pushes an update frame to force it. In the first, `seq acc` returns the case lambda, which is then applied to the list, leaving the recursion in tail position. This is why `list.foldlStrict` is written the way it is.
+Both keep the accumulator in WHNF, so both run in constant space — the difference is not a leak. In the second version `seq`'s second argument is the recursive call, so each step allocates a thunk for it and pushes an update frame to force it. In the first, `seq acc` returns the case lambda, which is then applied to the list, leaving the recursion in tail position. This is why `list.foldl` is written the way it is.
 
 </details>
 
@@ -443,19 +433,19 @@ let myMap = f -> list.foldr (x -> rest -> List (f x) rest) [] in
 
 Output: `[3; 6; 9; 12; 15; 18]`
 
-Reducing to one strict value: `foldlStrict`, because `add` is strict in the accumulator and the list is long.
+Reducing to one strict value: `foldl`, because `add` is strict in the accumulator and the list is long.
 
 ```
 import list in
-let mySum = list.foldlStrict add 0 in
+let mySum = list.foldl add 0 in
   list.range 0 200000 > mySum > show
 ```
 
 Output: `19999900000`
 
-They cannot swap. `foldr` here returns `List (f x) <thunk>` after looking at exactly one cell, so `take 6` never demands the seventh — that is what makes it work on `upFrom 1`. But `foldr add 0` over a long list builds the same O(n) chain `foldl` does, because `add` cannot produce anything without both operands. Conversely `foldlStrict` must reach the end of the list before it returns anything at all, so it can never touch an infinite one.
+They cannot swap. `foldr` here returns `List (f x) <thunk>` after looking at exactly one cell, so `take 6` never demands the seventh — that is what makes it work on `upFrom 1`. But `foldr add 0` over a long list builds the same O(n) chain a lazy left fold does, because `add` cannot produce anything without both operands. Conversely `foldl` must reach the end of the list before it returns anything at all, so it can never touch an infinite one.
 
-The rule: **`foldr` to build, `foldlStrict` to reduce, plain `foldl` for short lists where neither matters.**
+The rule: **`foldr` to build, `foldl` to reduce.**
 
 </details>
 

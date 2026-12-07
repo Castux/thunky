@@ -214,10 +214,10 @@ An association list is a list of `[key, value]` pairs. `list.lookup` searches it
 ```
 import list, maybe in
 let phonebook = [["Alice", "555-1234"]; ["Bob", "555-5678"]] in
-  phonebook > list.lookup "Bob" > withDefault "unknown" > write    -- 555-5678
+  phonebook > list.lookup "Bob" > valueOr "unknown" > write    -- 555-5678
 ```
 
-`lookup` returns a `Maybe`, here `Some "555-5678"`; `withDefault` unwraps it, with a fallback for `None`. The pairs are tuples, so keys and values may have different types: `phonebook : List [String, String]`. The `table` module (Chapter 12) adds higher-level operations.
+`lookup` returns a `Maybe`, here `Some "555-5678"`; `valueOr` unwraps it, with a fallback for `None`. The pairs are tuples, so keys and values may have different types: `phonebook : List [String, String]`. For many keys or repeated updates, the `hashmap` module (Chapter 12).
 
 ---
 
@@ -325,7 +325,7 @@ Output: `165`
 import list, text in
 let words = s ->
   s > list.groupBy (a -> b -> equal (text.isSpace a) (text.isSpace b))
-    > list.filter (list.noneMatch text.isSpace)
+    > list.filter (list.none text.isSpace)
 in
   words "  the quick   brown fox " > list.map write > eval
 ```

@@ -29,14 +29,14 @@ let
 	width = grid > map length > maximumOr 0,
 	sheet = grid > map (padRight width space) > transpose,
 
-	blank = allMatch (eq space),
+	blank = all (eq space),
 	problems = sheet > splitWith blank > filter (isEmpty *> not),
 
 	-- a problem without its operator row, one string per column
-	digits = map initCell,
+	digits = map dropLast,
 
 	-- spaces are alignment, and a strip with no digit at all is not an operand
-	operands = map (filter isDigit) *> mapFilter toNumber,
+	operands = map (filter isDigit) *> mapFilter parseNumber,
 
 	operator = problem -> problem > map (lastOr space) > filter (neq space) > {
 		List op _ -> if (eq (char '+') op) sum product,

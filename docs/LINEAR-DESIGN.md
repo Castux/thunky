@@ -66,7 +66,7 @@ These decide the module layout more than the mathematics does.
 - **Overloading only happens across modules.** A unit's own declarations
   shadow imports, and one module cannot define `add` twice. Reusing `add`,
   `scale` and `mul` for each shape therefore needs one module per shape.
-  (Verified: with `vec2` and `vec3` imported, `foldlStrict add [0, 0] ps`,
+  (Verified: with `vec2` and `vec3` imported, `foldl add [0, 0] ps`,
   `[1, 2, 3] > add [1, 1, 1]` and `add 1 2` each resolve to the right `add`.)
 - **The cost is ambiguity in generic helpers.** With `vec2, vec3` imported, a
   binding `double = x -> add x x` that nothing pins down is a compile error:
@@ -95,7 +95,7 @@ These decide the module layout more than the mathematics does.
   or a matrix row after k elimination steps, becomes a chain of k thunks per
   entry. Every operation that returns numbers should return them forced: `eval`
   on small tuples, and `eval` per row in elimination. This is the same issue
-  `foldlStrict` solves for scalars.
+  `foldl` solves for scalars.
 
 ---
 
@@ -127,7 +127,7 @@ matrix it is. A segment given as a pair of points has the same type, so
 The alternative is `type Matrix = Matrix Number Number (List (List Number))`
 (rows, columns, data).
 
-- **Alias:** parsed input (`lines > map (words > map toNumber!)`) is already a
+- **Alias:** parsed input (`lines > map (words > map parseNumber!)`) is already a
   matrix. `list` functions (`map`, `transpose`, `nth`, `zipWith`) apply with no
   conversion. Shapes are unchecked: a ragged or mismatched input is not
   detected (see decision 4).

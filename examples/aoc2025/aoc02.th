@@ -24,7 +24,7 @@ import core, list, maybe, math, text in
 
 let
 	-- a range is written low-high; it is kept as the pair [low, high]
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 	bounds = {
 		[low; high] -> [low, high],
 		_ -> abort "a range is two numbers"
@@ -51,7 +51,7 @@ let
 	widths = high -> digits high > length > rangeIncl 2,
 
 	-- part 1: two halves, so w = 2d and any d-digit block will do
-	part1 = [low, high] -> widths high > filter even
+	part1 = [low, high] -> widths high > filter isEven
 		> map (w -> repeatSum (const sumBetween) low high w (div 2 w)) > sum,
 
 	-- part 2: any number of repeats, so d is any proper divisor of w

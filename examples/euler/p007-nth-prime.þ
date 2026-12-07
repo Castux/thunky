@@ -12,6 +12,6 @@ let
 	primes  = prepend [2] (upFrom 3 > filter isPrime),
 	isPrime = n -> primes
 		> takeWhile (lte (sqrt n))
-		> noneMatch (p -> eq 0 (mod p n))
+		> none (p -> eq 0 (mod p n))
 in
 	nth! 10000 primes > show

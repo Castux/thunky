@@ -9,19 +9,19 @@
 -- modulus small enough to factor over lunch. It demonstrates the arithmetic and
 -- nothing about security.
 
-import core, list, text, bigint in
+import core, list, maybe, text, bigint in
 
 let
 	-- p and q are primes; n = pq, and d is the inverse of e modulo (p-1)(q-1).
-	p = bigint.fromString "4933908338512403",
-	q = bigint.fromString "8638996934050073",
+	p = bigint.parse "4933908338512403" > orAbort "not an integer",
+	q = bigint.parse "8638996934050073" > orAbort "not an integer",
 	n = bigint.mul p q,
 
 	-- e is small enough to be a plain number; d is not, and that is the point.
 	-- Passing an exponent this size to `bigint.powMod` would silently never
 	-- terminate, since `pred d` cannot change a float64 that large.
 	publicExponent  = 65537,
-	privateExponent = bigint.fromString "29914924063527903464199429327425",
+	privateExponent = bigint.parse "29914924063527903464199429327425" > orAbort "not an integer",
 
 	encrypt = bigint.powMod n publicExponent,
 	decrypt = bigint.powModBig n privateExponent,

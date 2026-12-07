@@ -22,9 +22,9 @@ let
 	machines = stdin > lines > map words,
 
 	-- "[.##.]" and "(0,2,3)" both want their brackets taken off
-	inside = drop 1 *> initCell,
+	inside = drop 1 *> dropLast,
 
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 
 	lights = target -> word -> word > inside > split "," > map number
 		> (listed -> range 0 (length target) > map (i -> has i listed)),
@@ -39,7 +39,7 @@ let
 		List pattern fields ->
 			let
 				target = pattern > inside > map (eq (char '#')),
-				buttons = fields > initCell > map (lights target),
+				buttons = fields > dropLast > map (lights target),
 				-- no set is larger than every button, so this stands in for infinity
 				never = succ (length buttons),
 				press = best -> pressed -> state -> {

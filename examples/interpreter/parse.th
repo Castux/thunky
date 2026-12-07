@@ -415,8 +415,8 @@ toPattern = {
 	EWildcard    -> Some PWildcard,
 	ENumber n    -> Some (PNumber n),
 	ECon name    -> Some (PCon name []),
-	EAs inner name -> toPattern inner > fmap (pattern -> PAs pattern name),
-	ETuple items -> items > map toPattern > allOrNone > fmap PTuple,
+	EAs inner name -> toPattern inner > map (pattern -> PAs pattern name),
+	ETuple items -> items > map toPattern > allOrNone > map PTuple,
 	EApply f a   -> constructorPattern f [a],
 	_            -> None
 },
@@ -426,7 +426,7 @@ toPattern = {
 constructorPattern : Expr -> List Expr -> Maybe Pattern,
 constructorPattern = function -> arguments -> function > {
 	EApply f a -> constructorPattern f (List a arguments),
-	ECon name  -> arguments > map toPattern > allOrNone > fmap (PCon name),
+	ECon name  -> arguments > map toPattern > allOrNone > map (PCon name),
 	_          -> None
 },
 

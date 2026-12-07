@@ -31,7 +31,7 @@ let
 		Empty -> abort "the manifold is empty"
 	},
 
-	shiftRight = row -> prepend [0] (initCell row),
+	shiftRight = row -> prepend [0] (dropLast row),
 	shiftLeft  = row -> append [0] (drop 1 row),
 	sum3 = a -> b -> c -> add a (add b c),
 

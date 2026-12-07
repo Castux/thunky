@@ -91,10 +91,10 @@ let
 			if (isWall ahead)           [player, boxes]
 			< if (has ahead boxes) (if (or (isWall beyond) (has beyond boxes))
 										[player, boxes]
-										[ahead, replace ahead beyond boxes])
+										[ahead, replaceOne [ahead] [beyond] boxes])
 			< [ahead, boxes],
 
-	solved = [player, boxes] -> boxes > allMatch (box -> has box targets),
+	solved = [player, boxes] -> boxes > all (box -> has box targets),
 
 	-- Commands --------------------------------------------------------------
 	--
@@ -116,7 +116,7 @@ let
 		["", Blank]
 	],
 
-	parseCommand = word -> lookup word commands > withDefault (Unknown word),
+	parseCommand = word -> lookup word commands > valueOr (Unknown word),
 
 	-- Rendering -------------------------------------------------------------
 

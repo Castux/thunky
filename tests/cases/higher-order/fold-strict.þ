@@ -1,8 +1,8 @@
--- foldlStrict agrees with foldl but forces the accumulator each step.
+-- foldl forces the accumulator each step, so a long fold runs in constant depth.
 import list in
 
 show [
-  [1; 2; 3; 4; 5] > foldlStrict add 0,
-  range 1 1000 > foldlStrict add 0,
-  [10; 20; 30] > foldlStrict (acc -> x -> prepend (string x) acc) ""
+  [1; 2; 3; 4; 5] > foldl add 0,
+  range 1 1000 > foldl add 0,
+  [10; 20; 30] > foldl (acc -> x -> prepend (string x) acc) ""
 ]

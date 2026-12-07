@@ -47,6 +47,35 @@ interface is the language, the standard library, and the command line.
   arithmetic (`magAdd`, `normalize`, `order`, …), `json`'s parser and printer
   helpers, `bit.powerOfTwo` (use `pow k 2`), `bigfloat.round`, `align` and
   `order`, and a few others are no longer importable.
+- **Breaking:** the standard library's names and argument orders, frozen for
+  2.0 (V2-RELEASE-PROPOSAL.md §4):
+  - renamed: `maybe`/`result` `withDefault` → `valueOr`, `fmap` → `map`;
+    `maybe.cat` → `somes`; `math.even`/`odd` → `isEven`/`isOdd`;
+    `bigint.sign` → `signum`; `bigfloat.fromInt` → `fromBigInt`;
+    `text.stringToLower`/`stringToUpper` → `lowercase`/`uppercase`,
+    `digitToInt`/`intToDigit` → `digitValue`/`digitChar`, `toNumber(!)` →
+    `parseNumber(!)`; `bit.size` → `modulus`; `matrix.rows`/`cols` →
+    `rowCount`/`colCount`; `comb.cross` → `cartesian`; `list.hasSub`,
+    `startsWith`, `endsWith` → `hasInfix`, `hasPrefix`, `hasSuffix`;
+    `anyMatch`/`allMatch`/`noneMatch` → `any`/`all`/`none`;
+  - one replace family: `replace old new` replaces every occurrence of a
+    sublist, `replaceOne` the first, `replaceWith`/`replaceOneWith` runs
+    satisfying a predicate (were `replaceAllSub`, `replaceSub`,
+    `replaceAllWith`); the element `replace`/`replaceAll` are gone
+    (`replace [x] [y]`);
+  - `list.foldl` is strict (the former `foldlStrict`, which is gone);
+  - `bigint.fromString` → `bigint.parse : String -> Maybe BigInt`, strict
+    (an optional `-` and digits, nothing else), and `parse!`;
+  - reordered so the subject comes last: `set.difference x s` is s \ x,
+    `set.isSubset` → `isSubsetOf b a` (a ⊆ b), `heap.union other h` keeps
+    `h`'s comparator, `linsys.addEquation e s`;
+  - `bit.toBits`/`fromBits` are most significant first;
+  - removed: the `table` module (use `hashmap`, or `list.lookup` on pairs),
+    `json.toTable`, `maybe.fromList` (`list.head`), `list.orList`/`andList`
+    (`any id`, `all id`), `bit.bitAt` (`testBit`).
+  - added: `list.dropLast` (the total `init`), `set.filter`,
+    `hashmap.filterKeys`, `filterValues`, `hasValue`.
+- Fixed: `math.isOdd` (was `odd`) returned `False` for negative odd numbers.
 
 - **Breaking:** a backslash in a `"…"` string starts an escape. A literal that
   contained one is now an error ("unknown escape sequence") or, for `\n`, `\t`,

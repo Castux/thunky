@@ -192,7 +192,7 @@ import list, math in
 ```
 
 The modules nearly every program uses are `core` (`if`, `and`, `compose`, …),
-`list` and `maybe`; the others include `math`, `text`, `table`, `hashmap`,
+`list` and `maybe`; the others include `math`, `text`, `hashmap`, `set`,
 `comb` and `heap`. Chapter 12 tours them, and Chapter 14 covers writing your
 own. What needs no import is the builtins (`add`, `eq`, `show`, …) and the
 types they use, `Bool`, `List` and `String`, with their constructors `True`,

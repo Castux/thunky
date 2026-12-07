@@ -39,5 +39,5 @@ in
 		format "Y fibonacci 0..10:  %s" [rangeIncl 0 10 > map fibonacci > string];
 		format "fix factorial 0..10: %s" [rangeIncl 0 10 > map factorialFix > string];
 		format "Y and fix agree:    %s"
-			[rangeIncl 0 12 > allMatch (fork eq factorial factorialFix) > string]
+			[rangeIncl 0 12 > all (fork eq factorial factorialFix) > string]
 	] > writeList

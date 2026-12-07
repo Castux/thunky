@@ -25,7 +25,7 @@ let
 	-- Sections are accumulated by folding the lines: a marker starts a new
 	-- section, anything else joins the current one.
 	addLine = [sections, name, body] -> line ->
-		if (startsWith sectionMark line)
+		if (hasPrefix sectionMark line)
 			[append [[name, unlines (reverse body)]] sections, trim (drop 4 line), []]
 			[sections, name, List line body],
 
@@ -40,7 +40,7 @@ let
 	-- Each source's offsets start from an origin of its own (see lex.tokens):
 	-- the program's from 0, the modules' from a multiple of 10^9.
 	moduleSections = sections
-		> filter ([name, _] -> startsWith "module " name)
+		> filter ([name, _] -> hasPrefix "module " name)
 		> mapIndex (index -> [name, body] ->
 			[trim (drop 7 name), mul (pow 9 10) (succ index), body]),
 

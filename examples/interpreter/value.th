@@ -137,4 +137,4 @@ deepEqual = a -> b -> [a, b] > {
 },
 
 allEqual : List Value -> List Value -> Bool,
-allEqual = xs -> ys -> and (eq (length xs) (length ys)) (andList (zipWith deepEqual xs ys))
+allEqual = xs -> ys -> and (eq (length xs) (length ys)) (all id (zipWith deepEqual xs ys))

@@ -35,8 +35,8 @@ choose : Number -> List a -> List (List a),
 choose = n -> l -> map first (subsetsWithRest n l),
 
 -- cross a b: Cartesian product — all tuples [x, y] with x from a, y from b
-cross : List a -> List b -> List [a, b],
-cross = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
+cartesian : List a -> List b -> List [a, b],
+cartesian = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
 
 -- sequences k l: all lists of length k drawn from l, repetition allowed
 -- (|l|^k of them, in lexicographic order of l). Each step puts every element

@@ -58,7 +58,7 @@ pow = e -> m -> let
 	h = pow (div 2 e) m,
 	h2 = mul h h
 in
-	if (lte 0 e) identity < if (even e) h2 (mul m h2),
+	if (lte 0 e) identity < if (isEven e) h2 (mul m h2),
 
 det : Mat3 -> Number,
 det = [r1, r2, r3] -> vec3.dot r1 (vec3.cross r2 r3),

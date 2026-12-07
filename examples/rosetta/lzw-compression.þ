@@ -52,7 +52,7 @@ let
 							-- The entry is either already known, or is the one this
 							-- step is about to create: previous plus its own head.
 							entry = hashmap.get code dict
-								> withDefault (append (take 1 previous) previous),
+								> valueOr (append (take 1 previous) previous),
 							grown = hashmap.set nextCode (append (take 1 entry) previous) dict
 						in
 							List entry (rec grown (succ nextCode) entry more)
@@ -74,5 +74,5 @@ in
 		format "matches:  %s" [string (equal codes expected)];
 		prepend "decoded:  " (decode codes);
 		format "round trips: %s"
-			[["banana"; "aaaaaa"; "x"; ""; sample] > allMatch roundTrip > string]
+			[["banana"; "aaaaaa"; "x"; ""; sample] > all roundTrip > string]
 	] > writeList

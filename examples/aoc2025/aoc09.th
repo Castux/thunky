@@ -34,7 +34,7 @@ let
 		_ -> abort message
 	},
 
-	number = s -> toNumber s > orAbort (prepend "not a number: " s),
+	number = s -> parseNumber s > orAbort (prepend "not a number: " s),
 	corners = stdin > lines > map (split "," *> map number *> pairUp "a corner is two numbers"),
 
 	runs = points ->

@@ -23,11 +23,11 @@ import core, list, math, hashmap, text in
 let
 	limit = 1000000,
 
-	next = n -> if (even n) (div 2 n) (succ (mul 3 n)),
+	next = n -> if (isEven n) (div 2 n) (succ (mul 3 n)),
 
 	-- lengthOf known m: the chain length of any m below the current start.
 	-- Odd values are in the table; even ones halve down to an odd one.
-	lengthOf = known -> m -> if (even m)
+	lengthOf = known -> m -> if (isEven m)
 		(succ (lengthOf known (div 2 m)))
 		(hashmap.getOr 0 m known),
 
@@ -65,7 +65,7 @@ let
 	seeded = hashmap.singleton 1 1
 in
 	range 3 limit
-	> filter odd
-	> foldlStrict step [seeded, 1, 1]
+	> filter isOdd
+	> foldl step [seeded, 1, 1]
 	> ([known, best, bestLength] -> [best, bestLength])
 	> show

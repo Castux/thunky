@@ -74,7 +74,7 @@ let
 	-- replacing each run by its length and its digit is the whole rule.
 
 	lookAndSay = iterate (groupBy equal *> flatMap (run -> [length run; headOr 0 run])) [1],
-	digitsToString = map intToDigit,
+	digitsToString = map digitChar,
 
 	-- Newton's method as a stream -------------------------------------------
 	--
@@ -95,7 +95,7 @@ let
 	-- records are an infinite filter over an infinite map, with the best value
 	-- so far carried in the recursion.
 
-	collatz = n -> iterate (x -> if (even x) (div 2 x) (add 1 (mul 3 x))) n
+	collatz = n -> iterate (x -> if (isEven x) (div 2 x) (add 1 (mul 3 x))) n
 		> takeWhile (neq 1)
 		> append [1],
 

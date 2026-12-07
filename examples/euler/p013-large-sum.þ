@@ -12,7 +12,7 @@ import core, list, text, bigint in
 	stdin
 	> split [lf]
 	> filter (isEmpty *> not)
-	> map bigint.fromString
+	> map bigint.parse!
 	> foldl bigint.add bigint.zero
 	> bigint.toString
 	> take 10

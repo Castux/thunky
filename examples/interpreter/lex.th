@@ -58,7 +58,7 @@ scan = rest -> offset -> rest > {
 	Empty -> [Token LEnd offset],
 	List c more ->
 		if (isSpace c)                       (scan more (succ offset))
-		< if (startsWith "--" rest)          (let dropped = takeWhile (neq lf) rest in
+		< if (hasPrefix "--" rest)          (let dropped = takeWhile (neq lf) rest in
 			scan (drop (length dropped) rest) (add offset (length dropped)))
 		< if (isDigit c)                     (scanNumber rest offset)
 		< if (isIdentifierStart c)           (scanWord rest offset)
@@ -80,7 +80,7 @@ scanNumber = rest -> offset ->
 		},
 		digits = prepend whole fraction
 	in
-		List (Token (LNumber (text.toNumber digits > withDefault 0)) offset)
+		List (Token (LNumber (text.parseNumber digits > valueOr 0)) offset)
 			(scan (drop (length digits) rest) (add offset (length digits))),
 
 scanWord : String -> Number -> List Token,
@@ -88,7 +88,7 @@ scanWord = rest -> offset ->
 	let
 		bare = takeWhile isIdentifierPart rest,
 		-- A lowercase name may end in `!`, the mark of a partial function.
-		marked = and (startsWith "!" (drop (length bare) rest))
+		marked = and (hasPrefix "!" (drop (length bare) rest))
 			(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (has bare keywords)))),
 		word = if marked (append "!" bare) bare,
 		lexeme = if (has word keywords) (LKeyword word)
@@ -115,7 +115,7 @@ scanString = rest -> offset ->
 -- rest of the parse's context.
 scanSymbol : String -> Number -> List Token,
 scanSymbol = rest -> offset ->
-	symbols > find (s -> startsWith s rest) > {
+	symbols > find (s -> hasPrefix s rest) > {
 		Some symbol -> List (Token (LSymbol symbol) offset)
 			(scan (drop (length symbol) rest) (add offset (length symbol))),
 		None -> List (Token (LSymbol (take 1 rest)) offset) (scan (drop 1 rest) (succ offset))

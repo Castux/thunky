@@ -28,7 +28,7 @@ const SPLIT_DOCS = {
 // The modules documented in STDLIB.md, in its order: one page each.
 const STDLIB_MODULES = [
     ["core", "core"], ["maybe", "maybe"], ["result", "result"], ["math", "math"],
-    ["list", "list"], ["comb", "comb"], ["heap", "heap"], ["table", "table"],
+    ["list", "list"], ["comb", "comb"], ["heap", "heap"],
     ["hashmap", "hashmap"], ["set", "set"], ["bit", "bit"],
     ["bigint", "bigint, bigfloat"], ["vec2", "vec2, vec3"], ["mat2", "mat2, mat3"],
     ["vector", "vector"], ["matrix", "matrix"], ["linsys", "linsys"],

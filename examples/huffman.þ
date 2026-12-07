@@ -19,7 +19,7 @@
 -- implementations special-case it; this one encodes it to zero bits, and the
 -- round trip reports FAILED.
 
-import core, list, maybe, math, text, heap, table in
+import core, list, maybe, math, text, heap, hashmap in
 
 let
 	-- A Huffman tree: a leaf holding one code point, or a node holding two
@@ -35,7 +35,7 @@ let
 	-- three combinators — no mutable counter anywhere.
 
 	counts = sample > sort > groupBy equal
-		> mapFilter (run -> head run > maybe.fmap (c -> [c, length run])),
+		> mapFilter (run -> head run > maybe.map (c -> [c, length run])),
 
 	byWeight = on compare first,      -- lightest first: a min-heap on the weight of a [weight, tree] pair
 
@@ -71,9 +71,9 @@ let
 
 	-- Encoding and decoding -------------------------------------------------
 
-	codeTable = table.fromList codes,
+	codeTable = hashmap.fromList codes,
 
-	encoded = sample > flatMap (c -> table.getOr "" c codeTable),
+	encoded = sample > flatMap (c -> hashmap.getOr "" c codeTable),
 
 	-- Decoding walks the tree bit by bit; reaching a leaf emits its character
 	-- and restarts from the root. The result is lazy: `take 10 (decode bits)`
@@ -105,7 +105,7 @@ let
 
 	packed  = encoded
 		> append (replicate padding (char '0'))
-		> map digitToInt
+		> map digitValue
 		> chunksOf 8
 		> map (foldl (acc -> bit -> add bit (mul 2 acc)) 0),
 
@@ -118,7 +118,7 @@ let
 
 	codeRow = [c, code] -> flatten [
 		list.padRight 5 text.space (charLabel c);
-		list.padLeft 4 text.space (string (table.getOr 0 c (table.fromList counts)));
+		list.padLeft 4 text.space (string (hashmap.getOr 0 c (hashmap.fromList counts)));
 		"  ";
 		code
 	],

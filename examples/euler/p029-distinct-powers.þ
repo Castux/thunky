@@ -9,7 +9,7 @@
 
 import list, comb, set, bigint in
 
-	comb.cross (rangeIncl 2 100) (rangeIncl 2 100)
+	comb.cartesian (rangeIncl 2 100) (rangeIncl 2 100)
 	> map ([a, b] -> bigint.pow b (bigint.fromNumber a))
 	> set.fromList
 	> set.size

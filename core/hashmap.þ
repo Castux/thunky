@@ -27,7 +27,7 @@ size = {
 
 -- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
 fromList : List [k, v] -> HashMap k v,
-fromList = foldlStrict (m -> [k, v] -> set k v m) empty,
+fromList = foldl (m -> [k, v] -> set k v m) empty,
 
 -- get k m: Some value if key k is in m, None otherwise
 get : k -> HashMap k v -> Maybe v,
@@ -50,7 +50,7 @@ hasKey = k -> m -> get k m > isSome,
 
 -- getOr def k m: value for key k, or def if absent
 getOr : v -> k -> HashMap k v -> v,
-getOr = def -> k -> m -> withDefault def (get k m),
+getOr = def -> k -> m -> valueOr def (get k m),
 
 -- set k v m: insert or replace the entry for key k
 set : k -> v -> HashMap k v -> HashMap k v,
@@ -147,9 +147,20 @@ mapValues = f -> {
 	Bin h k v left right -> Bin h k (f v) (mapValues f left) (mapValues f right)
 },
 
+-- filterKeys p m, filterValues p m: the entries whose key (value) satisfies p;
+-- O(n log n)
+filterKeys : (k -> Bool) -> HashMap k v -> HashMap k v,
+filterKeys = p -> m -> toList m > list.filter (kv -> p (first kv)) > fromList,
+filterValues : (v -> Bool) -> HashMap k v -> HashMap k v,
+filterValues = p -> m -> toList m > list.filter (kv -> p (second kv)) > fromList,
+
+-- hasValue v m: True if some key maps to v; O(n)
+hasValue : v -> HashMap k v -> Bool,
+hasValue = v -> m -> values m > list.any (equal v),
+
 -- union m1 m2: the entries of both; for a key in both, m1's value
 union : HashMap k v -> HashMap k v -> HashMap k v,
-union = m1 -> m2 -> toList m1 > foldlStrict (m -> [k, v] -> set k v m) m2
+union = m1 -> m2 -> toList m1 > foldl (m -> [k, v] -> set k v m) m2
 
 internal
 

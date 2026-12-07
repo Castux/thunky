@@ -17,7 +17,7 @@ let
 	binary = width -> n -> bit.toBits n
 		> take width
 		> reverse
-		> map intToDigit,
+		> map digitChar,
 
 	row = n -> let g = encode n in flatten [
 		padLeft 3 space (string n); "  ";
@@ -25,7 +25,7 @@ let
 		"  ("; padLeft 3 space (string g); ")  decoded "; string (decode g)
 	],
 
-	roundTrips = rangeIncl 0 1000 > allMatch (ap eq (encode *> decode))
+	roundTrips = rangeIncl 0 1000 > all (ap eq (encode *> decode))
 in
 	flatten [
 		["  n  binary   gray        decoded"];
