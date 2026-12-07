@@ -425,4 +425,4 @@ Also undecided: whether type variables in a signature scope over the binding's b
 
 **Changed in the implementation:** `True` and `False` are constructors at run time too (shared values of a `Con` kind), not `0`/`1`, so `show` prints them by name.
 
-**Resolved in the implementation:** they do, as recommended. A signature's type variables scope over its binding's body; within it, a nested signature or annotation that names `a` means the enclosing `a`, and only names not in scope are quantified over the inner signature (see LANGUAGE.md §8 and implementation note 3b).
+**Resolved in the implementation:** they do, as recommended. A signature's type variables scope over its binding's body; within it, a nested signature or annotation that names `a` means the enclosing `a`, and only names not in scope are quantified over the inner signature (see LANGUAGE.md §5 and implementation note 3b).

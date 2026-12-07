@@ -1,6 +1,6 @@
 -- parse.th: tokens to an abstract syntax tree.
 --
--- Recursive descent over the grammar in docs/LANGUAGE.md §5, with every parser
+-- Recursive descent over the grammar in docs/LANGUAGE.md §3, with every parser
 -- shaped `tokens -> Result a`, where a result is either
 --
 --     Ok value (remaining tokens)

@@ -8,17 +8,17 @@ The standard library is a collection of Thunky modules **embedded in the
 Thunky binary** — no separate installation is needed. Modules are written in
 Thunky itself and are split by concern across twenty-two files in `core/`, plus
 `builtin.þ`, which declares `Bool`, `List`, `String` and the builtins' types
-([§3](LANGUAGE.md#3-programs-and-modules), [§15](LANGUAGE.md#15-built-in-functions)).
+([§8](LANGUAGE.md#8-modules-and-programs), [§10](LANGUAGE.md#10-built-in-functions)).
 
 **Module search order.** For every `import name`, the runtime checks the
 directory of the program being run, then the working directory, then the
-embedded library ([§2](LANGUAGE.md#2-running-a-program)). Placing your own `list.þ` (or any
+embedded library ([§8](LANGUAGE.md#module-search)). Placing your own `list.þ` (or any
 other core module name) beside your program **shadows** the built-in one for
 that run. The builtin module is the exception: it is always the embedded one.
 
 Every module is imported explicitly, including `core`, `list` and `maybe`,
 which nearly every program uses. Only the builtin module is imported
-implicitly ([§3](LANGUAGE.md#3-programs-and-modules)).
+implicitly ([§8](LANGUAGE.md#8-modules-and-programs)).
 
 The tables below list each module's **public interface**: the bindings that are
 supported and will not change shape without notice. Each binding's type is its
@@ -66,7 +66,7 @@ The library follows these throughout:
    `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `has`, `get`, `getOr`,
    `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`,
    `mapValues`, `union`; ordered types share `compare`. A use is resolved by type
-   ([§3](LANGUAGE.md#3-programs-and-modules)); names are reused only with different types.
+   ([§8](LANGUAGE.md#8-modules-and-programs)); names are reused only with different types.
 3. The plain name is total; a partial form carries a `!` (`head!`,
    `toNumber!`), and a default form ends in `Or` (`headOr`).
 4. Predicates are `isX` and return `Bool`; comparators return `Ordering`.
@@ -76,7 +76,7 @@ The library follows these throughout:
 
 ## `core` — combinators, tuple accessors, and boolean logic
 
-Boolean logic over `Bool`, which the builtin module declares ([§6](LANGUAGE.md#6-types)).
+Boolean logic over `Bool`, which the builtin module declares ([§4](LANGUAGE.md#builtin-types)).
 
 **Combinators**
 
@@ -135,8 +135,10 @@ show [ap add (mul 2) 5, mean [1; 2; 3; 4]]    -- [15, 2.5]
 | `compare a b` | `Number -> Number -> Ordering` | how `b` compares to `a`: `Less` if `b < a`, `Greater` if `b > a`, else `Equal` (threshold first, like `lt`) |
 
 `compare` is overloaded by the ordered types of other modules (`text.compare`,
-`bigint.compare`, `bigfloat.compare`), and `on compare f` compares by a key of
-any of them ([§15](LANGUAGE.md#comparator-convention)).
+`bigint.compare`, `bigfloat.compare`). Every function that takes a comparator
+(`list.sortBy`, `maximumBy`, `heap.empty`, …) takes one of `compare`'s shape:
+`sortBy compare` sorts ascending, `sortBy (flip compare)` descending, and
+`sortBy (on compare f)` by the key `f`, of any ordered type.
 
 For more than two branches, chain `if` with the left pipe: each `if` takes the
 rest of the chain as its else branch, so
@@ -235,7 +237,7 @@ overload them by type.
 
 The arithmetic and comparison primitives (`add`, `mul`, `sub`, `div`, `fdiv`,
 `mod`, `fmod`, `pow`, `sqrt`, `eq`, `lt`, `lte`, `gte`, `gt`, `neq`) are
-builtins, always in scope without an import — see [§15](LANGUAGE.md#15-built-in-functions).
+builtins, always in scope without an import — see [§10](LANGUAGE.md#10-built-in-functions).
 This module adds the derived operations.
 
 | Name | Type | Description |
@@ -273,7 +275,7 @@ This module adds the derived operations.
 
 Functions over `type List a = Empty | List a (List a)` and `alias String =
 List Number`, which the builtin module declares
-([§13](LANGUAGE.md#13-lists-strings-and-other-sugar)).
+([§6](LANGUAGE.md#lists-and-strings)).
 
 **Construction**
 
@@ -296,7 +298,7 @@ List Number`, which the builtin module declares
 
 **Accessors.** Each comes in three forms: the plain name returns a `Maybe`, the
 `!` form crashes on the empty list or an index past the end
-([§11](LANGUAGE.md#partial-functions-the--mark)), and the `…Or` form takes a default.
+([§7](LANGUAGE.md#7-partial-functions)), and the `…Or` form takes a default.
 
 | Name | Type | Description |
 |------|------|-------------|
@@ -323,7 +325,7 @@ answer, it does not take part in the comparison, so `maximumOr 0 [-5; -3]` is
 
 Prefer `headOr 0 x` to `if (isEmpty x) 0 (head! x)`: it states the
 requirement once, in the accessor, rather than twice — and the latter is marked
-partial ([§11](LANGUAGE.md#partial-functions-the--mark)).
+partial ([§7](LANGUAGE.md#7-partial-functions)).
 
 **Modification**
 
@@ -358,7 +360,7 @@ partial ([§11](LANGUAGE.md#partial-functions-the--mark)).
 | `findIndex p l` | `(a -> Bool) -> List a -> Maybe Number` | `Some i` for the zero-based index of the first element satisfying `p`, or `None` |
 | `foldr f acc l` | `(a -> b -> b) -> b -> List a -> b` | right-associative reduction: `f l1 (f l2 (… (f ln acc)))` |
 | `foldl f acc l` | `(a -> b -> a) -> a -> List b -> a` | left-associative reduction: `f (… (f (f acc l1) l2) …) ln` |
-| `foldlStrict f acc l` | `(a -> b -> a) -> a -> List b -> a` | `foldl` that forces the accumulator at each step (via `seq`), so a long list runs in constant depth and live space — see [§15](LANGUAGE.md#15-built-in-functions) |
+| `foldlStrict f acc l` | `(a -> b -> a) -> a -> List b -> a` | `foldl` that forces the accumulator at each step (via `seq`), so a long list runs in constant depth and live space — see [§10](LANGUAGE.md#10-built-in-functions) |
 | `foldlMaybe f acc l` | `(a -> b -> Maybe a) -> a -> List b -> Maybe a` | left fold with early exit: `f acc x` returns a `Maybe`; `Some acc'` continues, `None` aborts the whole fold as `None` without forcing the rest of `l` (which may be infinite). Result is `Some` of the final accumulator. Strict like `foldlStrict`: each new accumulator is forced to WHNF, so a long list runs in constant depth |
 | `scanl f acc l` | `(a -> b -> a) -> a -> List b -> List a` | successive left-fold results, starting with `acc`: `[z; f z a; f (f z a) b; …]` |
 | `scanr f acc l` | `(a -> b -> b) -> b -> List a -> List b` | successive right-fold results, ending with `acc` |
@@ -769,7 +771,7 @@ are aliases, so a coordinate parsed from input is a vector already, matches as
 
 The operations reuse the arithmetic names (`add`, `sub`, `negate`, `scale`), and
 `vec2`, `vec3`, `mat2`, `mat3`, `vector`, `matrix` and the builtins overload one
-another: `add a b` on two pairs is `vec2.add` ([§3](LANGUAGE.md#3-programs-and-modules)).
+another: `add a b` on two pairs is `vec2.add` ([§8](LANGUAGE.md#8-modules-and-programs)).
 `foldlStrict add [0, 0] points` sums points, `p > add [0, 1]` steps one. The
 price is that a binding nothing pins to a type, such as `double = x -> add x x`
 with two of these modules imported, is ambiguous until it gets a signature or a

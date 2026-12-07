@@ -242,9 +242,9 @@ function main(cdp, origin, requests) {
                 fail(`LANGUAGE.md has ${chapters - 1} numbered chapters but the sidebar lists ${pages.length - 1}`);
             }
             const contentsLink = await evalIn(
-                "document.querySelector('#content a[href*=\"15-built-in-functions\"]').getAttribute('href')");
-            if (contentsLink !== "index.html?page=lang15#15-built-in-functions") {
-                fail(`the contents link to chapter 15 is ${JSON.stringify(contentsLink)}`);
+                "document.querySelector('#content a[href*=\"10-built-in-functions\"]').getAttribute('href')");
+            if (contentsLink !== "index.html?page=lang10#10-built-in-functions") {
+                fail(`the contents link to chapter 10 is ${JSON.stringify(contentsLink)}`);
             }
             for (const [id, title, section] of pages) {
                 if (section === "") continue;
@@ -255,14 +255,14 @@ function main(cdp, origin, requests) {
                 if (h2 !== title) fail(`${id}: the sidebar says ${JSON.stringify(title)}, LANGUAGE.md says ${JSON.stringify(h2)}`);
             }
             // A deep link from before the split lands on the chapter holding it.
-            await goto("/index.html?page=language#15-built-in-functions");
-            await waitFor("location.search === '?page=lang15'", "the redirect to chapter 15");
+            await goto("/index.html?page=language#10-built-in-functions");
+            await waitFor("location.search === '?page=lang10'", "the redirect to chapter 10");
             // And so does a link from another document (the library reference).
             await goto("/index.html?page=lib");
             const fromLibrary = await waitFor(
-                "(document.querySelector('#content a[href*=\"3-programs-and-modules\"]') || {}).href || false",
+                "(document.querySelector('#content a[href*=\"8-modules-and-programs\"]') || {}).href || false",
                 "the library reference's link into the language reference");
-            if (!fromLibrary.includes("page=lang3#3-programs-and-modules")) fail(`library link goes to ${fromLibrary}`);
+            if (!fromLibrary.includes("page=lang8#8-modules-and-programs")) fail(`library link goes to ${fromLibrary}`);
             await noPageErrors();
         }],
 
@@ -288,11 +288,11 @@ function main(cdp, origin, requests) {
                     `${id} to render`);
                 if (h2 !== section) fail(`${id}: the page shows ${JSON.stringify(h2)}`);
             }
-            // The language reference's chapter 16 points here.
-            await goto("/index.html?page=lang16");
+            // The language reference's chapter 11 points here.
+            await goto("/index.html?page=lang11");
             const link = await waitFor("(document.querySelector('#content a[href*=\"page=lib\"]') || {}).href || false",
-                "chapter 16's link to the library reference");
-            if (!link.endsWith("page=lib")) fail(`chapter 16 links to ${link}`);
+                "chapter 11's link to the library reference");
+            if (!link.endsWith("page=lib")) fail(`chapter 11 links to ${link}`);
             // The sidebar folds: only the current group is open on a fresh visit.
             const open = await evalIn("[...document.querySelectorAll('#sidebar details[open] > summary')].map(s => s.textContent).join(',')");
             if (!open.includes("Language reference")) fail(`open sidebar groups: ${open}`);

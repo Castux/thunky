@@ -13,7 +13,7 @@ are wanted:
 - **Private bindings.** Around sixty internal bindings are exported, most of
   them `bigint`'s limb arithmetic (`magAdd`, `normalize`, `base`, …) and
   `json`'s parser helpers (`parseValue`, `parseEscape`, …). Under overloading
-  by type (LANGUAGE.md §3) this matters more than it did under shadowing: every
+  by type (LANGUAGE.md §8) this matters more than it did under shadowing: every
   exported name of an imported module joins the overload set of any same-named
   function in another import, and shows up in "ambiguous" and "no candidate
   fits" messages. STDLIB.md lists the public interface and calls everything else

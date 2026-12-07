@@ -6,7 +6,7 @@ interfaces as shipped are in STDLIB.md, which is the reference
 ## Summary
 
 Add vectors and matrices to the standard library as **six small modules** that
-reuse the same operation names, resolved by type (LANGUAGE.md §3):
+reuse the same operation names, resolved by type (LANGUAGE.md §8):
 
 | Module | Type | Representation |
 | --- | --- | --- |

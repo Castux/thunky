@@ -370,7 +370,7 @@ Five things about this split are worth noting.
 
 You have the whole language now. The tutorial ends here; the reference does not.
 
-**[docs/LANGUAGE.md](../LANGUAGE.md)** is the complete language and library reference — grammar, evaluation semantics, every builtin, every standard library module. From this point it is your primary document.
+**[docs/LANGUAGE.md](../LANGUAGE.md)** is the complete language reference — grammar, types, scoping, evaluation semantics, every builtin — and **[docs/STDLIB.md](../STDLIB.md)** documents every standard library module. From this point they are your primary documents.
 
 The **`examples/`** directory in the repository holds programs written to be read, each pushing on something this tutorial only introduced:
 

@@ -27,9 +27,21 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
+- LANGUAGE.md restructured as a reference: lexical elements, grammar, types,
+  declarations and scope, expressions, partial functions, modules, evaluation,
+  builtins, the command. The grammar is now complete (list and string
+  patterns, `!` names, lambdas only at expression level), and number
+  semantics, value printing, program execution and run-time errors are
+  specified. The comparator material moved to STDLIB.md.
 - **Breaking:** `bigint.fromDigits` takes digit values (`[1; 2; 3]`), as
   `bigint.digits` returns them, instead of digit characters; it is now the
   inverse of `bigint.digits`. `bigint.fromString` reads text.
+
+### Fixed
+
+- `div` and `mod` with a divisor that truncates to zero (`div 0.5 3`) crashed
+  the compiler instead of reporting a division by zero; a non-finite operand,
+  or one beyond ±2⁶³, is now a run-time error too.
 
 ## [2.0.0-rc3] — 2026-12-06
 
