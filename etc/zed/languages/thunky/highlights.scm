@@ -32,7 +32,7 @@
 ["->" ">" "<" "*>" "<*" "|" ":" "="] @operator
 
 ; --------------------------------------------------------------- punctuation
-["(" ")" "[" "]" "{" "}"] @punctuation.bracket
+["(" ")" "[" "]" "{" "{!" "}"] @punctuation.bracket
 ["," ";" "."] @punctuation.delimiter
 (wildcard) @variable.special
 
