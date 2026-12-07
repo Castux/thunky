@@ -142,6 +142,11 @@ func (c *Checker) resolvePending(start int, final bool) {
 					fit = append(fit, cand)
 				}
 			}
+			labels := make([]string, len(fit))
+			for i, cand := range fit {
+				labels[i] = cand.label
+			}
+			c.Ambiguities = append(c.Ambiguities, Ambiguity{Pos: p.pos, Name: p.name, Labels: labels})
 			lines, notes := listCandidates(newPrinter(), fit)
 			c.report(p.pos, fmt.Sprintf("%s is ambiguous here: %d candidates fit\n%s\n  (qualify it, or add a signature that decides)%s",
 				p.name, len(fit), lines, notes))

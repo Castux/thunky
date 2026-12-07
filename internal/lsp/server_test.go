@@ -1,0 +1,356 @@
+package lsp
+
+import (
+	"bufio"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// client drives a server over pipes, as an editor would.
+type client struct {
+	t      *testing.T
+	in     io.WriteCloser
+	out    *bufio.Reader
+	nextID int
+	// Notifications received while waiting for a response, by method.
+	published map[string][]Diagnostic
+}
+
+func start(t *testing.T, root string) *client {
+	t.Helper()
+	// OS pipes, buffered: the server publishes diagnostics while the client
+	// is still writing, as with a real editor.
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	library := os.DirFS(filepath.Join("..", ".."))
+	go func() {
+		serve(inR, outW, library, t.TempDir())
+		outW.Close()
+	}()
+	c := &client{t: t, in: inW, out: bufio.NewReader(outR), published: map[string][]Diagnostic{}}
+	c.request("initialize", map[string]any{"rootUri": pathToURI(root)}, nil)
+	t.Cleanup(func() {
+		c.notify("exit", nil)
+		inW.Close()
+	})
+	return c
+}
+
+func (c *client) notify(method string, params any) {
+	raw, _ := json.Marshal(params)
+	if err := writeMessage(c.in, &message{Method: method, Params: raw}); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+// request sends a request and decodes its result into result, recording the
+// diagnostics published meanwhile.
+func (c *client) request(method string, params, result any) {
+	c.t.Helper()
+	c.nextID++
+	id := json.RawMessage([]byte(string(rune('0' + c.nextID%10))))
+	raw, _ := json.Marshal(params)
+	if err := writeMessage(c.in, &message{ID: &id, Method: method, Params: raw}); err != nil {
+		c.t.Fatal(err)
+	}
+	for {
+		var m struct {
+			ID     *json.RawMessage `json:"id"`
+			Method string           `json:"method"`
+			Params json.RawMessage  `json:"params"`
+			Result json.RawMessage  `json:"result"`
+			Error  *responseError   `json:"error"`
+		}
+		msg, err := readMessage(c.out)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		body, _ := json.Marshal(msg)
+		json.Unmarshal(body, &m)
+		if m.Method == "textDocument/publishDiagnostics" {
+			var p struct {
+				URI         string       `json:"uri"`
+				Diagnostics []Diagnostic `json:"diagnostics"`
+			}
+			json.Unmarshal(m.Params, &p)
+			c.published[p.URI] = p.Diagnostics
+			continue
+		}
+		if m.Error != nil {
+			c.t.Fatalf("%s: %s", method, m.Error.Message)
+		}
+		if result != nil {
+			raw, _ := json.Marshal(msg.Result)
+			if err := json.Unmarshal(raw, result); err != nil {
+				c.t.Fatalf("%s: %v in %s", method, err, raw)
+			}
+		}
+		return
+	}
+}
+
+// open opens a document and waits until the server has answered something
+// after it, so that its diagnostics have been published.
+func (c *client) open(path, text string) {
+	c.notify("textDocument/didOpen", map[string]any{"textDocument": map[string]any{
+		"uri": pathToURI(path), "languageId": "thunky", "version": 1, "text": text}})
+	c.request("shutdown", nil, nil) // any request: answered after the notification
+}
+
+func (c *client) change(path, text string) {
+	c.notify("textDocument/didChange", map[string]any{
+		"textDocument":   map[string]any{"uri": pathToURI(path), "version": 2},
+		"contentChanges": []map[string]any{{"text": text}}})
+	c.request("shutdown", nil, nil)
+}
+
+func at(path string, line, char int) map[string]any {
+	return map[string]any{"textDocument": map[string]any{"uri": pathToURI(path)},
+		"position": map[string]any{"line": line, "character": char}}
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+
+	c.open(prog, "import list in\nlet f = x -> add x \"a\" in\n\tshow (f 1)\n")
+	d := c.published[pathToURI(prog)]
+	if len(d) != 1 || d[0].Severity != severityError || !strings.Contains(d[0].Message, "type mismatch") {
+		t.Fatalf("diagnostics: %+v", d)
+	}
+	if d[0].Range.Start.Line != 1 {
+		t.Errorf("located on line %d", d[0].Range.Start.Line)
+	}
+
+	// Fixed, unsaved: the editor's text counts, not the file's.
+	c.change(prog, "import list in\nshow 1\n")
+	d = c.published[pathToURI(prog)]
+	if len(d) != 1 || d[0].Severity != severityWarning || !strings.Contains(d[0].Message, "module list is imported but not used") {
+		t.Fatalf("diagnostics after the change: %+v", d)
+	}
+
+	// A syntax error: one diagnostic.
+	c.change(prog, "show (1\n")
+	if d = c.published[pathToURI(prog)]; len(d) != 1 {
+		t.Fatalf("syntax error: %+v", d)
+	}
+}
+
+func TestModuleOnItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper.þ")
+	prog := filepath.Join(dir, "prog.þ")
+	write(t, helper, "module\ntwice = x -> add x x\n")
+	c := start(t, dir)
+
+	// A module is checked without a program.
+	c.open(helper, "module\nbad = x -> add x \"a\"\n")
+	d := c.published[pathToURI(helper)]
+	if len(d) != 1 || !strings.Contains(d[0].Message, "type mismatch") {
+		t.Fatalf("module diagnostics: %+v", d)
+	}
+
+	// A program importing the open (unsaved, broken) module shows its error on
+	// the import.
+	c.open(prog, "import helper in\nshow (helper.bad 1)\n")
+	d = c.published[pathToURI(prog)]
+	if len(d) != 1 || !strings.Contains(d[0].Message, "helper.þ") || d[0].Range.Start.Line != 0 || d[0].Range.Start.Character != 7 {
+		t.Fatalf("program diagnostics: %+v", d)
+	}
+}
+
+func TestHoverDefinitionHints(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+	text := "import list in\nlet\n  -- the double of x\n  twice = x -> add x x,\n  xs = map twice [1; 2],\n  s = \"þþ\", n = length s\nin\n  show [xs, n]\n"
+	c.open(prog, text)
+	if d := c.published[pathToURI(prog)]; len(d) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", d)
+	}
+
+	var h Hover
+	c.request("textDocument/hover", at(prog, 4, 8), &h) // map
+	if !strings.Contains(h.Contents.Value, "map : (a -> b) -> List a -> List b") {
+		t.Errorf("hover on map: %q", h.Contents.Value)
+	}
+	c.request("textDocument/hover", at(prog, 4, 12), &h) // twice, a use
+	if !strings.Contains(h.Contents.Value, "twice : Number -> Number") || !strings.Contains(h.Contents.Value, "the double of x") {
+		t.Errorf("hover on twice: %q", h.Contents.Value)
+	}
+	c.request("textDocument/hover", at(prog, 3, 16), &h) // add, a builtin
+	if !strings.Contains(h.Contents.Value, "add : Number -> Number -> Number") {
+		t.Errorf("hover on add: %q", h.Contents.Value)
+	}
+	c.request("textDocument/hover", at(prog, 5, 12), &h) // n, past two-byte characters
+	if !strings.Contains(h.Contents.Value, "n : Number") {
+		t.Errorf("hover on n: %q", h.Contents.Value)
+	}
+
+	var locs []Location
+	c.request("textDocument/definition", at(prog, 4, 12), &locs)
+	if len(locs) != 1 || locs[0].URI != pathToURI(prog) || locs[0].Range.Start.Line != 3 {
+		t.Errorf("definition of twice: %+v", locs)
+	}
+	c.request("textDocument/definition", at(prog, 4, 8), &locs)
+	if len(locs) != 1 || !strings.HasSuffix(locs[0].URI, "/list.%C3%BE") {
+		t.Errorf("definition of map: %+v", locs)
+	}
+
+	var hints []InlayHint
+	c.request("textDocument/inlayHint", map[string]any{"textDocument": map[string]any{"uri": pathToURI(prog)},
+		"range": map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 9, "character": 0}}}, &hints)
+	if len(hints) != 4 || hints[0].Label != ": Number -> Number" || hints[0].Position != (Position{Line: 3, Character: 7}) ||
+		hints[3].Label != ": Number" || hints[3].Position != (Position{Line: 5, Character: 13}) {
+		t.Errorf("inlay hints: %+v", hints)
+	}
+}
+
+func actionsAt(c *client, path string, line, char int) []CodeAction {
+	var actions []CodeAction
+	pos := map[string]any{"line": line, "character": char}
+	c.request("textDocument/codeAction", map[string]any{"textDocument": map[string]any{"uri": pathToURI(path)},
+		"range": map[string]any{"start": pos, "end": pos}, "context": map[string]any{"diagnostics": []any{}}}, &actions)
+	return actions
+}
+
+func find(actions []CodeAction, title string) *CodeAction {
+	for i := range actions {
+		if actions[i].Title == title {
+			return &actions[i]
+		}
+	}
+	return nil
+}
+
+func TestCodeActions(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+
+	// Add a signature; remove an unused import.
+	c.open(prog, "import list, math in\nlet\n  twice = x -> add x x\nin\n  show (twice 2)\n")
+	a := find(actionsAt(c, prog, 2, 3), "Add signature: twice : Number -> Number")
+	if a == nil {
+		t.Fatalf("no signature action")
+	}
+	edit := a.Edit.Changes[pathToURI(prog)][0]
+	if edit.NewText != "  twice : Number -> Number,\n" || edit.Range.Start != (Position{Line: 2}) {
+		t.Errorf("signature edit: %+v", edit)
+	}
+	for _, imp := range []struct {
+		char  int
+		title string
+		start Position
+		end   Position
+	}{
+		{8, "Remove unused import list", Position{0, 7}, Position{0, 13}},
+		{14, "Remove unused import math", Position{0, 11}, Position{0, 17}},
+	} {
+		a = find(actionsAt(c, prog, 0, imp.char), imp.title)
+		if a == nil {
+			t.Fatalf("no action %q", imp.title)
+		}
+		if e := a.Edit.Changes[pathToURI(prog)][0]; e.Range.Start != imp.start || e.Range.End != imp.end || e.NewText != "" {
+			t.Errorf("%s: %+v", imp.title, e)
+		}
+	}
+
+	// Qualify an ambiguous name.
+	c.change(prog, "import list, set in\nlet f = x -> remove 0 x in\n  show 1\n")
+	actions := actionsAt(c, prog, 1, 14)
+	if find(actions, "Use list.remove") == nil || find(actions, "Use set.remove") == nil {
+		t.Fatalf("qualify actions: %+v", actions)
+	}
+
+	// Fix a `!` mark, with the binding's uses.
+	c.change(prog, "import list in\nlet first = l -> head! l, two = first [2] in\n  show two\n")
+	a = find(actionsAt(c, prog, 1, 5), "Rename first to first!")
+	if a == nil {
+		t.Fatalf("no rename action")
+	}
+	if edits := a.Edit.Changes[pathToURI(prog)]; len(edits) != 2 || edits[0].NewText != "first!" {
+		t.Errorf("rename edits: %+v", edits)
+	}
+}
+
+func TestPositions(t *testing.T) {
+	text := "aþ😀b\nþx"
+	for off, want := range map[int]Position{0: {0, 0}, 1: {0, 1}, 3: {0, 2}, 7: {0, 4}, 9: {1, 0}, 11: {1, 1}} {
+		if got := position(text, off); got != want {
+			t.Errorf("position(%d) = %+v, want %+v", off, got, want)
+		}
+		if got := offset(text, want); got != off {
+			t.Errorf("offset(%+v) = %d, want %d", want, got, off)
+		}
+	}
+}
+
+func TestHoverOtherNames(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+	// 0: import list, maybe in
+	// 1: let
+	// 2:   f : List Number -> Maybe Number,
+	// 3:   f = l -> list.head l > { None -> Some 0, Some x -> Some x }
+	// 4: in show (f [1])
+	c.open(prog, "import list, maybe in\nlet\n  f : List Number -> Maybe Number,\n  f = l -> list.head l > { None -> Some 0, Some x -> Some x }\nin show (f [1])\n")
+	if d := c.published[pathToURI(prog)]; len(d) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", d)
+	}
+	for _, tc := range []struct {
+		line, char int
+		want       string
+	}{
+		{3, 36, "Some : a -> Maybe a"},            // a constructor
+		{2, 22, "type Maybe a = None | Some a"},   // a type name
+		{3, 14, "head : List a -> Maybe a"},       // a qualified name
+		{2, 2, "f : List Number -> Maybe Number"}, // a signature's name
+		{3, 6, "l : List Number"},                 // a pattern variable
+		{0, 13, "module maybe"},                   // an import
+	} {
+		var h Hover
+		c.request("textDocument/hover", at(prog, tc.line, tc.char), &h)
+		if !strings.Contains(h.Contents.Value, tc.want) {
+			t.Errorf("hover at %d:%d: %q, want %q", tc.line, tc.char, h.Contents.Value, tc.want)
+		}
+	}
+	var locs []Location
+	c.request("textDocument/definition", at(prog, 0, 13), &locs)
+	if len(locs) != 1 || !strings.HasSuffix(locs[0].URI, "/maybe.%C3%BE") {
+		t.Errorf("definition of an import: %+v", locs)
+	}
+}
+
+func TestURIs(t *testing.T) {
+	for _, path := range []string{"/home/x/prog.þ", "/a b/c.th"} {
+		if got := uriToPath(pathToURI(path)); got != filepath.FromSlash(path) {
+			t.Errorf("round trip of %s: %s", path, got)
+		}
+	}
+	if got := pathToURI("/x/prog.þ"); got != "file:///x/prog.%C3%BE" {
+		t.Errorf("pathToURI: %s", got)
+	}
+	if got := filepath.ToSlash(uriToPath("file:///C:/dir/prog.th")); got != "C:/dir/prog.th" {
+		t.Errorf("drive path: %s", got)
+	}
+}

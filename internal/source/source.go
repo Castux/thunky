@@ -64,6 +64,30 @@ func toSpace(r rune) rune {
 	return r
 }
 
+// A Diagnostic is one message Log reported: an error or a warning, with the
+// informational notes ("here", "imported here") that followed it.
+type Diagnostic struct {
+	Message  string
+	Pos      SourcePos
+	Severity Severity
+	Notes    []Diagnostic
+}
+
+// captured, when non-nil, receives what Log reports instead of stderr.
+var captured *[]Diagnostic
+
+// Capture runs f and returns the diagnostics Log reported meanwhile, without
+// printing them. An informational message is attached to the diagnostic before
+// it. Not safe for concurrent use: Log is global.
+func Capture(f func()) []Diagnostic {
+	var list []Diagnostic
+	saved := captured
+	captured = &list
+	defer func() { captured = saved }()
+	f()
+	return list
+}
+
 // Log prints a located diagnostic: the path/line/column, the message, the
 // offending source line, and an underline of the span, all colored by severity.
 //
@@ -71,6 +95,16 @@ func toSpace(r rune) rune {
 // program's own output (show/write/peek, on stdout) can be redirected on its own
 // without ANSI escapes and compiler noise landing in the file.
 func Log(msg string, loc SourcePos, severity Severity) {
+	if captured != nil {
+		list := *captured
+		if severity == SeverityInfo && len(list) > 0 {
+			last := &list[len(list)-1]
+			last.Notes = append(last.Notes, Diagnostic{Message: msg, Pos: loc, Severity: severity})
+		} else {
+			*captured = append(list, Diagnostic{Message: msg, Pos: loc, Severity: severity})
+		}
+		return
+	}
 	// The zero SourcePos has no file. Nothing reaches Log with one today, but
 	// reporting the message unlocated beats dereferencing nil.
 	if loc.File == nil {

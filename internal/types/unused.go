@@ -58,6 +58,7 @@ func (c *Checker) warnUnusedImports(program *syntax.Program, modules map[string]
 		}, nil)
 		for _, imp := range imports {
 			if !used[imp.Value] {
+				c.Unused = append(c.Unused, imp)
 				source.Log("warning: module "+imp.Value+" is imported but not used", imp.Pos, source.SeverityWarning)
 			}
 		}

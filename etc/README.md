@@ -54,10 +54,24 @@ type and alias declarations, signatures, annotations, constructor patterns and
 tuples apart from lists, so it tells types, type variables and constructors
 apart.
 
+The extension also starts the **language server**, `thunky --lsp`, for
+diagnostics as you type, hover, inlay hints, go to definition and code actions
+(see the [README](../README.md#usage)). Its Rust part, `zed/src/lib.rs`, only
+finds `thunky` on the PATH of the project's shell and runs it with `--lsp`; the
+server is the compiler's (`internal/lsp`). A `thunky` without `--lsp`
+(2.0.0-rc4 or older) leaves the server failing to start, and highlighting
+working.
+
 ### Installing the Zed extension
 
-1. In Zed, open the command palette and run **zed: install dev extension**.
-2. Select this repository's `etc/zed` directory.
+1. Install Rust with rustup: Zed compiles a dev extension's Rust part itself.
+2. Put a `thunky` that has `--lsp` on your PATH.
+3. In Zed, open the command palette and run **zed: install dev extension**.
+4. Select this repository's `etc/zed` directory.
+
+Inlay hints (the type after each binding without a signature) are off in Zed
+by default: turn them on with `"inlay_hints": { "enabled": true }` in its
+settings, or toggle them from the editor's controls.
 
 Zed clones the grammar at the pinned commit, builds it to wasm, and applies to
 `.th` and `.þ` files. After changing the grammar or the queries, run

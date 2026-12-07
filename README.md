@@ -95,6 +95,13 @@ Any dump flag emits the requested stage(s) to stdout and skips execution. Add
 `--to-file` to write each one to a sibling file instead (`.ast`, `.types`, `.ir`, `.bc`).
 See [docs/implementation/0.Overview.md](docs/implementation/0.Overview.md#inspecting-the-stages) for the format.
 
+**Editors.** `thunky --lsp` is a language server: an editor that speaks the
+Language Server Protocol gets the compiler's errors and warnings as you type,
+the type of a binding on hover and as inlay hints, go to definition (into the
+standard library too), and fixes: add the inferred signature, qualify an
+ambiguous name, remove an unused import, fix a `!` mark. The Zed extension in
+[etc/zed](etc/README.md) starts it; nano and micro get highlighting.
+
 `thunky --help` lists every flag; `thunky --version` reports the build. The
 exit code is `0` on success, `1` for an error in the program, `2` for a bad
 command line, and `70` for a bug in the compiler.

@@ -36,7 +36,40 @@ type Checker struct {
 	// Bindings records every binding checked, with its final type, for
 	// --dump-types.
 	Bindings []BindingType
+
+	// Facts behind some diagnostics, for tools that offer fixes (the language
+	// server): each ambiguous use with the candidates that fit, each unused
+	// import, and each binding whose `!` mark disagrees with what it can reach.
+	Ambiguities []Ambiguity
+	Unused      []*syntax.Name
+	Marks       []Mark
 }
+
+// An Ambiguity is a use of an overloaded name that several candidates fit at
+// the top level. Labels are the candidates' qualified names ("list.remove").
+type Ambiguity struct {
+	Pos    source.SourcePos
+	Name   string
+	Labels []string
+}
+
+// A Mark is a binding whose `!` mark is wrong: Partial tells which way.
+type Mark struct {
+	Binding *syntax.Binding
+	Partial bool // the binding is partial and lacks its `!`
+}
+
+// SchemeOf is the type of a binding or a pattern variable, or nil.
+func (c *Checker) SchemeOf(n syntax.Node) *Scheme { return c.env[n] }
+
+// CtorScheme is the type of a constructor.
+func (c *Checker) CtorScheme(ctor *syntax.Ctor) *Scheme { return c.ctors[ctor] }
+
+// BuiltinScheme is the type of a builtin, or nil.
+func (c *Checker) BuiltinScheme(name string) *Scheme { return c.builtins[name] }
+
+// IsError reports whether s stands for a type that could not be inferred.
+func IsError(s *Scheme) bool { return s == nil || s == errorScheme }
 
 // BindingType is one binding's type as checked: inferred, or declared by its
 // signature.

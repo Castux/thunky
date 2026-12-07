@@ -109,9 +109,11 @@ func (c *Checker) checkPartial(modules map[string]*syntax.Module, program *synta
 		marked := strings.HasSuffix(name, "!")
 		switch {
 		case partial && !marked:
+			c.Marks = append(c.Marks, Mark{Binding: b, Partial: true})
 			c.report(b.Name.Pos, name+" is partial (through "+why+"): name it "+name+"!\n"+
 				"  (or handle every case; for a case that cannot happen, use unreachable)")
 		case !partial && marked:
+			c.Marks = append(c.Marks, Mark{Binding: b})
 			c.report(b.Name.Pos, name+" is not partial: name it "+strings.TrimSuffix(name, "!"))
 		}
 	}

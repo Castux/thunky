@@ -11,9 +11,8 @@ import (
 
 	"github.com/Castux/thunky/v2/internal/backend"
 	"github.com/Castux/thunky/v2/internal/core"
+	"github.com/Castux/thunky/v2/internal/driver"
 	"github.com/Castux/thunky/v2/internal/source"
-	"github.com/Castux/thunky/v2/internal/syntax"
-	"github.com/Castux/thunky/v2/internal/types"
 	"github.com/Castux/thunky/v2/internal/value"
 )
 
@@ -67,54 +66,12 @@ func loadForTest(path string) *backend.Program {
 	os.Stderr, _ = os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	defer func() { os.Stderr = stderr }()
 
-	setModuleDirs(path)
-	text, err := os.ReadFile(path)
-	if err != nil {
+	loader := &driver.Loader{Dirs: moduleDirs(path), Library: coreFS}
+	unit := loader.Analyze(path)
+	if !unit.Checked() || unit.Module != nil {
 		return nil
 	}
-	tokens := syntax.LexContent(filepath.ToSlash(path), string(text))
-	if tokens == nil {
-		return nil
-	}
-	program := syntax.ParseProgram(tokens)
-	if program == nil {
-		return nil
-	}
-	modules := map[string]*syntax.Module{}
-	var load func(name string) bool
-	load = func(name string) bool {
-		if modules[name] != nil {
-			return true
-		}
-		toks := LexModule(name)
-		if toks == nil {
-			return false
-		}
-		m := syntax.ParseModule(toks)
-		if m == nil {
-			return false
-		}
-		m.Name = name
-		modules[name] = m
-		for _, imp := range m.Imports {
-			if !load(imp.Value) {
-				return false
-			}
-		}
-		return true
-	}
-	if !load(syntax.BuiltinModule) {
-		return nil
-	}
-	for _, imp := range program.Imports {
-		if !load(imp.Value) {
-			return nil
-		}
-	}
-	res := syntax.Resolve(program, modules)
-	if res.Errors > 0 || types.Check(program, modules, res).Errors > 0 {
-		return nil
-	}
+	program, modules, res := unit.Program, unit.Modules, unit.Resolution
 	mainCore, moduleCores := core.Lower(program, modules, res)
 	return backend.Compile(mainCore, moduleCores, program, modules)
 }

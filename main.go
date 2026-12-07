@@ -3,16 +3,15 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/Castux/thunky/v2/internal/backend"
 	"github.com/Castux/thunky/v2/internal/core"
-	"github.com/Castux/thunky/v2/internal/source"
+	"github.com/Castux/thunky/v2/internal/driver"
+	"github.com/Castux/thunky/v2/internal/lsp"
 	"github.com/Castux/thunky/v2/internal/syntax"
 	"github.com/Castux/thunky/v2/internal/types"
 	"github.com/Castux/thunky/v2/internal/value"
@@ -37,91 +36,13 @@ func LoadProgram(path string) *syntax.Program {
 // program can therefore be shipped with its helper modules beside it and run by
 // path from anywhere, which is what `thunky some/where/prog.þ` has to do for
 // `import helper` to mean `some/where/helper.th`.
-var moduleDirs []string
-
-// setModuleDirs records where local modules are searched for, given the path of
-// the program being run. The working directory stays in the list, second, so
-// that running from inside a directory keeps working as before.
-func setModuleDirs(programPath string) {
+func moduleDirs(programPath string) []string {
 	dir := filepath.Dir(programPath)
-	moduleDirs = []string{dir}
+	dirs := []string{dir}
 	if dir != "." {
-		moduleDirs = append(moduleDirs, ".")
+		dirs = append(dirs, ".")
 	}
-}
-
-// LexModule tries to load a module by name: from each of moduleDirs in order
-// (trying .th then .þ), then from the embedded core/ library. Returns nil if
-// not found in any location. The builtin module is always the embedded one.
-func LexModule(name string) []syntax.Token {
-	dirs := moduleDirs
-	if name == syntax.BuiltinModule {
-		dirs = nil
-	}
-	for _, dir := range dirs {
-		for _, ext := range []string{".th", ".þ"} {
-			path := filepath.Join(dir, name+ext)
-			text, err := os.ReadFile(path)
-			if err == nil {
-				// Forward slashes on every platform, so diagnostics (and the
-				// golden tests recording them) do not depend on the OS.
-				return syntax.LexContent(filepath.ToSlash(path), string(text))
-			}
-			if !errors.Is(err, fs.ErrNotExist) {
-				fmt.Fprintf(os.Stderr, "Could not read %s: %v\n", path, err)
-				return nil
-			}
-		}
-	}
-
-	for _, ext := range []string{".th", ".þ"} {
-		corePath := "core/" + name + ext
-		text, err := coreFS.ReadFile(corePath)
-		if err == nil {
-			embeddedModules[name] = true
-			return syntax.LexContent(corePath, string(text))
-		}
-	}
-
-	fmt.Fprintf(os.Stderr, "Module not found: %s (looked for %s.th/%s.þ in %s, and in the embedded library)\n",
-		name, name, name, strings.Join(moduleDirs, ", "))
-	return nil
-}
-
-func LoadModules(imports []*syntax.Name) map[string]*syntax.Module {
-	loaded := make(map[string]*syntax.Module)
-
-	var load func(*syntax.Name)
-	load = func(name *syntax.Name) {
-		if loaded[name.Value] != nil {
-			return
-		}
-
-		tokens := LexModule(name.Value)
-		if tokens == nil {
-			source.Log("imported here", name.Pos, source.SeverityInfo)
-			os.Exit(exitError)
-		}
-
-		module := syntax.ParseModule(tokens)
-		if module == nil {
-			source.Log("imported here", name.Pos, source.SeverityInfo)
-			os.Exit(exitError)
-		}
-		module.Name = name.Value
-
-		loaded[name.Value] = module
-		for _, name := range module.Imports {
-			load(name)
-		}
-	}
-
-	// The builtin module is imported by every program and module.
-	load(&syntax.Name{Value: syntax.BuiltinModule})
-	for _, name := range imports {
-		load(name)
-	}
-	return loaded
+	return dirs
 }
 
 // dumpFlags selects which intermediate representations to emit. Any selection
@@ -155,6 +76,7 @@ Flags:
   --dump-bytecode    print the compiled bytecode and do not run
   --to-file          write each dump to a sibling file (.ast, .types, .ir, .bc)
                      instead of to stdout; only meaningful with a dump flag
+  --lsp              run the language server on stdin/stdout, for editors
   --version          print the version and exit
   --help, -h         print this and exit
 
@@ -182,6 +104,12 @@ func main() {
 			dump.bytecode = true
 		case arg == "--to-file":
 			dump.toFile = true
+		case arg == "--lsp":
+			if err := lsp.Run(os.Stdin, os.Stdout, coreFS, versionString()); err != nil {
+				fmt.Fprintf(os.Stderr, "thunky: language server: %v\n", err)
+				os.Exit(exitError)
+			}
+			return
 		case arg == "--version" || arg == "-v":
 			fmt.Println(versionString())
 			return
@@ -222,9 +150,12 @@ func main() {
 		value.SetStdin(input)
 	}
 
-	setModuleDirs(path)
+	loader := &driver.Loader{Dirs: moduleDirs(path), Library: coreFS}
 	program := LoadProgram(path)
-	modules := LoadModules(program.Imports)
+	modules := make(map[string]*syntax.Module)
+	if !loader.LoadModules(program.Imports, modules) {
+		os.Exit(exitError)
+	}
 
 	// The AST is available right after parsing, so it can be dumped even for a
 	// program that would fail to resolve.
@@ -245,7 +176,7 @@ func main() {
 			os.Exit(exitError)
 		}
 		if dump.types {
-			emitDump(path, "types", checker.DumpTypes(dumpedFiles(program, modules)), dump.toFile)
+			emitDump(path, "types", checker.DumpTypes(dumpedFiles(program, modules, loader.Embedded)), dump.toFile)
 		}
 		if !dump.core && !dump.bytecode && dump.any() {
 			return
@@ -284,15 +215,12 @@ func emitDump(inputPath, ext, content string, toFile bool) {
 	fmt.Printf("wrote %s\n", outPath)
 }
 
-// embeddedModules records the modules LexModule read from the embedded library.
-var embeddedModules = map[string]bool{}
-
 // dumpedFiles are the files --dump-types reports on: the program's, and those
 // of the local modules it imports explicitly (not the standard library's).
-func dumpedFiles(program *syntax.Program, modules map[string]*syntax.Module) map[string]bool {
+func dumpedFiles(program *syntax.Program, modules map[string]*syntax.Module, embedded map[string]bool) map[string]bool {
 	files := map[string]bool{program.Start.File.Path: true}
 	for _, imp := range program.Imports {
-		if m := modules[imp.Value]; m != nil && m.Start.File != nil && !embeddedModules[imp.Value] {
+		if m := modules[imp.Value]; m != nil && m.Start.File != nil && !embedded[imp.Value] {
 			files[m.Start.File.Path] = true
 		}
 	}

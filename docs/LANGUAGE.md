@@ -867,4 +867,5 @@ input, byte for byte. More than one is a command-line error.
 | `--dump-types` | print the type of every binding of the program and of the modules it imports explicitly, as signatures ready to paste, and do not run |
 | `--dump-ast`, `--dump-core`, `--dump-bytecode` | print the parsed syntax, the lowered core or the bytecode, and do not run |
 | `--to-file` | write each dump to a file beside the program instead of standard output |
+| `--lsp` | run the language server on standard input and output, for an editor; takes no path |
 | `--version`, `--help` | print the version, or the usage and flags |

@@ -164,12 +164,12 @@ func (r *Resolver) currentScope() *scope {
 
 func (r *Resolver) defineIn(table map[string]Node, name string, def Node, pos source.SourcePos) {
 	if existing, ok := table[name]; ok {
-		source.Log(name+" was already defined", pos, source.SeverityInfo)
+		r.errorf(name+" was already defined", pos)
 		var existPos source.SourcePos
 		if existing != nil {
 			existPos = existing.FirstPos()
 		}
-		r.errorf("here", existPos)
+		source.Log("here", existPos, source.SeverityInfo)
 		return
 	}
 	table[name] = def
@@ -213,8 +213,8 @@ func (r *Resolver) pairSignatures(d *Decls) {
 			continue
 		}
 		if prev, ok := r.res.Sigs[b]; ok {
-			source.Log("second signature for "+sig.Name.Value, sig.Name.Pos, source.SeverityInfo)
-			r.errorf("first one here", prev.Name.Pos)
+			r.errorf("second signature for "+sig.Name.Value, sig.Name.Pos)
+			source.Log("first one here", prev.Name.Pos, source.SeverityInfo)
 			continue
 		}
 		r.res.Sigs[b] = sig

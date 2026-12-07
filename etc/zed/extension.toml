@@ -1,6 +1,6 @@
 id = "thunky"
 name = "Thunky"
-version = "0.0.1"
+version = "0.1.0"
 schema_version = 1
 authors = ["Noé Falzon"]
 description = "Thunky language support for Zed (.th / .þ files)"
@@ -12,3 +12,9 @@ repository = "https://github.com/Castux/thunky"
 [grammars.thunky]
 repository = "https://github.com/Castux/tree-sitter-thunky"
 commit = "57c8ff661095c79f64decd5c161a0375708bd789"
+
+# The language server is `thunky --lsp`, started by src/lib.rs with the thunky
+# found on the PATH.
+[language_servers.thunky]
+name = "Thunky"
+languages = ["Thunky"]

@@ -7,6 +7,24 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+### Added
+
+- A language server, `thunky --lsp`: diagnostics as you type (unsaved text
+  included; a module is checked on its own, and an error in an imported module
+  shows on the import), the type of a name on hover with its documentation
+  comment, inlay hints for bindings without a signature, go to definition (the
+  standard library is copied to the user cache directory so it can be opened),
+  and code actions: add the inferred signature, qualify an ambiguous name,
+  remove an unused import, fix the `!` of a local binding.
+- The Zed extension starts it (a Rust part, `etc/zed/src/lib.rs`, that runs the
+  `thunky` on the PATH).
+
+### Changed
+
+- A module that cannot be found is reported at its import, as a located error.
+- "x was already defined" and "second signature for x" are the errors, at the
+  second occurrence; "here" and "first one here" are the notes.
+
 ## [2.0.0-rc4] — 2026-12-07
 
 ### Added
