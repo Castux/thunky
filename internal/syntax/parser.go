@@ -74,9 +74,10 @@ func (p *Parser) ParseProgram() *Program {
 	start := p.Pos()
 	imports := p.parseImports()
 	expr := p.ParseExpression()
+	end := p.PrevPos()
 	p.Expect("eof")
 
-	return &Program{Imports: imports, Body: expr, Start: start}
+	return &Program{Imports: imports, Body: expr, Start: start, End: end}
 }
 
 func (p *Parser) ParseModule() *Module {
@@ -108,10 +109,12 @@ func (p *Parser) parseDecls() Decls {
 		default:
 			name := p.ParseName()
 			if p.Accept(":") {
-				d.Signatures = append(d.Signatures, &Signature{Name: name, Type: p.ParseType()})
+				ty := p.ParseType()
+				d.Signatures = append(d.Signatures, &Signature{Name: name, Type: ty, End: p.PrevPos()})
 			} else {
 				p.Expect("=")
-				d.Bindings = append(d.Bindings, &Binding{Name: name, Expression: p.ParseExpression()})
+				expr := p.ParseExpression()
+				d.Bindings = append(d.Bindings, &Binding{Name: name, Expression: expr, End: p.PrevPos()})
 			}
 		}
 		if !p.Accept(",") {
@@ -147,6 +150,7 @@ func (p *Parser) parseTypeDecl() *TypeDecl {
 			}
 			ctor.Fields = append(ctor.Fields, atom)
 		}
+		ctor.End = p.PrevPos()
 		decl.Ctors = append(decl.Ctors, ctor)
 		if !p.Accept("|") {
 			break
@@ -160,6 +164,7 @@ func (p *Parser) parseAliasDecl() *AliasDecl {
 	decl := &AliasDecl{Name: p.parseUpper(), Params: p.parseTypeParams(), Start: start}
 	p.Expect("=")
 	decl.Type = p.ParseType()
+	decl.End = p.PrevPos()
 	return decl
 }
 
@@ -167,9 +172,11 @@ func (p *Parser) parseAliasDecl() *AliasDecl {
 
 // ParseType parses `TypeApp ('->' Type)?`.
 func (p *Parser) ParseType() TypeExpr {
+	start := p.Pos()
 	left := p.parseTypeApp()
 	if p.Accept("->") {
-		return &TFun{From: left, To: p.ParseType()}
+		to := p.ParseType()
+		return &TFun{From: left, To: to, Start: start, End: p.PrevPos()}
 	}
 	return left
 }
@@ -192,7 +199,7 @@ func (p *Parser) parseTypeApp() TypeExpr {
 		if len(args) == 0 {
 			return head
 		}
-		return &TApp{Head: head, Args: args}
+		return &TApp{Head: head, Args: args, End: p.PrevPos()}
 	}
 	return p.parseTypeAtom(true)
 }
@@ -277,9 +284,10 @@ func (p *Parser) parseQualified() Expression {
 // Patterns are parsed as expressions and validated afterwards (ToPattern); `as`
 // binds loosest, so it closes the operation.
 func (p *Parser) parsePatternSide() Expression {
+	start := p.Pos()
 	expr := p.ParseOperation()
 	if p.Accept("as") {
-		expr = &AsExpr{Expr: expr, Name: p.ParseName()}
+		expr = &AsExpr{Expr: expr, Name: p.ParseName(), Start: start, End: p.PrevPos()}
 	}
 	return expr
 }
@@ -299,17 +307,18 @@ func (p *Parser) ParseExpression() Expression {
 		return p.ParseLet()
 	}
 
+	start := p.Pos()
 	expr := p.parsePatternSide()
 
 	if p.Accept("->") {
 		patt := p.toPatternOrFail(expr)
 		body := p.ParseExpression()
+		end := p.PrevPos()
 		expr = &Lambda{
-			Cases: []*LambdaCase{{Pattern: patt, Expression: body}},
-			Start: expr.FirstPos(),
-			End:   p.PrevPos(),
+			Cases: []*LambdaCase{{Pattern: patt, Expression: body, Start: start, End: end}},
+			Start: start,
+			End:   end,
 		}
-
 	}
 	return expr
 }
@@ -321,15 +330,16 @@ func (p *Parser) ParseLet() *Let {
 	p.Expect("in")
 	expr := p.ParseExpression()
 
-	return &Let{Decls: decls, Expression: expr, Start: start}
+	return &Let{Decls: decls, Expression: expr, Start: start, End: p.PrevPos()}
 }
 
 func (p *Parser) ParseLambdaCase() *LambdaCase {
+	start := p.Pos()
 	expr := p.parsePatternSide()
 	patt := p.toPatternOrFail(expr)
 	p.Expect("->")
 	body := p.ParseExpression()
-	return &LambdaCase{Pattern: patt, Expression: body}
+	return &LambdaCase{Pattern: patt, Expression: body, Start: start, End: p.PrevPos()}
 }
 
 var operators = map[string]bool{
@@ -340,7 +350,7 @@ var operators = map[string]bool{
 }
 
 func (p *Parser) ParseOperation() Expression {
-
+	start := p.Pos()
 	apps := []Expression{}
 
 	apps = append(apps, p.ParseApplication())
@@ -355,11 +365,11 @@ func (p *Parser) ParseOperation() Expression {
 		return apps[0]
 	}
 
-	return &Operation{Operator: op, Operands: apps}
+	return &Operation{Operator: op, Operands: apps, Start: start, End: p.PrevPos()}
 }
 
 func (p *Parser) ParseApplication() Expression {
-
+	start := p.Pos()
 	atoms := []Expression{}
 	atoms = append(atoms, p.ParseAtomic(true))
 
@@ -375,7 +385,7 @@ func (p *Parser) ParseApplication() Expression {
 		return atoms[0]
 	}
 
-	return &Operation{Operator: "", Operands: atoms}
+	return &Operation{Operator: "", Operands: atoms, Start: start, End: p.PrevPos()}
 }
 
 func (p *Parser) ParseAtomic(mandatory bool) Expression {
@@ -500,7 +510,7 @@ func ToPattern(expr Expression) Pattern {
 		if inner == nil {
 			return nil
 		}
-		return &AsPattern{Pattern: inner, Name: e.Name}
+		return &AsPattern{Pattern: inner, Name: e.Name, Start: e.Start, End: e.End}
 	case *TupleExpr:
 		subs := []Pattern{}
 		for _, tsub := range e.SubExpressions {
@@ -527,7 +537,7 @@ func ToPattern(expr Expression) Pattern {
 			}
 			args = append(args, tmp)
 		}
-		return &ConPattern{Con: con, Args: args}
+		return &ConPattern{Con: con, Args: args, Start: e.Start, End: e.End}
 	}
 	return nil
 }

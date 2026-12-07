@@ -17,7 +17,7 @@ type Program struct {
 	Imports []*Name
 	Body    Expression
 
-	Start source.SourcePos
+	Start, End source.SourcePos
 }
 
 // Decls is the content of a binding list (a `let` or a `module`): value
@@ -41,12 +41,16 @@ type Module struct {
 type Binding struct {
 	Name       *Name
 	Expression Expression
+
+	End source.SourcePos
 }
 
 // A Signature is `name : Type`, an entry of its own in a binding list.
 type Signature struct {
 	Name *Name
 	Type TypeExpr
+
+	End source.SourcePos
 }
 
 // A TypeDecl is `type Name a b = C1 … | C2 …`: a nominal algebraic type.
@@ -65,6 +69,8 @@ type Ctor struct {
 	Fields []TypeExpr
 	Type   *TypeDecl
 	Index  int
+
+	End source.SourcePos
 }
 
 // An AliasDecl is `alias Name a b = Type`: a synonym, expanded wherever used.
@@ -73,7 +79,7 @@ type AliasDecl struct {
 	Params []*Name
 	Type   TypeExpr
 
-	Start source.SourcePos
+	Start, End source.SourcePos
 }
 
 // --- Type expressions ---
@@ -109,11 +115,15 @@ type TVar struct {
 type TApp struct {
 	Head *TName
 	Args []TypeExpr
+
+	End source.SourcePos
 }
 
 // TFun is a function type A -> B.
 type TFun struct {
 	From, To TypeExpr
+
+	Start, End source.SourcePos
 }
 
 // TTuple is a tuple type [A, B, …] (arity >= 2).
@@ -153,7 +163,7 @@ type Let struct {
 	Decls
 	Expression Expression
 
-	Start source.SourcePos
+	Start, End source.SourcePos
 }
 
 // A Lambda is `p -> e` or `{ p1 -> e1, … }`. Partial marks the `{! … }`
@@ -169,11 +179,15 @@ type Lambda struct {
 type LambdaCase struct {
 	Pattern    Pattern
 	Expression Expression
+
+	Start, End source.SourcePos
 }
 
 type Operation struct {
 	Operator string
 	Operands []Expression
+
+	Start, End source.SourcePos
 }
 
 // Name is a lowercase identifier: a value, or (in Program/Module imports) a module.
@@ -251,6 +265,8 @@ type Wildcard struct {
 type AsExpr struct {
 	Expr Expression
 	Name *Name
+
+	Start, End source.SourcePos
 }
 
 // --- Patterns ---
@@ -277,10 +293,14 @@ type TuplePattern struct {
 type ConPattern struct {
 	Con  *ConRef
 	Args []Pattern
+
+	Start, End source.SourcePos
 }
 
 // AsPattern is `p as x`: matches p and binds the whole value to x.
 type AsPattern struct {
 	Pattern Pattern
 	Name    *Name
+
+	Start, End source.SourcePos
 }

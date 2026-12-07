@@ -27,6 +27,10 @@ interface is the language, the standard library, and the command line.
 ### Changed
 
 - A module that cannot be found is reported at its import, as a located error.
+- A diagnostic's underline covers the closing parenthesis of an expression
+  whose last part is parenthesized (`f = add 1 (mul 2 3)`), and the opening
+  one of a pattern or type that starts with one: every syntax node spans the
+  tokens it was parsed from.
 - "x was already defined" and "second signature for x" are the errors, at the
   second occurrence; "here" and "first one here" are the notes.
 

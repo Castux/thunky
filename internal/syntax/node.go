@@ -16,6 +16,18 @@ func NodePos(node Node) source.SourcePos {
 	return node.FirstPos().To(node.LastPos())
 }
 
+// A node's span is the tokens the parser consumed for it: a composite node
+// records its first and last token (Start, End), so that it covers the
+// parentheses around a first or last child, which leave no node of their
+// own. A node built without tokens (list pattern sugar, a synthetic program)
+// falls back to the span of its children.
+func or(set source.SourcePos, computed func() source.SourcePos) source.SourcePos {
+	if set.File != nil {
+		return set
+	}
+	return computed()
+}
+
 var reName = regexp.MustCompile(`\w+$`)
 
 func NodeType(node Node) string {
@@ -23,22 +35,25 @@ func NodeType(node Node) string {
 }
 
 func (x *Program) FirstPos() source.SourcePos { return x.Start }
-func (x *Program) LastPos() source.SourcePos  { return x.Body.LastPos() }
+func (x *Program) LastPos() source.SourcePos  { return or(x.End, x.Body.LastPos) }
 
 func (x *Module) FirstPos() source.SourcePos { return x.Start }
 func (x *Module) LastPos() source.SourcePos  { return x.End }
 
 func (x *Binding) FirstPos() source.SourcePos { return x.Name.FirstPos() }
-func (x *Binding) LastPos() source.SourcePos  { return x.Expression.LastPos() }
+func (x *Binding) LastPos() source.SourcePos  { return or(x.End, x.Expression.LastPos) }
 
 func (x *Signature) FirstPos() source.SourcePos { return x.Name.FirstPos() }
-func (x *Signature) LastPos() source.SourcePos  { return x.Type.LastPos() }
+func (x *Signature) LastPos() source.SourcePos  { return or(x.End, x.Type.LastPos) }
 
 func (x *TypeDecl) FirstPos() source.SourcePos { return x.Start }
 func (x *TypeDecl) LastPos() source.SourcePos  { return x.Ctors[len(x.Ctors)-1].LastPos() }
 
 func (x *Ctor) FirstPos() source.SourcePos { return x.Name.Pos }
 func (x *Ctor) LastPos() source.SourcePos {
+	if x.End.File != nil {
+		return x.End
+	}
 	if len(x.Fields) > 0 {
 		return x.Fields[len(x.Fields)-1].LastPos()
 	}
@@ -46,7 +61,7 @@ func (x *Ctor) LastPos() source.SourcePos {
 }
 
 func (x *AliasDecl) FirstPos() source.SourcePos { return x.Start }
-func (x *AliasDecl) LastPos() source.SourcePos  { return x.Type.LastPos() }
+func (x *AliasDecl) LastPos() source.SourcePos  { return or(x.End, x.Type.LastPos) }
 
 func (x *TName) FirstPos() source.SourcePos { return x.Start }
 func (x *TName) LastPos() source.SourcePos  { return x.End }
@@ -55,10 +70,10 @@ func (x *TVar) FirstPos() source.SourcePos { return x.Pos }
 func (x *TVar) LastPos() source.SourcePos  { return x.Pos }
 
 func (x *TApp) FirstPos() source.SourcePos { return x.Head.FirstPos() }
-func (x *TApp) LastPos() source.SourcePos  { return x.Args[len(x.Args)-1].LastPos() }
+func (x *TApp) LastPos() source.SourcePos  { return or(x.End, x.Args[len(x.Args)-1].LastPos) }
 
-func (x *TFun) FirstPos() source.SourcePos { return x.From.FirstPos() }
-func (x *TFun) LastPos() source.SourcePos  { return x.To.LastPos() }
+func (x *TFun) FirstPos() source.SourcePos { return or(x.Start, x.From.FirstPos) }
+func (x *TFun) LastPos() source.SourcePos  { return or(x.End, x.To.LastPos) }
 
 func (x *TTuple) FirstPos() source.SourcePos { return x.Start }
 func (x *TTuple) LastPos() source.SourcePos  { return x.End }
@@ -67,30 +82,35 @@ func (x *THole) FirstPos() source.SourcePos { return x.Pos }
 func (x *THole) LastPos() source.SourcePos  { return x.Pos }
 
 func (x *Let) FirstPos() source.SourcePos { return x.Start }
-func (x *Let) LastPos() source.SourcePos  { return x.Expression.LastPos() }
+func (x *Let) LastPos() source.SourcePos  { return or(x.End, x.Expression.LastPos) }
 
 func (x *Lambda) FirstPos() source.SourcePos { return x.Start }
 func (x *Lambda) LastPos() source.SourcePos  { return x.End }
 
-func (x *LambdaCase) FirstPos() source.SourcePos { return x.Pattern.FirstPos() }
-func (x *LambdaCase) LastPos() source.SourcePos  { return x.Expression.LastPos() }
+func (x *LambdaCase) FirstPos() source.SourcePos { return or(x.Start, x.Pattern.FirstPos) }
+func (x *LambdaCase) LastPos() source.SourcePos  { return or(x.End, x.Expression.LastPos) }
 
 func (x *TuplePattern) FirstPos() source.SourcePos { return x.Start }
 func (x *TuplePattern) LastPos() source.SourcePos  { return x.End }
 
-func (x *ConPattern) FirstPos() source.SourcePos { return x.Con.FirstPos() }
+func (x *ConPattern) FirstPos() source.SourcePos { return or(x.Start, x.Con.FirstPos) }
 func (x *ConPattern) LastPos() source.SourcePos {
+	if x.End.File != nil {
+		return x.End
+	}
 	if len(x.Args) > 0 {
 		return x.Args[len(x.Args)-1].LastPos()
 	}
 	return x.Con.LastPos()
 }
 
-func (x *AsPattern) FirstPos() source.SourcePos { return x.Pattern.FirstPos() }
-func (x *AsPattern) LastPos() source.SourcePos  { return x.Name.LastPos() }
+func (x *AsPattern) FirstPos() source.SourcePos { return or(x.Start, x.Pattern.FirstPos) }
+func (x *AsPattern) LastPos() source.SourcePos  { return or(x.End, x.Name.LastPos) }
 
-func (x *Operation) FirstPos() source.SourcePos { return x.Operands[0].FirstPos() }
-func (x *Operation) LastPos() source.SourcePos  { return x.Operands[len(x.Operands)-1].LastPos() }
+func (x *Operation) FirstPos() source.SourcePos { return or(x.Start, x.Operands[0].FirstPos) }
+func (x *Operation) LastPos() source.SourcePos {
+	return or(x.End, x.Operands[len(x.Operands)-1].LastPos)
+}
 
 func (x *Name) FirstPos() source.SourcePos { return x.Pos }
 func (x *Name) LastPos() source.SourcePos  { return x.Pos }
@@ -122,8 +142,8 @@ func (x *Annot) LastPos() source.SourcePos  { return x.End }
 func (x *Wildcard) FirstPos() source.SourcePos { return x.Pos }
 func (x *Wildcard) LastPos() source.SourcePos  { return x.Pos }
 
-func (x *AsExpr) FirstPos() source.SourcePos { return x.Expr.FirstPos() }
-func (x *AsExpr) LastPos() source.SourcePos  { return x.Name.LastPos() }
+func (x *AsExpr) FirstPos() source.SourcePos { return or(x.Start, x.Expr.FirstPos) }
+func (x *AsExpr) LastPos() source.SourcePos  { return or(x.End, x.Name.LastPos) }
 
 func TraverseList[N Node](list []N, pre, post func(n Node)) {
 	for _, node := range list {
