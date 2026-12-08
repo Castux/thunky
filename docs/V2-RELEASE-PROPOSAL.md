@@ -562,7 +562,8 @@ numbers per release.
 
 - **Stance** (done): the README's Contributing section is removed; nothing
   says "not to be depended on".
-- **Merge** `v2` to `master`; versioned docs on the site (1.x at `/v1/`).
+- **Merge** (done): `v2` fast-forwarded to `master` at 2.0.0-rc5. No 1.x
+  docs or site: the site is 2.x only.
 - **Compatibility tests** (done): the golden suite and the docs snippets are
   the conformance suite, labelled in LANGUAGE.md §1 and tests/README.md.
 - **Fuzzing**: dropped for 2.0.0.

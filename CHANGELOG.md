@@ -7,6 +7,8 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+## [2.0.0-rc5] — 2026-12-08
+
 ### Added
 
 - A language server, `thunky --lsp`: diagnostics as you type (unsaved text
