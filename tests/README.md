@@ -83,3 +83,8 @@ standard input), run the harness with `--bless`, and review the generated
 **deterministic** output — use `show`, `peek`, `write`, or `eval` to force and
 print a result so the comparison has something to diff. There is nothing else
 to register; the harnesses discover files by walking `tests/cases`.
+
+A case must not print to stdout after something reaches stderr (a warning
+followed by the program's output): `run.sh` interleaves the two streams, but
+`run.ps1` reads all of stdout, then all of stderr, so the two would disagree.
+Print the result with `abort` instead, as `modules/unused-import` does.

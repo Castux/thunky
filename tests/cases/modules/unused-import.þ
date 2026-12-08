@@ -1,6 +1,8 @@
 -- An imported module nothing in the program uses is reported with a warning;
 -- the program still compiles and runs. A module counts as used when anything it
 -- declares is named, qualified or not, including a constructor or a type.
+-- The result goes through abort, to stderr like the warnings, so the expected
+-- output does not depend on how a harness merges the two streams.
 import list, maybe, text, json in
 let f : Maybe Number -> Number, f = { None -> 0, Some n -> n } in
-show [length [1; 2], f (Some 3)]
+abort (string [length [1; 2], f (Some 3)])
