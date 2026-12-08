@@ -101,7 +101,7 @@ integer : Parser Number,
 integer = label "an integer" (
 	succeed prepend
 	> keep (literal "-" > or (succeed ""))
-	> keep (takeWhile1 isDigit)
+	> keep digits
 	> andThen toNumber),
 
 -- number: a decimal number as text.parseNumber reads it: an optional -,
@@ -111,12 +111,12 @@ number : Parser Number,
 number = label "a number" (
 	succeed (sign -> whole -> fraction -> exponent -> flatten [sign; whole; fraction; exponent])
 	> keep (literal "-" > or (succeed ""))
-	> keep (takeWhile1 isDigit)
-	> keep (succeed prepend > keep (literal ".") > keep (takeWhile1 isDigit) > or (succeed ""))
+	> keep digits
+	> keep (succeed prepend > keep (literal ".") > keep digits > or (succeed ""))
 	> keep (succeed (e -> sign -> digits -> flatten [[e]; sign; digits])
 		> keep (charIn "eE")
 		> keep (charIn "+-" > map (c -> [c]) > or (succeed ""))
-		> keep (takeWhile1 isDigit)
+		> keep digits
 		> or (succeed ""))
 	> andThen toNumber),
 
@@ -236,6 +236,9 @@ character = what -> p -> Parser (s -> pos -> s > {
 	List c rest -> if (p c) (Ok [c, rest, add 1 pos, noFailure]) (Err [[what], pos]),
 	Empty -> Err [[what], pos]
 }),
+
+digits : Parser String,
+digits = label "a digit" (takeWhile1 isDigit),
 
 -- toNumber s: a parser giving the number s is, as text.parseNumber reads it
 toNumber : String -> Parser Number,

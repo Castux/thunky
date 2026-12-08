@@ -219,7 +219,7 @@ show [
 
 `type Result a e = Ok a | Err e`: `Ok x` holds a value, `Err e` the reason the
 operation failed. `Maybe` is for plain absence; a `Result` says why
-(`json.parse` returns the offset and the reason). The names follow `maybe`'s and
+(`json.parse` says where and what was expected). The names follow `maybe`'s and
 overload them by type.
 
 | Name | Type | Description |
@@ -1137,7 +1137,9 @@ malformed element, the error points into that element, not at what follows.
 A grammar may refer to itself (`expr = … expr …`): a combinator looks at the
 parsers it is given only when it runs. It must not be left-recursive
 (`expr = expr > …`; use `chainLeft`), and the parser given to `many` must
-consume something when it succeeds.
+consume something when it succeeds. `json`'s parser is written with this
+module: its grammar, in `core/json.þ`, is a complete example, `label`s
+included.
 
 Running:
 
@@ -1226,7 +1228,7 @@ lookups, `asObject` then `hashmap.fromList`.
 
 | Name | Type | Description |
 |------|------|-------------|
-| `parse text` | `String -> Result Json String` | `Ok value`, or `Err` with the offset and reason of the first error |
+| `parse text` | `String -> Result Json String` | `Ok value`, or `Err "invalid JSON at line L, column C: expected …"` for the first error |
 | `parse! text` | `String -> Json` | the document; fails on invalid JSON, showing `parse`'s `Err` and reason |
 | `stringify value` | `Json -> String` | compact text |
 | `stringifyPretty indent value` | `Number -> Json -> String` | one member or element per line, indented |

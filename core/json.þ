@@ -22,13 +22,12 @@
 --
 -- ## Parsing
 --
--- Every parser has the shape `text -> Result [value, rest] [reason, rest]`:
--- consume a prefix and return the value and what is left, or fail with a reason
--- and the text where it failed. They compose with `andThen`, and the grammar
--- below reads as the JSON spec does. `parse` turns the failing text back into
--- an offset: the length of the input minus the length of what was left.
+-- The grammar is written with the parser module's combinators, and reads as
+-- the JSON spec does: a value is a string, a number, a literal, an array or an
+-- object; an array is values between brackets, separated by commas. `parse`
+-- reports the first error by line and column, with what was expected there.
 
-import core, list, maybe, math, text, result in
+import core, list, maybe, math, parser, text, result in
 
 module
 
@@ -79,16 +78,9 @@ asObject = { JObject pairs -> Some pairs, _ -> None },
 -- --- parsing --------------------------------------------------------------
 
 -- parse text: Ok value if the whole of text is one JSON document, or Err
--- with the reason and the offset of the first error.
+-- "invalid JSON at line L, column C: expected …" for the first error.
 parse : String -> Result Json String,
-parse = text -> parseValue text
-	> andThen ([value, rest] -> skipSpace rest > {
-		Empty -> Ok [value, []],
-		trailing -> Err ["text after the document", trailing]
-	})
-	> fold
-		([reason, at] -> Err (flatten ["invalid JSON at offset "; string (sub (length at) (length text)); ": "; reason]))
-		([value, _] -> Ok value),
+parse = text -> parser.parse document text > result.mapErr (prepend "invalid JSON at "),
 
 -- parse! text: the JSON document in text; fails, showing parse's reason, if it is
 -- not one.
@@ -117,153 +109,87 @@ stringifyPretty = indent -> prettyAt indent 0
 
 internal
 
--- A parser's outcome: the value and the rest, or the reason and where.
-alias Parsed a = Result [a, String] [String, String],
+-- The grammar. Every value is followed by any whitespace (token), so that
+-- what comes after it starts at a meaningful character.
+document : Parser Json,
+document = parser.succeed id > parser.skip parser.spaces > parser.keep value,
 
--- failure reason at: a parser's failure.
-failure : String -> String -> Parsed a,
-failure = reason -> at -> Err [reason, at],
+value : Parser Json,
+value = parser.label "a value" (parser.token (parser.oneOf [
+	stringLiteral > parser.map JString;
+	parser.number > parser.map JNumber;
+	keyword "true" (JBool True);
+	keyword "false" (JBool False);
+	keyword "null" JNull;
+	array;
+	object
+])),
 
--- skipSpace text: drop leading JSON whitespace.
-skipSpace : String -> String,
-skipSpace = dropWhile isSpace,
+keyword : String -> Json -> Parser Json,
+keyword = word -> v -> parser.literal word > parser.map (const v),
 
--- parseValue text: the value at the head of text, and what follows it.
-parseValue : String -> Parsed Json,
-parseValue = skipSpace *> {
-	Empty -> failure "a value was expected, the text ended" [],
-	List c rest as all ->
-		if (eq c (char '{'))   (parseObjectBody (skipSpace rest))
-		< if (eq c (char '[')) (parseArrayBody (skipSpace rest))
-		< if (eq c dquote)     (parseStringBody rest > map ([s, r] -> [JString s, r]))
-		< if (eq c (char 't')) (parseLiteral "true" (JBool True) all)
-		< if (eq c (char 'f')) (parseLiteral "false" (JBool False) all)
-		< if (eq c (char 'n')) (parseLiteral "null" JNull all)
-		< parseNumber all
-},
+-- symbol s: the punctuation s, and any whitespace after it
+symbol : String -> Parser String,
+symbol = s -> parser.token (parser.literal s),
 
-parseLiteral : String -> Json -> String -> Parsed Json,
-parseLiteral = word -> value -> text -> stripPrefix word text > {
-	Some rest -> Ok [value, rest],
-	None -> failure (prepend "expected " word) text
-},
+array : Parser Json,
+array = parser.between (symbol "[") (parser.literal "]") (parser.sepBy (symbol ",") value)
+	> parser.map JArray,
 
--- Numbers: the JSON grammar's int/frac/exp, scanned as one span and converted
--- by text.toNumber, which accepts exactly that grammar (and a leading `+`,
--- which the span rules out).
-isNumberChar : Number -> Bool,
-isNumberChar = c -> or (isDigit c) (has c "+-.eE"),
+object : Parser Json,
+object = parser.between (symbol "{") (parser.literal "}") (parser.sepBy (symbol ",") member)
+	> parser.map JObject,
 
-parseNumber : String -> Parsed Json,
-parseNumber = text -> span isNumberChar text > ([digits, rest] ->
-	if (hasPrefix "+" digits) (failure "a value was expected" text) (text.parseNumber digits > {
-		Some n -> Ok [JNumber n, rest],
-		None -> failure "a value was expected" text
-	})),
+member : Parser [String, Json],
+member = parser.succeed (k -> v -> [k, v])
+	> parser.keep (parser.token stringLiteral)
+	> parser.skip (symbol ":")
+	> parser.keep value,
 
--- parseStringBody text: the rest of a string, called with the opening quote
--- already consumed. parseEscape text: one escape sequence and the rest.
-parseStringBody : String -> Parsed String,
-parseStringBody = {
-	Empty -> failure "unterminated string" [],
-	List c rest ->
-		if (eq c dquote)      (Ok [[], rest])
-		< if (eq c backslash) (parseEscape rest)
-		< (parseStringBody rest > map ([chars, r] -> [List c chars, r]))
-},
+-- stringLiteral: a quoted string, its escapes decoded. Runs without escapes
+-- are read whole. Where neither a run nor an escape starts, the string should
+-- end: labelling them "a closing quote" too makes that the whole message at
+-- the end of the text, while a malformed escape, which fails further in,
+-- keeps its own.
+stringLiteral : Parser String,
+stringLiteral = parser.label "a string" (parser.succeed flatten
+	> parser.skip (parser.literal [dquote])
+	> parser.keep (parser.many (parser.label "a closing quote" (parser.oneOf [plainRun; escape])))
+	> parser.skip (parser.label "a closing quote" (parser.literal [dquote]))),
 
-parseEscape : String -> Parsed String,
-parseEscape = {
-	Empty -> failure "unterminated string" [],
-	List e rest as all -> if (eq e (char 'u'))
-		(parseHex4 rest)
-		(escapeChar e > {
-			Some ch -> parseStringBody rest > map ([chars, r] -> [List ch chars, r]),
-			None -> failure "invalid escape" all
-		})
-},
+plainRun : Parser String,
+plainRun = parser.takeWhile1 (c -> and (neq dquote c) (neq backslash c)),
 
-escapeChar : Number -> Maybe Number,
-escapeChar = e ->
-	if (eq e dquote)       (Some dquote)
-	< if (eq e backslash)  (Some backslash)
-	< if (eq e (char '/')) (Some (char '/'))
-	< if (eq e (char 'n')) (Some lf)
-	< if (eq e (char 't')) (Some tab)
-	< if (eq e (char 'r')) (Some cr)
-	< if (eq e (char 'b')) (Some 8)
-	< if (eq e (char 'f')) (Some 12)
-	< None,
+-- escape: a backslash and what follows, as the one character it stands for
+escape : Parser String,
+escape = parser.succeed (c -> [c])
+	> parser.skip (parser.literal [backslash])
+	> parser.keep (parser.label "an escape" (parser.oneOf [
+		parser.charIn '"\/' ;
+		parser.charIn "bfnrt" > parser.map controlChar;
+		parser.succeed id > parser.skip (parser.literal "u") > parser.keep hex4
+	])),
 
-hexValue : Number -> Maybe Number,
-hexValue = c ->
-	if (isDigit c)                                   (Some (digitValue c))
-	< if (and (lte c (char 'a')) (lte (char 'f') c)) (Some (add 10 (sub (char 'a') c)))
-	< if (and (lte c (char 'A')) (lte (char 'F') c)) (Some (add 10 (sub (char 'A') c)))
-	< None,
+-- controlChar c: the character of the escape \c, c one of "bfnrt"
+controlChar : Number -> Number,
+controlChar = c ->
+	if (eq c (char 'b')) 8
+	< if (eq c (char 'f')) 12
+	< if (eq c (char 'n')) lf
+	< if (eq c (char 'r')) cr
+	< tab,
 
-parseHex4 : String -> Parsed String,
-parseHex4 = text ->
-	-- allOrNone states the all-or-nothing requirement once, where testing with
-	-- anyMatch isNone and then unwrapping would state it twice and leave only
-	-- the test checkable.
-	if (lt 4 (length text)) (failure "four hexadecimal digits expected" text) (take 4 text > map hexValue > allOrNone > {
-		None -> failure "four hexadecimal digits expected" text,
-		Some ds -> parseStringBody (drop 4 text)
-			> map ([chars, r] -> [List (foldl (acc -> d -> add d (mul 16 acc)) 0 ds) chars, r])
-	}),
+-- hex4: four hexadecimal digits, as the number they write
+hex4 : Parser Number,
+hex4 = parser.succeed (a -> b -> c -> d -> foldl (acc -> x -> add x (mul 16 acc)) 0 [a; b; c; d])
+	> parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit,
 
--- parseArrayBody text, parseObjectBody text: called with the opening bracket
--- consumed and whitespace skipped, so an immediate closing bracket is the empty
--- case. parseElements text and parseMembers text carry the comma-separated
--- runs, and parseMember text is one "key": value pair.
-parseArrayBody : String -> Parsed Json,
-parseArrayBody = {
-	List c rest as all -> if (eq c (char ']'))
-		(Ok [JArray [], rest])
-		(parseElements all > map ([items, r] -> [JArray items, r])),
-	Empty -> failure "unterminated array" []
-},
-
-parseElements : String -> Parsed (List Json),
-parseElements = text -> parseValue text > andThen ([value, rest] ->
-	skipSpace rest > {
-		List c more as here ->
-			if (eq c (char ','))   (parseElements more > map ([items, r] -> [List value items, r]))
-			< if (eq c (char ']')) (Ok [[value], more])
-			< failure "expected , or ]" here,
-		Empty -> failure "unterminated array" []
-	}),
-
-parseObjectBody : String -> Parsed Json,
-parseObjectBody = {
-	List c rest as all -> if (eq c (char '}'))
-		(Ok [JObject [], rest])
-		(parseMembers all > map ([pairs, r] -> [JObject pairs, r])),
-	Empty -> failure "unterminated object" []
-},
-
-parseMembers : String -> Parsed (List [String, Json]),
-parseMembers = text -> parseMember (skipSpace text) > andThen ([pair, rest] ->
-	skipSpace rest > {
-		List c more as here ->
-			if (eq c (char ','))   (parseMembers more > map ([pairs, r] -> [List pair pairs, r]))
-			< if (eq c (char '}')) (Ok [[pair], more])
-			< failure "expected , or }" here,
-		Empty -> failure "unterminated object" []
-	}),
-
-parseMember : String -> Parsed [String, Json],
-parseMember = {
-	List c rest as all -> if (eq c dquote)
-		(parseStringBody rest > andThen ([key, afterKey] ->
-			skipSpace afterKey > {
-				List 58 afterColon -> parseValue afterColon > map ([value, r] -> [[key, value], r]),
-				other -> failure "expected :" other
-			}))
-		(failure "a key (a string) was expected" all),
-	Empty -> failure "unterminated object" []
-},
+hexDigit : Parser Number,
+hexDigit = parser.label "a hexadecimal digit" (parser.charIn "0123456789abcdefABCDEF")
+	> parser.map (c ->
+		if (isDigit c) (digitValue c)
+		< if (lte c (char 'a')) (add 10 (sub (char 'a') c))
+		< add 10 (sub (char 'A') c)),
 
 -- quote s: s as a quoted JSON string. escapeOne c: one character, escaped.
 quote : String -> String,

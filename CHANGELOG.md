@@ -70,6 +70,9 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
+- `json.parse` is written with `parser`, and its errors say where by line and
+  column: "invalid JSON at line 3, column 2: expected a value" (was an offset
+  and a reason).
 - **Breaking:** the library's helpers are internal, and its container and
   number types are abstract: `Heap`, `HashMap`, `Set`, `Table`, `BigInt`,
   `BigFloat`, `linsys.System` export no constructors; `bigint`'s limb

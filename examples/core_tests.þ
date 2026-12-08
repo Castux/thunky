@@ -723,9 +723,16 @@ runTests [
 
 	-- json ------------------------------------------------------------------
 	assert "json.parse-ok" (json.parse "[1, true]") (Ok (JArray [JNumber 1; JBool True]));
-	assert "json.parse-err" (json.parse "[1, tru]") (Err "invalid JSON at offset 4: expected true");
-	assert "json.parse-trailing" (json.parse "1 2") (Err "invalid JSON at offset 2: text after the document");
-	assert "json.parse-unterminated" (json.parse '"ab') (Err "invalid JSON at offset 3: unterminated string");
+	assert "json.parse-err" (json.parse "[1, tru]") (Err "invalid JSON at line 1, column 5: expected a value");
+	assert "json.parse-trailing" (json.parse "1 2") (Err "invalid JSON at line 1, column 3: expected the end of the text");
+	assert "json.parse-unterminated" (json.parse '"ab') (Err "invalid JSON at line 1, column 4: expected a closing quote");
+	assert "json.parse-errors" (['[1 2]'; '{"a" 1}'; '"\q"'; '"\u00zz"'; "[1,\n 2,\n ]"; '-'] > map (json.parse *> result.fold id (const "ok"))) [
+		"invalid JSON at line 1, column 4: expected \",\" or \"]\"";
+		"invalid JSON at line 1, column 6: expected \":\"";
+		"invalid JSON at line 1, column 3: expected an escape";
+		"invalid JSON at line 1, column 6: expected a hexadecimal digit";
+		"invalid JSON at line 3, column 2: expected a value";
+		"invalid JSON at line 1, column 2: expected a digit"];
 	assert "json.parse!" (json.parse! "null") JNull;
 	assert "json.JNull" (json.stringify JNull) "null";
 	assert "json.JBool-true" (json.stringify (JBool True)) "true";

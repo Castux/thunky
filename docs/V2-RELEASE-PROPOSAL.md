@@ -441,8 +441,9 @@ All of these want §1 first so their representation is abstract.
   (BigCrush, period 2^191, 32-bit draws). `seed` takes any hashable value
   (through `hash`), `next`, `range lo hi` (half-open), `numbers` (an infinite
   list), `shuffle` (sort by 53-bit keys).
-- **Parser combinators** — **done**: `parser`. `json`'s parser was
-  hand-written descent, not combinators, and stays as it is. Elm-style
+- **Parser combinators** — **done**: `parser`. `json`'s parser, hand-written
+  descent, is rewritten on it (a demonstration; about 1.7 × slower to parse,
+  for §14), its errors by line and column. Elm-style
   pipelines (`succeed f > keep p > skip q`), PEG choice (full backtracking),
   `many`/`sepBy`/`chainLeft`/`chainRight`, `label`; failures carry offsets,
   and a success carries the furthest failure it recovered from, so errors

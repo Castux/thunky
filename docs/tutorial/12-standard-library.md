@@ -736,8 +736,8 @@ with one constructor per JSON type — `JNumber n`, `JObject pairs`, and so on �
 so a JSON document is ordinary Thunky data you can pattern-match on, and a match
 that forgets a case does not compile. `get`, `at` and `path` reach into it
 without matching by hand; a `path` is a list of steps, `Key "name"` or
-`Index 1`. `parse` returns a `Result`: the document, or the offset and the reason
-of the first error; `parse!` is the same for input you trust. Here
+`Index 1`. `parse` returns a `Result`: the document, or the line, the column and
+what was expected at the first error; `parse!` is the same for input you trust. Here
 `result.orAbort` takes the document out of the `Result`, or stops the program
 with the reason, which keeps `doc` free of a `!` (a binding that uses `parse!`
 must carry one). The accessors return `Maybe` values, since a key may be
@@ -769,7 +769,8 @@ random.numbers (random.seed 2026) > take 5 > map (x -> floor (mul 6 x) > add 1) 
 **`parser`** — parser combinators, for input more structured than `text.words`
 can split. A sequence reads as a pipe: start from `succeed` with a function,
 `keep` the parsers that give its arguments, `skip` the ones that do not. A
-failure says where and what was expected.
+failure says where and what was expected. `json`'s own parser is written with
+it: the grammar in `core/json.þ` is a complete, realistic example.
 
 ```
 import core, list, result, text, parser in
