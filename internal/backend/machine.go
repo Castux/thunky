@@ -28,6 +28,10 @@ type Machine struct {
 	// triggers and is restored on resume (see runCode / resume).
 	opstack []value.Value
 
+	// The shared subject buffer the match instructions work on, scratch in the
+	// same way as opstack: a suspension snapshots it.
+	substack []value.Value
+
 	// The application span and reduction stack of the builtin currently running,
 	// so a structural builtin (write, bwrite, …) can locate and trace its error
 	// without threading them through every helper.
@@ -163,10 +167,11 @@ type StackFrame struct {
 // which re-executes the suspending instruction (now finding the slot in WHNF).
 //
 // pc points at the suspending instruction itself, so resumption re-runs it. operands
-// is a snapshot (the live operand buffer is scratch, reused by the forcing); subjects
-// is owned outright by the activation, so it is kept by reference. Exactly one
-// activation is ever running on the shared operand buffer: all suspended ancestors
-// hold their operands safely in their contState.
+// and subjects are snapshots (the live buffers are scratch, reused by the forcing).
+// Exactly one activation is ever running on the shared operand and subject
+// buffers: all suspended ancestors hold theirs safely in their contState, and a
+// structural kernel that re-enters the machine hands it the part of each buffer
+// above the live entries.
 type contState struct {
 	pc       PC
 	locals   []value.Value
@@ -410,7 +415,7 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 				// subject; on match failure the match instructions jump to the next Case
 				// (or NoMatch). This may run to a head or suspend at a strict point.
 				locals := make([]value.Value, closure.Frame)
-				control, stack, _ = m.runCode(closure.Code, locals, closure.Env, m.opstack[:0], nil, frame.Arg, closure.NoMatch, stack)
+				control, stack, _ = m.runCode(closure.Code, locals, closure.Env, m.opstack[:0], m.substack[:0], frame.Arg, closure.NoMatch, stack)
 
 			case value.BuiltinTag:
 				b := control.Builtin()
@@ -582,8 +587,9 @@ func (m *Machine) suspend(pc PC, locals, upvalues, operands, subjects []value.Va
 	} else {
 		cs = &contState{}
 	}
-	cs.pc, cs.locals, cs.upvalues, cs.subjects, cs.arg, cs.noMatch = pc, locals, upvalues, subjects, arg, noMatch
+	cs.pc, cs.locals, cs.upvalues, cs.arg, cs.noMatch = pc, locals, upvalues, arg, noMatch
 	cs.operands = append(cs.operands[:0], operands...)
+	cs.subjects = append(cs.subjects[:0], subjects...)
 	cs.injectSubjects, cs.injectIdx = injectSubjects, injectIdx
 	return cs
 }
@@ -593,7 +599,7 @@ func (m *Machine) suspend(pc PC, locals, upvalues, operands, subjects []value.Va
 // runFrom starts a fresh thunk body. A thunk body never matches, so it has no
 // subject stack, argument, or no-match span.
 func (m *Machine) runFrom(pc PC, locals, upvalues []value.Value, stack []StackFrame) (value.Value, []StackFrame, bool) {
-	return m.runCode(pc, locals, upvalues, m.opstack[:0], nil, value.Value{}, source.SourcePos{}, stack)
+	return m.runCode(pc, locals, upvalues, m.opstack[:0], m.substack[:0], value.Value{}, source.SourcePos{}, stack)
 }
 
 // resume continues a suspended activation: it restores the snapshot operands into the
@@ -605,9 +611,11 @@ func (m *Machine) runFrom(pc PC, locals, upvalues []value.Value, stack []StackFr
 // so that a free contState keeps nothing alive.
 func (m *Machine) resume(cs *contState, stack []StackFrame) (value.Value, []StackFrame, bool) {
 	operands := append(m.opstack[:0], cs.operands...)
-	pc, locals, upvalues, subjects, arg, noMatch := cs.pc, cs.locals, cs.upvalues, cs.subjects, cs.arg, cs.noMatch
+	subjects := append(m.substack[:0], cs.subjects...)
+	pc, locals, upvalues, arg, noMatch := cs.pc, cs.locals, cs.upvalues, cs.arg, cs.noMatch
 	clear(cs.operands)
-	cs.locals, cs.upvalues, cs.subjects, cs.arg = nil, nil, nil, value.Value{}
+	clear(cs.subjects)
+	cs.locals, cs.upvalues, cs.arg = nil, nil, value.Value{}
 	m.freeConts = append(m.freeConts, cs)
 	return m.runCode(pc, locals, upvalues, operands, subjects, arg, noMatch, stack)
 }
@@ -917,10 +925,10 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			// The operands below base are live (an enclosing call computing its
 			// operands in place): the kernel's re-entries get the buffer above
 			// them.
-			saved := m.opstack
-			m.opstack = operands[base:base]
+			saved, savedSubjects := m.opstack, m.substack
+			m.opstack, m.substack = operands[base:base], subjects[len(subjects):len(subjects)]
 			result := m.finishBuiltin(op, args, m.Prog.Posns[in.B], stack)
-			m.opstack = saved
+			m.opstack, m.substack = saved, savedSubjects
 			operands = append(operands, result)
 
 		case Eval:
@@ -933,11 +941,13 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 			pc = m.Prog.Thunks[in.A].Code
 			operands = operands[:0]
-			subjects, arg, noMatch = nil, value.Value{}, source.SourcePos{}
+			subjects = subjects[:0]
+			arg, noMatch = value.Value{}, source.SourcePos{}
 
 		case Enter:
 			head := operands[len(operands)-1]
-			m.opstack = operands[:0] // keep the backing array
+			m.opstack = operands[:0] // keep the backing arrays
+			m.substack = subjects[:0]
 			return head, stack, false
 
 		default:
