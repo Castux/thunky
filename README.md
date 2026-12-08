@@ -256,17 +256,6 @@ snippet runs, the language reference's chapter pages match its headings and its
 links find them, the playground runs, and a share link round-trips its program
 and its standard input. Both run in CI, and neither needs anything installed.
 
-## Contributing
-
-Thunky is a learning project — built to explore compiler construction, not to be
-depended on. Issues and pull requests are welcome all the same; expect replies
-to be leisurely.
-
-If you change the compiler, `tests/run.sh` (or `tests/run.ps1` on Windows) must
-stay green and `examples/core_tests.þ` must exit 0. Both run in CI, along with
-`go vet`, the documentation snippet checker, and the two site smoke tests. A deliberate change to output
-means re-blessing the golden files — review that diff before committing it.
-
 ## License
 
 [MIT](LICENSE.md) — see LICENSE.md for the full text.

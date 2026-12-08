@@ -560,14 +560,12 @@ numbers per release.
 
 ## 15. Release engineering — decided
 
-- **Stance**: README and Contributing reworded for a release that promises
-  semver. **Decision**: the wording (drop "not to be depended on", or keep it
-  and say semver is the only promise).
+- **Stance** (done): the README's Contributing section is removed; nothing
+  says "not to be depended on".
 - **Merge** `v2` to `master`; versioned docs on the site (1.x at `/v1/`).
 - **Compatibility tests**: the golden suite and the docs snippets are the
   conformance suite, labelled as such.
-- **Fuzzing**: `go test -fuzz` on the lexer, parser and checker; no input
-  yields exit status 70.
+- **Fuzzing**: dropped for 2.0.0.
 - **Docs**: the tutorial rerun against the final language;
   OPEN-QUESTIONS.md empty or deferred to 3. No migration guide: 2.0.0 is the
   first real release.
@@ -586,6 +584,5 @@ numbers per release.
 
 ## Decisions needed, in order
 
-1. README stance wording (§15).
-2. `fmt`, last: the layout tweaks from the preview, and the **Default**
+1. `fmt`, last: the layout tweaks from the preview, and the **Default**
    choices of FMT-PROPOSAL.md, before the repository is reformatted.
