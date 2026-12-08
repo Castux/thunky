@@ -35,7 +35,7 @@ for (const item of items) {
     const text = readFileSync(programPath, "utf8");
     const imports = (text.match(/^import ([^\n]*) in/m) || [, ""])[1];
     const local = imports.split(",").map(s => s.trim())
-        .filter(name => name && !["core","list","math","text","maybe","result","comb","heap","hashmap","set","treemap","treeset","queue","bit","bigint","bigfloat","json","vec2","vec3","mat2","mat3","vector","matrix","linsys"].includes(name));
+        .filter(name => name && !["core","list","math","text","maybe","result","comb","heap","hashmap","set","treemap","treeset","queue","random","parser","bit","bigint","bigfloat","json","vec2","vec3","mat2","mat3","vector","matrix","linsys"].includes(name));
     const declared = Object.keys(item.modules || {});
     for (const name of local)
         if (!declared.includes(name)) fail(`${item.file}: imports ${name}, not declared in modules`);

@@ -51,6 +51,13 @@ interface is the language, the standard library, and the command line.
 - Module `queue`: double-ended queues (banker's deques), O(1) amortized at both
   ends: `pushFront`, `pushBack`, `uncons`, `unsnoc`, `front`, `back`,
   `popFront`, `popBack`, with their `!` and `…Or` forms.
+- Module `random`: L'Ecuyer's MRG32k3a, exact on float64, as a pure generator
+  threaded by hand: `seed` (from any hashable value), `next`, `range`,
+  `numbers` (the infinite list of draws), `shuffle`.
+- Module `parser`: parser combinators over strings, sequenced in pipes
+  (`succeed f > keep p > skip q`), backtracking choice, repetition, `chainLeft`
+  and `chainRight`; `parse` reports the furthest failure as "line L, column C:
+  expected …".
 - `thunky fmt [--check] [files…]`: the canonical layout of
   docs/FMT-PROPOSAL.md (tabs, 100 columns, sorted imports, flat when it fits,
   hugging and hanging otherwise). Comments are kept in place; the result is

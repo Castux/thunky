@@ -694,10 +694,10 @@ in
 
 ---
 
-## `bit`, `bigint`/`bigfloat`, `json` — the specialist modules
+## `bit`, `bigint`/`bigfloat`, `json`, `random`, `parser` — the specialist modules
 
-The remaining three modules solve one problem each, and are worth knowing exist
-even before you need them. All three are written in Thunky, with no builtin
+The remaining modules solve one problem each, and are worth knowing exist
+even before you need them. All are written in Thunky, with no builtin
 added for any of them — which is the point: `bit`, `bigint` and `bigfloat` in particular are
 built entirely out of the ordinary float64 arithmetic of Chapter 2.
 
@@ -755,7 +755,38 @@ let doc = json.parse '{"name": "Ada", "scores": [7, 9, 8]}' > result.orAbort in
 Note the single quotes around the document: a `'…'` string is raw, so double
 quotes need no escape inside it (in `"…"`, each would be `\"`).
 
-The full interface of all three is in
+**`random`** — pseudo-random numbers without mutable state. A generator is a
+value: `random.next g` gives a number in (0, 1) *and the next generator*, which
+the program threads along, so the same seed always gives the same run.
+`random.numbers g` turns the draws into an infinite list, the lazy way to
+avoid the threading when the generator is not needed again.
+
+```
+import list, math, random in
+random.numbers (random.seed 2026) > take 5 > map (x -> floor (mul 6 x) > add 1)   -- five dice
+```
+
+**`parser`** — parser combinators, for input more structured than `text.words`
+can split. A sequence reads as a pipe: start from `succeed` with a function,
+`keep` the parsers that give its arguments, `skip` the ones that do not. A
+failure says where and what was expected.
+
+```
+import core, list, result, text, parser in
+let
+  pair = parser.succeed (k -> v -> [k, v])
+    > parser.keep (parser.takeWhile1 isAlpha)
+    > parser.skip (parser.literal "=")
+    > parser.keep parser.integer,
+  pairs = parser.sepBy (parser.literal ";") pair
+in
+[
+  parser.parse pairs "a=1;bc=-2" > result.map (map second) > string;   -- Ok [1; -2]
+  parser.parse pairs "a=1;b2" > result.fold id (const "")              -- line 1, column 6: expected "="
+] > text.unlines > write
+```
+
+The full interface of all of them is in
 [the language reference](../STDLIB.md).
 
 ---
@@ -774,6 +805,8 @@ The full interface of all three is in
 | `set` | Hash sets (O(log n)): `fromList`, `toList`, `has`, `insert`, `remove`, `union`, `intersection`, `difference` |
 | `treemap`, `treeset` | Ordered maps and sets carrying their comparator: the `hashmap`/`set` operations, `minimum`, `maximum`, `lookupLT`/`LE`/`GT`/`GE`, `split`, `range` |
 | `queue` | Double-ended queues, O(1) amortized: `pushFront`, `pushBack`, `uncons`, `unsnoc`, `front`, `back` |
+| `random` | A pure generator threaded by hand: `seed`, `next`, `range`, `numbers`, `shuffle` |
+| `parser` | Parser combinators: `succeed f > keep p > skip q`, `or`, `oneOf`, `many`, `sepBy`, `chainLeft`, `parse` |
 | `comb` | `choose`, `pairs`, `permutations`, `cartesian`, `subsets` |
 | `heap` | Priority queues carrying their comparator: `empty`, `insert`, `top`, `pop`, `uncons`, `toList` |
 | `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |

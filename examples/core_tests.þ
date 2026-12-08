@@ -1,4 +1,4 @@
-import core, math, list, comb, text, heap, maybe, hashmap, set, bit, bigint, bigfloat, json, result, vec2, vec3, mat2, mat3, vector, matrix, linsys, treemap, treeset, queue in
+import core, math, list, comb, text, heap, maybe, hashmap, set, bit, bigint, bigfloat, json, result, vec2, vec3, mat2, mat3, vector, matrix, linsys, treemap, treeset, queue, random, parser in
 
 let
 	assert = name -> expr -> expected ->
@@ -996,5 +996,28 @@ runTests [
 	assert "queue.uncons-unsnoc" [queue.fromList [1; 2] > queue.uncons > maybe.map first, queue.fromList [1; 2] > queue.unsnoc > maybe.map second, queue.uncons (queue.empty : Queue Number) > maybe.map first] [Some 1, Some 2, None];
 	assert "queue.or" [queue.frontOr 0 queue.empty, queue.backOr 0 (queue.singleton 5)] [0, 5];
 	assert "queue.fifo" (foldl (acc -> i -> if (eq 0 (mod 3 i)) (queue.popFront acc > maybe.valueOr acc) (queue.pushBack i acc)) queue.empty (range 1 50) > queue.toList > take 3) [25; 26; 28];
-	assert "queue.size-persistent" (let q = queue.fromList (range 0 6), a = queue.pushBack 6 q in [queue.size q, queue.size a, queue.size (queue.popFront! q), queue.toList q]) [6, 7, 5, range 0 6]
+	assert "queue.size-persistent" (let q = queue.fromList (range 0 6), a = queue.pushBack 6 q in [queue.size q, queue.size a, queue.size (queue.popFront! q), queue.toList q]) [6, 7, 5, range 0 6];
+	-- random ----------------------------------------------------------------
+	assert "random.seed-deterministic" (equal (random.numbers (random.seed "s") > take 5) (random.numbers (random.seed "s") > take 5)) True;
+	assert "random.seed-differs" (equal (random.numbers (random.seed 1) > take 3) (random.numbers (random.seed 2) > take 3)) False;
+	assert "random.next-pure" (let g = random.seed 7 in equal (random.next g > first) (random.next g > first)) True;
+	assert "random.next-in-unit" (random.numbers (random.seed 3) > take 2000 > all (x -> and (gt 0 x) (lt 1 x))) True;
+	assert "random.next-mean" (random.numbers (random.seed 4) > take 4000 > sum > (x -> fdiv 4000 x) > (m -> and (gt 0.48 m) (lt 0.52 m))) True;
+	assert "random.range" (foldl (acc -> _ -> acc > { [l, g1] -> random.range -2 3 g1 > { [d, g2] -> [List d l, g2] } }) [[], random.seed 5] (range 0 500) > first > (l -> [minimum! l, maximum! l, all (x -> eq x (floor x)) l])) [-2, 2, True];
+	assert "random.range-empty" (random.range 4 4 (random.seed 0) > first) 4;
+	assert "random.shuffle" (random.shuffle (range 0 50) (random.seed 6) > first > (l -> [sort l, equal l (range 0 50)])) [range 0 50, False];
+	-- parser ----------------------------------------------------------------
+	assert "parser.point" (parser.parse (parser.succeed (x -> y -> [x, y]) > parser.skip (parser.literal "(") > parser.keep parser.number > parser.skip (parser.literal ",") > parser.keep parser.number > parser.skip (parser.literal ")")) "(1.5,-2e3)") (Ok [1.5, -2000]);
+	assert "parser.sepBy" (parser.parse (parser.sepBy (parser.token (parser.literal ",")) (parser.token parser.integer)) "1, 2,3 ,  -40") (Ok [1; 2; 3; -40]);
+	assert "parser.sepBy-empty" (parser.parse (parser.sepBy (parser.literal ",") parser.integer) "") (Ok []);
+	assert "parser.error-many" (parser.parse (parser.sepBy (parser.token (parser.literal ",")) (parser.token parser.integer)) "1,\n2,\nx") (Err "line 3, column 1: expected an integer");
+	assert "parser.error-merge" (parser.parse (parser.oneOf [parser.literal "a"; parser.literal "b"]) "c") (Err "line 1, column 1: expected \"a\" or \"b\"");
+	assert "parser.error-trailing" (parser.parse parser.integer "12 ") (Err "line 1, column 3: expected the end of the text");
+	assert "parser.chain" (let num = parser.token parser.integer, minus = parser.token (parser.literal "-") > parser.map (const (flip sub)) in [parser.parse (parser.chainLeft minus num) "10 - 3 - 2", parser.parse (parser.chainRight minus num) "10 - 3 - 2"]) [Ok 5, Ok 9];
+	assert "parser.recursive" (let nest = parser.oneOf [parser.between (parser.literal "(") (parser.literal ")") nest > parser.map (add 1); parser.succeed 0] in parser.parse nest "((()))") (Ok 3);
+	assert "parser.optional-many1" [parser.parse (parser.optional (parser.literal "x")) "", parser.parse (parser.optional (parser.literal "x")) "x" > result.map (maybe.valueOr "")] [Ok None, Ok "x"];
+	assert "parser.many1-fails" (parser.parse (parser.many1 (parser.charIn "ab")) "" > result.isErr) True;
+	assert "parser.parsePrefix" (parser.parsePrefix parser.integer "12abc") (Ok [12, "abc"]);
+	assert "parser.takeWhile-satisfy" (parser.parse (parser.succeed prepend > parser.keep (parser.takeWhile1 isAlpha) > parser.keep (parser.many (parser.satisfy isDigit))) "ab12") (Ok "ab12");
+	assert "parser.andThen-fail" (parser.parse (parser.integer > parser.andThen (n -> if (lt 256 n) (parser.succeed n) (parser.fail "a byte"))) "300" > result.isErr) True
 ]

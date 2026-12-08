@@ -47,6 +47,7 @@ in this document are for understanding costs, not for use.
 - [`treemap` — ordered maps](#treemap--ordered-maps)
 - [`treeset` — ordered sets](#treeset--ordered-sets)
 - [`queue` — double-ended queues](#queue--double-ended-queues)
+- [`random` — pseudo-random numbers](#random--pseudo-random-numbers)
 - [`bit` — bitwise operations on 32-bit integers](#bit--bitwise-operations-on-32-bit-integers)
 - [`bigint` and `bigfloat` — arbitrary-precision integers and floats](#bigint-and-bigfloat--arbitrary-precision-integers-and-floats)
 - [`vec2` and `vec3` — small vectors](#vec2-and-vec3--small-vectors)
@@ -54,6 +55,7 @@ in this document are for understanding costs, not for use.
 - [`vector` — vectors of any dimension](#vector--vectors-of-any-dimension)
 - [`matrix` — matrices of any size](#matrix--matrices-of-any-size)
 - [`linsys` — sparse systems over named unknowns](#linsys--sparse-systems-over-named-unknowns)
+- [`parser` — parser combinators](#parser--parser-combinators)
 - [`json` — JSON parsing and printing](#json--json-parsing-and-printing)
 - [`text` — string formatting and parsing](#text--string-formatting-and-parsing)
 
@@ -784,6 +786,39 @@ show [queue.toList q, queue.back q]   -- [[0; 1; 2], Some 2]
 
 ---
 
+## `random` — pseudo-random numbers
+
+A *generator* (abstract `Gen`) is a value, threaded by hand: a function that
+draws returns the number and the next generator, `[x, g2]`, and drawing twice
+from the same `Gen` gives the same number. `numbers g` is the infinite list of
+the draws, for code that does not need the generator back.
+
+The generator is L'Ecuyer's MRG32k3a: two recurrences of order 3 modulo primes
+near 2³², combined. Every intermediate value stays below 2⁵³, so it runs
+exactly on Thunky's numbers, and its outputs are the reference ones. It passes
+the TestU01 BigCrush battery; its period is about 2¹⁹¹; a draw has 32 bits of
+resolution. Not for cryptography.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `seed x` | `a -> Gen` | a generator determined by `x`, any value without a function in it (`seed 42`, `seed "the super seed"`), scrambled with the builtin `hash` |
+| `next g` | `Gen -> [Number, Gen]` | a number uniform in (0, 1), and the next generator |
+| `range lo hi g` | `Number -> Number -> Gen -> [Number, Gen]` | an integer uniform in `[lo, hi)` (half-open, like `list.range`), and the next generator; `lo` if `hi <= lo`. Exact for spans up to 2³² |
+| `numbers g` | `Gen -> List Number` | the infinite list of the numbers `next` draws from `g` |
+| `shuffle l g` | `List a -> Gen -> [List a, Gen]` | the elements of the finite list `l` in a uniformly random order, and the next generator; O(n log n) |
+
+```
+import core, list, random in
+let g = random.seed "dice" in
+show [
+  random.range 1 7 g > first,                  -- 3
+  random.numbers g > take 2,                   -- [0.46764043096201724; 0.7107122484194459]
+  random.shuffle [1; 2; 3; 4; 5] g > first     -- [3; 4; 1; 2; 5]
+]
+```
+
+---
+
 ## `bit` — bitwise operations on 32-bit integers
 
 Built from the existing arithmetic; there are no bitwise builtins. A 32-bit
@@ -1081,6 +1116,84 @@ linsys.solve [
   [hashmap.fromList [["a", 1]; ["b", 1]], [3; 10]];               -- a + b = 3 (or 10)
   [hashmap.fromList [["a", 1]; ["b", math.negate 1]], [1; 2]]     -- a - b = 1 (or 2)
 ] > linsys.values > hashmap.get "a"                                -- Some [2; 6]
+```
+
+---
+
+## `parser` — parser combinators
+
+A *parser* (abstract `Parser a`) reads a value of type `a` from the head of a
+string. Small parsers combine into larger ones by sequence, choice and
+repetition, and `parse` runs one on a whole string: `Ok` value, or `Err`
+`"line L, column C: expected …"`.
+
+A sequence reads as a pipe: a parser of a function (`succeed f`), then the
+parsers whose values become its arguments (`keep`) and those that are read and
+ignored (`skip`). Choice backtracks: `p > or q` tries `q` on the same input
+when `p` fails, however far `p` got. A failure names the furthest place any
+alternative reached, and what each alternative that got there expected,
+including the alternatives a success passed over: when `many` stops at a
+malformed element, the error points into that element, not at what follows.
+A grammar may refer to itself (`expr = … expr …`): a combinator looks at the
+parsers it is given only when it runs. It must not be left-recursive
+(`expr = expr > …`; use `chainLeft`), and the parser given to `many` must
+consume something when it succeeds.
+
+Running:
+
+| Name | Type | Description |
+|------|------|-------------|
+| `parse p s` | `Parser a -> String -> Result a String` | the value `p` reads from all of `s`, or where and why it cannot |
+| `parse! p s` | `Parser a -> String -> a` | the same; fails, with `parse`'s message, if it cannot |
+| `parsePrefix p s` | `Parser a -> String -> Result [a, String] String` | the value `p` reads from the head of `s`, and the rest of `s` |
+
+Parsers:
+
+| Name | Type | Description |
+|------|------|-------------|
+| `succeed x` | `a -> Parser a` | reads nothing, gives `x` |
+| `fail what` | `String -> Parser a` | reads nothing, fails expecting `what` |
+| `satisfy p` | `(Number -> Bool) -> Parser Number` | one character for which `p` holds |
+| `anyChar` | `Parser Number` | one character |
+| `charIn chars`, `charNotIn chars` | `String -> Parser Number` | one character in (not in) `chars` |
+| `literal w` | `String -> Parser String` | exactly `w` |
+| `takeWhile p`, `takeWhile1 p` | `(Number -> Bool) -> Parser String` | the longest run of characters satisfying `p`; `takeWhile1`: at least one |
+| `spaces` | `Parser String` | any whitespace, maybe none |
+| `end` | `Parser String` | the end of the text; gives `""` |
+| `integer` | `Parser Number` | an optional `-` and digits |
+| `number` | `Parser Number` | a decimal number, as `text.parseNumber` reads it: `-`, digits, fraction, exponent |
+
+Combinators:
+
+| Name | Type | Description |
+|------|------|-------------|
+| `map f p` | `(a -> b) -> Parser a -> Parser b` | `p`, its value transformed |
+| `andThen f p` | `(a -> Parser b) -> Parser a -> Parser b` | `p`, then the parser `f` makes of its value |
+| `keep p pf` | `Parser a -> Parser (a -> b) -> Parser b` | `pf`, then `p`; the function applied to the value: `succeed f > keep p > keep q` gives `f x y` |
+| `skip q p` | `Parser b -> Parser a -> Parser a` | `p`, then `q`, keeping `p`'s value |
+| `between open close p` | `Parser x -> Parser y -> Parser a -> Parser a` | `open`, `p`, `close`; `p`'s value |
+| `token p` | `Parser a -> Parser a` | `p`, then any whitespace |
+| `or q p` | `Parser a -> Parser a -> Parser a` | `p`, or else `q` on the same input: `p > or q` |
+| `oneOf ps` | `List (Parser a) -> Parser a` | the first of `ps` that succeeds |
+| `optional p` | `Parser a -> Parser (Maybe a)` | `Some` value of `p`, or `None`, reading nothing |
+| `label what p` | `String -> Parser a -> Parser a` | `p`, named `what` in failures: one that read nothing expects `what`, and a success does not mention what `p` could have read further |
+| `many p`, `many1 p` | `Parser a -> Parser (List a)` | `p` repeated while it succeeds; `many1`: at least once |
+| `sepBy sep p`, `sepBy1 sep p` | `Parser x -> Parser a -> Parser (List a)` | `p` repeated, separated by `sep`; `sepBy1`: at least once |
+| `chainLeft op p` | `Parser (a -> a -> a) -> Parser a -> Parser a` | `p`, then any number of `op` and `p`, combined left to right with `op`'s functions: `1-2-3` as `(1-2)-3` |
+| `chainRight op p` | `Parser (a -> a -> a) -> Parser a -> Parser a` | the same, right to left: `2^3^2` as `2^(3^2)` |
+
+```
+import core, parser in
+let
+  op = sym -> f -> parser.token (parser.literal sym) > parser.map (const f),
+  expr = parser.chainLeft (parser.oneOf [op "+" add; op "-" (flip sub)]) term,
+  term = parser.chainLeft (op "*" mul) atom,
+  atom = parser.token (parser.oneOf [
+    parser.number;
+    parser.between (parser.token (parser.literal "(")) (parser.literal ")") expr
+  ])
+in
+show (parser.parse expr "2 * (3 + 4) - 1")   -- Ok 13
 ```
 
 ---

@@ -18,7 +18,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 3 | I/O model | **deferred** (out of scope for now) |
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
-| 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **in progress**: `treemap`, `treeset`, `queue` done; `random`, parser combinators left |
+| 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **done**; indexed sequence: 2.x if needed |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
@@ -418,7 +418,7 @@ Beyond the audit, found while doing it:
 
 ---
 
-## 6. Data structures — in progress
+## 6. Data structures — done
 
 All of these want §1 first so their representation is abstract.
 
@@ -434,8 +434,20 @@ All of these want §1 first so their representation is abstract.
 - **Queue/deque** — **done**: `queue` (banker's deque, Okasaki, balance
   factor 3): `pushFront`/`pushBack`, `uncons`/`unsnoc`,
   `front`/`back`/`popFront`/`popBack` with their `!` and `…Or` forms.
-- **`random`**: a pure PRNG (splitmix64 over a seed; `next`, `range`,
-  `shuffle`). **Parser combinators**: from `json`'s private one.
+- **`random`** — **done**, with MRG32k3a instead of splitmix64: a Number is a
+  float64, which cannot hold splitmix64's 64-bit state, and `bit`'s
+  operations are interpreted bit by bit. MRG32k3a keeps every intermediate
+  below 2^53, so it is exact on Numbers and gives the reference outputs
+  (BigCrush, period 2^191, 32-bit draws). `seed` takes any hashable value
+  (through `hash`), `next`, `range lo hi` (half-open), `numbers` (an infinite
+  list), `shuffle` (sort by 53-bit keys).
+- **Parser combinators** — **done**: `parser`. `json`'s parser was
+  hand-written descent, not combinators, and stays as it is. Elm-style
+  pipelines (`succeed f > keep p > skip q`), PEG choice (full backtracking),
+  `many`/`sepBy`/`chainLeft`/`chainRight`, `label`; failures carry offsets,
+  and a success carries the furthest failure it recovered from, so errors
+  point at the furthest place reached ("line 3, column 1: expected an
+  integer"). 50,000 comma-separated integers: about 6 s.
 
 **Indexed sequence vs `hashmap` keyed by index.** For a fixed-size array read
 and written by index (a grid, a DP table), `hashmap Number` is already

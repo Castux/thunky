@@ -150,7 +150,7 @@ uppercase = map toUpper, -- convert a whole string to uppercase
 
 -- Numbers
 
--- toNumber s: Some number written in s, or None if s is not exactly one
+-- parseNumber s: Some number written in s, or None if s is not exactly one
 -- decimal number: an optional sign, digits, optionally a fraction (`.` and
 -- digits) and an exponent (`e` or `E`, an optional sign, digits): "42",
 -- "-0.5", "6.02e23". Nothing else is accepted, not even surrounding spaces
@@ -188,7 +188,7 @@ parseNumber = s ->
 	in
 		sign s > ([f, t] -> unsigned t > map f),
 
--- toNumber! s: the number written in s; fails if it is not one
+-- parseNumber! s: the number written in s; fails if it is not one
 parseNumber! : String -> Number,
 parseNumber! = parseNumber *> value!,
 

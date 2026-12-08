@@ -1,0 +1,72 @@
+-- random.þ: pseudo-random numbers, from a pure generator threaded by hand.
+-- The generator is L'Ecuyer's MRG32k3a, a combined multiple recursive
+-- generator: two recurrences of order 3 modulo two primes near 2^32, combined
+-- by subtraction. Every intermediate value stays below 2^53, so it runs
+-- exactly on Thunky's numbers; it passes the TestU01 BigCrush battery and its
+-- period is about 2^191. A draw has 32 bits of resolution.
+--
+-- A Gen is a value: a function that draws returns the number and the next
+-- generator, [x, g2], and drawing from the same Gen twice gives the same
+-- number. numbers g is the infinite list of the draws, for code that does not
+-- need the generator back.
+import core, list, math in
+
+module
+
+-- seed x: a generator determined by x, any value without a function in it
+-- (seed 42, seed "the super seed"); the same x always gives the same draws
+seed : a -> Gen,
+seed = x ->
+	let part = m -> i -> add 1 (mod (sub 1 m) (hash [x, i])) in
+	Gen (part m1 0) (part m1 1) (part m1 2) (part m2 3) (part m2 4) (part m2 5),
+
+-- next g: [a number uniform in (0, 1), the next generator]
+next : Gen -> [Number, Gen],
+next = { Gen a0 a1 a2 b0 b1 b2 ->
+	let
+		p1 = floorMod m1 (sub (mul 810728 a0) (mul 1403580 a1)),
+		p2 = floorMod m2 (sub (mul 1370589 b0) (mul 527612 b2)),
+		d = sub p2 p1,
+		u = mul norm (if (gt 0 d) d (add m1 d))
+	in
+		seq p1 < seq p2 < [u, Gen a1 a2 p1 b1 b2 p2]
+},
+
+-- range lo hi g: [an integer uniform in [lo, hi) (half-open, like
+-- list.range), the next generator]; lo itself if hi <= lo. Exact for spans up
+-- to 2^32; past that, every value is still possible but not equally likely.
+range : Number -> Number -> Gen -> [Number, Gen],
+range = lo -> hi -> g -> next g > { [u, g2] ->
+	[if (gt lo hi) (add lo (floor (mul u (sub lo hi)))) lo, g2]
+},
+
+-- numbers g: the infinite list of the numbers next draws from g, in order
+numbers : Gen -> List Number,
+numbers = g -> next g > { [u, g2] -> List u (numbers g2) },
+
+-- shuffle l g: [the elements of the finite list l in a uniformly random
+-- order, the next generator]; O(n log n), two draws per element
+shuffle : List a -> Gen -> [List a, Gen],
+shuffle = l -> g ->
+	foldl (acc -> x -> acc > { [keyed, g1] -> sortKey g1 > { [k, g2] -> [List [k, x] keyed, g2] } }) [[], g] l
+	> { [keyed, g2] -> [keyed > sortOn first > list.map second, g2] }
+
+internal
+
+-- A Gen holds the last three values of each recurrence: a0, a1, a2 modulo
+-- m1, b0, b1, b2 modulo m2, oldest first. Neither triple is all zeros.
+type Gen = Gen Number Number Number Number Number Number,
+
+m1 : Number,
+m1 = 4294967087,
+m2 : Number,
+m2 = 4294944443,
+
+-- norm: 1 / (m1 + 1), so that a draw is strictly between 0 and 1
+norm : Number,
+norm = 2.328306549295727688e-10,
+
+-- sortKey g: [a key from two draws, about 53 bits, so that ties between the
+-- keys of a shuffle are negligible, the next generator]
+sortKey : Gen -> [Number, Gen],
+sortKey = g -> next g > { [u1, g1] -> next g1 > { [u2, g2] -> [add u1 (mul norm u2), g2] } }
