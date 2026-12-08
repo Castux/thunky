@@ -222,15 +222,25 @@ against the 2.0.0-rc5 binary as oracle (outputs identical):
    buffer, instead of one allocated per activation.
 7. **Pattern variables bound directly**, without the named indirection thunk
    that gave them a line in traces.
+8. **Inlining** (`internal/core/inline.go`): a saturated call to a small,
+   non-recursive module function is lowered as its body in the caller's frame.
+   `if` alone was half the applications of `sudoku` and a third of
+   `countdown`'s; inlined, it is a match on a comparison computed in place.
+   It made a leak visible, fixed by
+9. **Black-holing on entry**: a thunk whose update frame is pushed drops its
+   environment, or the value an indirection stood for. Re-entering one is now
+   reported as a value depending on itself.
 
 Allocation profiling (`runtime/pprof`'s allocs profile around `backend.Run`) was
 the guide throughout: on macOS the CPU profile under-samples the main thread, and
 the time follows the allocation closely. GC tuning (`GOGC`, `GOMAXPROCS`) was
 measured and changes nothing: the collections are many but tiny.
 
-A bug found on the way: a structural builtin computed as another builtin's
+Bugs found on the way: a structural builtin computed as another builtin's
 operand let its re-entries overwrite the pending operands
-(`tests/cases/arithmetic/structural-operand`).
+(`tests/cases/arithmetic/structural-operand`); a function inlined within its own
+inlining (through an argument) left the outer copy's pattern variables
+addressing the inner copy's slots (`tests/cases/laziness/inline-sharing`).
 
 ## Measured and rejected
 

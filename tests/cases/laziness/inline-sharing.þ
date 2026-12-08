@@ -1,0 +1,16 @@
+-- Small library functions are inlined at their call sites (internal/core/inline.go).
+-- An argument used more than once in the inlined body is still computed once,
+-- an unused one never, and a function inlined within its own argument keeps its
+-- parameters and pattern variables apart.
+import core, math, maybe in
+eval [
+  show (math.max (peek 1) 2),
+  show (const 1 (peek 2)),
+  show (math.max (math.max 1 5) (math.min 3 4)),
+  show (flip sub 1 10),
+  show (math.clamp 0 10 (peek 15)),
+  show (on add (mul 2) 3 4),
+  show (5 > math.max (peek 7)),
+  show (maybe.map (n -> maybe.map (add n) (Some 2)) (Some 1)),
+  show (uncurry (x -> y -> uncurry (p -> q -> sub p q) [y, 100]) [1, 10])
+]

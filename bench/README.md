@@ -60,16 +60,17 @@ used as the oracle, so outputs are checked identical.
 
 | Case | 2.0.0-rc5 | 2.0.0 (unreleased) | speedup |
 |------|----------:|-------------------:|--------:|
-| `ackermann` | 0.55 | 0.36 | 1.54× |
-| `collatz` | 2.55 | 1.16 | 2.20× |
-| `fib` | 2.38 | 0.77 | 3.08× |
-| `list-churn` | 1.93 | 1.26 | 1.53× |
-| `match-dispatch` | 2.15 | 1.05 | 2.05× |
-| `sort` | 0.40 | 0.16 | 2.50× |
-| **total** | 9.96 | 4.76 | 2.09× |
+| `ackermann` | 0.57 | 0.38 | 1.51× |
+| `collatz` | 2.61 | 0.41 | 6.39× |
+| `fib` | 2.43 | 0.78 | 3.12× |
+| `list-churn` | 1.94 | 1.10 | 1.76× |
+| `match-dispatch` | 2.16 | 0.46 | 4.71× |
+| `sort` | 0.39 | 0.11 | 3.58× |
+| **total** | 10.10 | 3.23 | 3.13× |
 
-On the examples (best of 2): `core_tests` 1.68×, `sudoku` 2.35×,
-`pentomino` 1.78×, `life` 2.15×, `countdown` 2.40×, `random-chisquare` 1.78×.
+On the examples (best of 2, outputs identical): `core_tests` 1.89×, `sudoku`
+4.52×, `countdown` 3.14×, `pentomino` 1.93×, `random-chisquare` 2.73×; the
+Project Euler solutions 1.2–5.3× (`p014` 89 s → 17 s).
 
 What changed: [IMPROVEMENTS.md, *The 2.0 performance pass*](../docs/implementation/IMPROVEMENTS.md#the-20-performance-pass).
 The cases now run well under the 10–30 s the sizing below aimed at.

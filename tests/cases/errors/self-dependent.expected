@@ -1,0 +1,2 @@
+runtime error: the value of x depends on itself
+while reducing: x

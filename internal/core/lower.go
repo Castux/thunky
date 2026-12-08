@@ -35,6 +35,10 @@ type Lowerer struct {
 	conInfos map[*syntax.Ctor]*value.ConInfo
 	owner    string // the innermost named binding being lowered
 	strict   *strictness
+
+	inlinable   map[*syntax.Binding]bool      // see inline.go
+	subst       map[*syntax.Name]substitution // inlined parameters standing for arguments
+	inlineDepth int
 }
 
 type localDef struct {
@@ -113,6 +117,9 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 		modSlots: make(map[*syntax.Binding]int),
 		conInfos: make(map[*syntax.Ctor]*value.ConInfo),
 		strict:   analyzeStrictness(program, modules, res),
+
+		inlinable: findInlinable(modules, res),
+		subst:     make(map[*syntax.Name]substitution),
 	}
 
 	// Only module bindings reachable from the program body are compiled. The rest
@@ -204,6 +211,9 @@ func reachableModuleBindings(program *syntax.Program, res *syntax.Resolution) ma
 // lowerTail lowers an expression in demanded position.
 func (l *Lowerer) lowerTail(expr syntax.Expression) Expr {
 	expr = unannotate(expr)
+	if s, ok := l.substituted(expr); ok {
+		return l.asCaller(s.owner, func() Expr { return l.lowerTail(s.expr) })
+	}
 	switch e := expr.(type) {
 	case *syntax.Operation:
 		switch e.Operator {
@@ -224,6 +234,9 @@ func (l *Lowerer) lowerTail(expr syntax.Expression) Expr {
 // lowerArg lowers an expression in a lazy position (argument or data field).
 func (l *Lowerer) lowerArg(expr syntax.Expression) Expr {
 	expr = unannotate(expr)
+	if s, ok := l.substituted(expr); ok {
+		return l.asCaller(s.owner, func() Expr { return l.lowerArg(s.expr) })
+	}
 	switch e := expr.(type) {
 	case *syntax.Operation:
 		if _, ok := l.saturatedCtor(e); ok {
@@ -331,6 +344,26 @@ func (l *Lowerer) lowerApp(op *syntax.Operation) Expr {
 		return l.lowerMatch(lam, l.lowerArg(op.Operands[1]))
 	}
 
+	// A head that is a substituted parameter (flip's f) is replaced by what it
+	// stands for, so that the call can still saturate a builtin, be inlined or
+	// match on the spot.
+	if s, ok := l.substituted(unannotate(op.Operands[0])); ok {
+		h := unannotate(s.expr)
+		var operands []syntax.Expression
+		if inner, ok := h.(*syntax.Operation); ok && inner.Operator == "" {
+			operands = append(append(operands, inner.Operands...), op.Operands[1:]...)
+		} else if _, ok := h.(*syntax.Operation); !ok {
+			operands = append([]syntax.Expression{h}, op.Operands[1:]...)
+		}
+		if operands != nil {
+			return l.lowerApp(&syntax.Operation{Operator: "", Operands: operands, Start: op.Start, End: op.End})
+		}
+	}
+
+	if e, ok := l.tryInline(op.Operands[0], op.Operands[1:], pos); ok {
+		return e
+	}
+
 	head := l.lowerTail(op.Operands[0])
 	var args []Expr
 	for k := 1; k < len(op.Operands); k++ {
@@ -366,6 +399,42 @@ func (l *Lowerer) lowerPipe(operator string, operands []syntax.Expression, pos s
 		head, rest = operands[len(operands)-1], operands[:len(operands)-1]
 	} else { // "<"
 		head, rest = operands[0], operands[1:]
+	}
+
+	// A head that is a substituted parameter is replaced by what it stands for.
+	if s, ok := l.substituted(unannotate(head)); ok {
+		ops := append([]syntax.Expression(nil), operands...)
+		if operator == ">" {
+			ops[len(ops)-1] = s.expr
+		} else {
+			ops[0] = s.expr
+		}
+		return l.lowerPipe(operator, ops, pos)
+	}
+
+	// `x > f a` with f inlinable: inline `f a x`.
+	var callee syntax.Expression
+	var given []syntax.Expression
+	switch h := unannotate(head).(type) {
+	case *syntax.Name, *syntax.QualifiedName:
+		callee = h
+	case *syntax.Operation:
+		if h.Operator == "" {
+			callee, given = h.Operands[0], h.Operands[1:]
+		}
+	}
+	if callee != nil {
+		if b, _ := l.inlinee(callee); b != nil {
+			piped := rest[0]
+			if len(rest) > 1 {
+				piped = &syntax.Operation{Operator: operator, Operands: rest,
+					Start: rest[0].FirstPos(), End: rest[len(rest)-1].LastPos()}
+			}
+			args := append(append([]syntax.Expression(nil), given...), piped)
+			if e, ok := l.tryInline(callee, args, pos); ok {
+				return e
+			}
+		}
 	}
 
 	var arg Expr
@@ -523,6 +592,9 @@ func noMatchPos(lam *syntax.Lambda) source.SourcePos {
 }
 
 func (l *Lowerer) lowerName(e *syntax.Name) Expr {
+	if s, ok := l.substituted(e); ok {
+		return l.asCaller(s.owner, func() Expr { return l.lowerArg(s.expr) })
+	}
 	fact := l.res.Uses[e]
 	switch fact.Kind {
 	case syntax.ResolveBuiltin:

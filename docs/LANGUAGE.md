@@ -789,11 +789,15 @@ trace on:
 - `write` given a number that is not a Unicode code point, `bwrite` one that is
   not an integer from 0 to 255;
 - `hash` of a value containing a function;
-- `stdin` reading input that is not valid UTF-8.
+- `stdin` reading input that is not valid UTF-8;
+- a value that depends on itself without progress, `let x = add 1 x in x`:
+  forcing it needs it while it is being computed. This error has a trace but
+  no source location.
 
-No other match can fail, since every other lambda is exhaustive. A value that
-depends on itself without progress (`let x = add 1 x in x`) is not detected: its
-evaluation does not terminate.
+No other match can fail, since every other lambda is exhaustive. A computation
+that never reaches a value, such as a function calling itself with the same
+argument (`let f = n -> f n in f 1`), is not detected: its evaluation does not
+terminate.
 
 ## 10. Built-in functions
 

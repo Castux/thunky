@@ -559,13 +559,14 @@ builtins' operands; a strictness analysis; a memory limit flag with a clean
 
 - **Done**: strict operands and arguments evaluated in place (`Eval`), a
   first-order strictness analysis (on the syntax, without types), inline
-  matches, recycled suspensions, shared subject buffer: 2.09× on `bench/`,
-  1.7–2.4× on the examples. The table is in bench/README.md; the account in
+  matches, recycled suspensions, shared subject buffer, inlining of small
+  non-recursive module functions, black-holing on entry: about 3× on
+  `bench/`, 2–4.5× on the larger examples. The table is in bench/README.md; the account in
   IMPROVEMENTS.md, *The 2.0 performance pass*.
 - **Declined**: native `BigInt` (against the spirit: the library is Thunky).
 - **Done**: pattern variables bound without their named indirection (their
   trace line goes: traces were never reliable enough to constrain this).
-- **Open**: inlining small library functions; the memory limit flag.
+- **Open**: multi-argument (known-arity) calls; the memory limit flag.
 
 ---
 

@@ -1,0 +1,4 @@
+-- A value that depends on itself without progress: forcing it re-enters it while
+-- it is under evaluation, which is reported rather than looping forever.
+let x = add 1 x in
+show x

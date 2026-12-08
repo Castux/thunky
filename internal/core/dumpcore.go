@@ -203,6 +203,21 @@ func writeCoreExpr(sb *strings.Builder, expr Expr, prefix string, isLast bool) {
 			writeCoreExpr(sb, c.Body, casePrefix+"    ", true)
 		}
 
+	case Match:
+		coreLine(sb, prefix, isLast, "match")
+		nextPrefix := prefix + pick(isLast, "    ", "│   ")
+		coreLine(sb, nextPrefix, false, "subject")
+		writeCoreExpr(sb, e.Subject, nextPrefix+"│   ", true)
+		for i, c := range e.Cases {
+			caseIsLast := i == len(e.Cases)-1
+			coreLine(sb, nextPrefix, caseIsLast, "case #%d", i)
+			casePrefix := nextPrefix + pick(caseIsLast, "    ", "│   ")
+			coreLine(sb, casePrefix, false, "pattern")
+			writeCorePattern(sb, c.Pattern, casePrefix+"│   ", true)
+			coreLine(sb, casePrefix, true, "body")
+			writeCoreExpr(sb, c.Body, casePrefix+"    ", true)
+		}
+
 	case Thunk:
 		coreLine(sb, prefix, isLast, "thunk (frame %d%s)", e.Frame, thunkName(e.Name))
 		nextPrefix := prefix

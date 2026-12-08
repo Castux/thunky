@@ -14,10 +14,13 @@ interface is the language, the standard library, and the command line.
   keyword, `internal` no longer is. By convention, and in `thunky fmt`, the
   declarations of both sections are indented one level; the library and the
   examples are reindented.
-- Faster evaluation: about 2.1× on the benchmarks (fib 3.1×) and 1.7–2.4× on
-  the examples, from a strictness analysis, evaluating demanded arguments and
-  operands in place, matching `x > { … }` without a closure, and fewer
-  allocations per call (bench/README.md has the table).
+- Faster evaluation: about 3× on the benchmarks and 2–4.5× on the larger
+  examples, from a strictness analysis, evaluating demanded arguments and
+  operands in place, matching `x > { … }` without a closure, inlining small
+  library functions (`if` becomes a match), and fewer allocations per call
+  (bench/README.md has the table).
+- A value that depends on itself (`let x = add 1 x in x`) is reported as a
+  run-time error instead of looping.
 - Run-time traces (`while reducing: …`) list `let` and module bindings only,
   no longer pattern variables: binding those without a named wrapper was a
   large part of the speed-up.

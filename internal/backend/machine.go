@@ -321,8 +321,12 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 				}
 				stack = squeezeUpdates(stack, thunk, control)
 				stack = append(stack, StackFrame{Kind: updateFrame, Thunk: thunk})
-				control, stack, _ = m.runFrom(thunk.Code, thunk.Locals, thunk.Upvalues, stack)
+				blackhole(thunk)
+				control, stack, _ = m.runFrom(code, locals, upvalues, stack)
 				continue
+			}
+			if thunk.Code == value.BlackHole && thunk.Value.Tag != value.ThunkTag {
+				m.raiseRuntimeError(selfDependent(thunk), source.SourcePos{}, stack)
 			}
 			// Graph-style indirection (NoCode): continue with the value it stands
 			// for. When that is already in WHNF (a pattern variable bound to an
@@ -342,6 +346,7 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 			stack = squeezeUpdates(stack, thunk, control)
 			stack = append(stack, StackFrame{Kind: updateFrame, Thunk: thunk})
 			control = thunk.Value
+			blackhole(thunk)
 			continue
 
 		case value.ApplyTag:
@@ -475,6 +480,30 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 			}
 		}
 	}
+}
+
+// blackhole marks a thunk whose update frame has just been pushed as under
+// evaluation, and lets go of what it was computed from: its environment, or the
+// value an indirection stood for. While the frame is live, nothing reads them —
+// re-entering the thunk means its value depends on itself — and holding them
+// would keep alive everything the computation has since moved past: in
+// `filter p *> head`, the composition's inner application `filter p l` would
+// keep every cell of l that filter has scanned while it loops in tail calls.
+// Its Value (the number 0) is never read: a BlackHole whose Value is not a
+// thunk is one of these (joinUpdate's point at the thunk computing them).
+func blackhole(t *value.Thunk) {
+	t.Code = value.BlackHole
+	t.Value = value.Value{}
+	t.Locals = nil
+	t.Upvalues = nil
+}
+
+// selfDependent is the error for re-entering a thunk under evaluation.
+func selfDependent(t *value.Thunk) string {
+	if t.Name != "" {
+		return "the value of " + t.Name + " depends on itself"
+	}
+	return "a value depends on itself"
 }
 
 // skipIndirections follows v through forced thunks and unforced indirection
@@ -647,7 +676,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n-1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -664,7 +693,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n-1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -680,7 +709,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n-1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -694,7 +723,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n-1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -712,7 +741,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n-1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
