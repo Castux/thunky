@@ -7,6 +7,11 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+### Removed
+
+- `examples/interpreter`, the Thunky interpreter written in Thunky, deprecated
+  since 2.0.0-rc1 (it no longer parsed the library's modules).
+
 ### Changed
 
 - **Breaking:** `div` and `mod` are total, like `fdiv` and `fmod`: a divisor

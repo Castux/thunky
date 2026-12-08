@@ -1,7 +1,0 @@
--- Dump the parsed program on stdin: a parser smoke test.
-import list, text, parse in
-
-parse.parseProgram 0 stdin > {
-	Ok tree _ -> prepend "ok: " (string tree),
-	Err message offset -> format "parse error: %s at offset %s" [message; string offset]
-} > write
