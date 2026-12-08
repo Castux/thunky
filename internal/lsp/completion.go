@@ -123,14 +123,10 @@ func (c *completer) locals(off int) {
 		}
 		c.shadow[n.Value] = true
 		var node syntax.Node = n
-		kind := kindVariable
 		if b != nil {
 			node = b
-			if _, ok := b.Expression.(*syntax.Lambda); ok {
-				kind = kindFunction
-			}
 		}
-		c.add(n.Value, kind, c.schemeOf(node, "", n.Value), docOf(c.a, b), rank)
+		c.add(n.Value, c.kindOf(node, b), c.schemeOf(node, "", n.Value), docOf(c.a, b), rank)
 	}
 	encloses := func(start, end source.SourcePos) bool {
 		return start.File == u.File && start.Start <= off && off <= end.Start+end.Length
@@ -212,11 +208,7 @@ func (c *completer) public(m *syntax.Module, rank string, flat bool) {
 		if flat && c.shadow[b.Name.Value] {
 			continue
 		}
-		kind := kindVariable
-		if _, ok := b.Expression.(*syntax.Lambda); ok {
-			kind = kindFunction
-		}
-		c.add(b.Name.Value, kind, c.schemeOf(b, m.Name, b.Name.Value), docOf(c.a, b), rank)
+		c.add(b.Name.Value, c.kindOf(b, b), c.schemeOf(b, m.Name, b.Name.Value), docOf(c.a, b), rank)
 	}
 	if m.Name == syntax.BuiltinModule {
 		for _, sig := range m.Signatures {
@@ -243,6 +235,25 @@ func (c *completer) public(m *syntax.Module, rank string, flat bool) {
 			c.add(al.Name.Value, kindClass, declText(al), docComment(al.Name.Pos), rank)
 		}
 	}
+}
+
+// kindOf is Function for a binding or variable of a function type (or, if
+// its type is not known, a binding written as a lambda), else Variable.
+func (c *completer) kindOf(n syntax.Node, b *syntax.Binding) int {
+	if ch := c.a.unit.Checker; ch != nil {
+		if s := ch.SchemeOf(n); !types.IsError(s) {
+			if types.IsFunction(s) {
+				return kindFunction
+			}
+			return kindVariable
+		}
+	}
+	if b != nil {
+		if _, ok := b.Expression.(*syntax.Lambda); ok {
+			return kindFunction
+		}
+	}
+	return kindVariable
 }
 
 // schemeOf is "module.name : Type" for a binding or a pattern variable, from

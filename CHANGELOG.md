@@ -19,7 +19,11 @@ interface is the language, the standard library, and the command line.
   (across the open documents and the source files of the document's
   directory and the workspace folder; refused for library and builtin names,
   for a name of the wrong case or `!` mark, and when the renamed files would
-  have more errors), inlay hints for bindings without a signature, go to
+  have more errors), document symbols (a module's declarations, or a
+  program's top-level let bindings, with the lets nested in each binding and
+  the constructors in each type, and their types), workspace symbols (the
+  declarations of every file, matched by subsequence), inlay hints for
+  bindings without a signature, go to
   definition (the
   standard library is copied to the user cache directory so it can be opened),
   and code actions: add the cases a match misses (one per missing value, from

@@ -718,3 +718,61 @@ func TestReferencesRename(t *testing.T) {
 		t.Errorf("renamed Shape: %q", got)
 	}
 }
+
+func TestSymbols(t *testing.T) {
+	dir := t.TempDir()
+	mod := filepath.Join(dir, "shapes.þ")
+	prog := filepath.Join(dir, "prog.þ")
+	write(t, prog, "import shapes in\nlet\n  main = shapes.area (shapes.Circle 1),\n  helper = let inner = 2 in inner\nin show main\n")
+	c := start(t, dir)
+	c.open(mod, "module\ntype Shape = Circle Number | Square Number,\n-- the area\narea : Shape -> Number,\narea = {\n  Circle r -> mul r r,\n  Square s -> let sq = mul s s in sq\n}\ninternal\nhidden = 1\n")
+
+	var syms []DocumentSymbol
+	c.request("textDocument/documentSymbol", map[string]any{"textDocument": map[string]any{"uri": pathToURI(mod)}}, &syms)
+	describe := func(syms []DocumentSymbol) string {
+		var parts []string
+		var walk func([]DocumentSymbol, string)
+		walk = func(ss []DocumentSymbol, indent string) {
+			for _, s := range ss {
+				parts = append(parts, fmt.Sprintf("%s%s %d %q @%d:%d-%d", indent, s.Name, s.Kind, s.Detail,
+					s.SelectionRange.Start.Line, s.Range.Start.Line, s.Range.End.Line))
+				walk(s.Children, indent+"  ")
+			}
+		}
+		walk(syms, "")
+		return strings.Join(parts, "\n")
+	}
+	want := `Shape 10 "" @1:1-1
+  Circle 22 "Number -> Shape" @1:1-1
+  Square 22 "Number -> Shape" @1:1-1
+area 12 "Shape -> Number" @4:3-7
+  sq 13 "Number" @6:6-6
+hidden 13 "Number" @9:9-9`
+	if got := describe(syms); got != want {
+		t.Errorf("module symbols:\n%s\nwant\n%s", got, want)
+	}
+
+	c.open(prog, "import shapes in\nlet\n  main = shapes.area (shapes.Circle 1),\n  helper = let inner = 2 in inner\nin show main\n")
+	syms = nil
+	c.request("textDocument/documentSymbol", map[string]any{"textDocument": map[string]any{"uri": pathToURI(prog)}}, &syms)
+	want = `main 13 "Number" @2:2-2
+helper 13 "Number" @3:3-3
+  inner 13 "Number" @3:3-3`
+	if got := describe(syms); got != want {
+		t.Errorf("program symbols:\n%s\nwant\n%s", got, want)
+	}
+
+	var infos []SymbolInformation
+	c.request("workspace/symbol", map[string]any{"query": "cir"}, &infos)
+	if len(infos) != 1 || infos[0].Name != "Circle" || infos[0].ContainerName != "shapes" {
+		t.Errorf("workspace symbols for cir: %+v", infos)
+	}
+	c.request("workspace/symbol", map[string]any{"query": "ar"}, &infos)
+	var names []string
+	for _, i := range infos {
+		names = append(names, i.ContainerName+"."+i.Name)
+	}
+	if fmt.Sprint(names) != "[shapes.Square shapes.area]" {
+		t.Errorf("workspace symbols for ar: %v", names)
+	}
+}

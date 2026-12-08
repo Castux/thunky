@@ -19,7 +19,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **done**; indexed sequence: 2.x if needed |
-| 7 | Language server completeness | **in progress**: completion, add missing cases, references, rename done (no VS Code extension) |
+| 7 | Language server completeness | **in progress**: signature help, semantic tokens left (no VS Code extension) |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
@@ -489,10 +489,12 @@ source files of the document's directory and the workspace folder (one
 directory, §13), qualified uses included (their last part). Rename refuses
 library and builtin names, a name of the wrong case, a keyword, a change of
 the `!` mark, and any result with more errors (captures, clashes) — the
-renamed files are re-checked together.
+renamed files are re-checked together. **Document and workspace symbols**
+(internal/lsp/symbols.go): the outline nests constructors in their type and
+the lets of a binding in it; a binding whose type is a function is a
+function, point-free or not (`types.IsFunction`, also used by completion).
 
-Next, in order: document and workspace symbols;
-signature help; semantic tokens.
+Next, in order: signature help; semantic tokens.
 
 Editors: Zed (full), nano and micro (highlighting). No VS Code extension. The
 tree-sitter grammar also serves Neovim and Helix with a query file each.

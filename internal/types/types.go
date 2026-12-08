@@ -312,3 +312,12 @@ func TypeString(t Type) string {
 func SchemeString(s *Scheme) string {
 	return newPrinter().scheme(s)
 }
+
+// IsFunction reports whether s is a function type, seen through aliases.
+func IsFunction(s *Scheme) bool {
+	if IsError(s) {
+		return false
+	}
+	_, ok := prune(s.Body).(*TFun)
+	return ok
+}

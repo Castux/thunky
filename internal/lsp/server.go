@@ -148,6 +148,8 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				"referencesProvider":        true,
 				"documentHighlightProvider": true,
 				"renameProvider":            map[string]any{"prepareProvider": true},
+				"documentSymbolProvider":    true,
+				"workspaceSymbolProvider":   true,
 				"codeActionProvider":        map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
 			"serverInfo": map[string]any{"name": "thunky"},
@@ -247,6 +249,21 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 		if a, path := s.lookup(p.TextDocument.URI); a != nil {
 			return s.rename(a, path, p.Position, p.NewName)
 		}
+	case "textDocument/documentSymbol":
+		var p struct {
+			TextDocument TextDocumentIdentifier `json:"textDocument"`
+		}
+		json.Unmarshal(m.Params, &p)
+		if path := uriToPath(p.TextDocument.URI); path != "" {
+			return s.documentSymbols(path), nil
+		}
+		return []DocumentSymbol{}, nil
+	case "workspace/symbol":
+		var p struct {
+			Query string `json:"query"`
+		}
+		json.Unmarshal(m.Params, &p)
+		return s.workspaceSymbols(p.Query), nil
 	case "textDocument/inlayHint":
 		var p struct {
 			TextDocument TextDocumentIdentifier `json:"textDocument"`

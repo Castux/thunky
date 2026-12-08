@@ -136,14 +136,18 @@ func (a *analysis) refs(key defKey) []source.SourcePos {
 }
 
 // workspace is the analysis of every open document and of every source file in
-// the workspace folder and in path's directory, by path: an open document's
+// the workspace folder and in path's directory (if path is not ""), by path: an open document's
 // current one, a file on disk analyzed now.
 func (s *Server) workspace(path string) map[string]*analysis {
 	out := map[string]*analysis{}
 	for p, a := range s.units {
 		out[p] = a
 	}
-	for _, dir := range []string{filepath.Dir(path), s.root} {
+	dirs := []string{s.root}
+	if path != "" {
+		dirs = append(dirs, filepath.Dir(path))
+	}
+	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}
