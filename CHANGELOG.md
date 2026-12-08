@@ -14,6 +14,10 @@ interface is the language, the standard library, and the command line.
   keyword, `internal` no longer is. By convention, and in `thunky fmt`, the
   declarations of both sections are indented one level; the library and the
   examples are reindented.
+- Faster evaluation: about 1.8× on the benchmarks (fib 3.1×) and 1.2–1.7× on
+  the examples, from a strictness analysis, evaluating demanded arguments and
+  operands in place, matching `x > { … }` without a closure, and fewer
+  allocations per call (bench/README.md has the table).
 
 ## [2.0.0-rc5] — 2026-12-08
 

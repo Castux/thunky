@@ -52,6 +52,25 @@ work lands.
 | `list-churn` | **sentinel** | per-activation graph allocation — the dominant cost the eager-evaluation / frame-reuse work ([IMPROVEMENTS.md §1, §5](../docs/implementation/IMPROVEMENTS.md)) would cut |
 | `match-dispatch` | **sentinel** | matcher worst case — 19 literal clauses failing before a catch-all ([IMPROVEMENTS.md §5, fail-fast matcher](../docs/implementation/IMPROVEMENTS.md)) |
 
+## Results by release
+
+Seconds, best of 3 (`bench/run.sh --reps 3`), on the development machine (an
+Apple Silicon Mac). Each release's column is measured against the previous one
+used as the oracle, so outputs are checked identical.
+
+| Case | 2.0.0-rc5 | 2.0.0 (unreleased) | speedup |
+|------|----------:|-------------------:|--------:|
+| `ackermann` | 0.56 | 0.41 | 1.37× |
+| `collatz` | 2.58 | 1.41 | 1.83× |
+| `fib` | 2.41 | 0.78 | 3.10× |
+| `list-churn` | 1.94 | 1.56 | 1.25× |
+| `match-dispatch` | 2.16 | 1.29 | 1.68× |
+| `sort` | 0.39 | 0.23 | 1.66× |
+| **total** | 10.04 | 5.67 | 1.77× |
+
+What changed: [IMPROVEMENTS.md, *The 2.0 performance pass*](../docs/implementation/IMPROVEMENTS.md#the-20-performance-pass).
+The cases now run well under the 10–30 s the sizing below aimed at.
+
 ## Sizing
 
 Each program is sized to land in the 10–30 s window on the development machine. To
