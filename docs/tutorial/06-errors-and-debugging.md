@@ -2,7 +2,7 @@
 
 You can now write real programs, which means you will start breaking them. This chapter is about reading what Thunky tells you when you do.
 
-Most mistakes are caught before the program runs: the type checker rejects a value of the wrong kind where it is used, and a match that forgets a case where it is written. What is left for run time — a case deliberately left unhandled, such as the head of an empty list, or a division by zero — has one trait worth knowing in advance: it often points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of mistakes that account for most of the errors beginners meet.
+Most mistakes are caught before the program runs: the type checker rejects a value of the wrong kind where it is used, and a match that forgets a case where it is written. What is left for run time — a case deliberately left unhandled, such as the head of an empty list, or an `abort` — has one trait worth knowing in advance: it often points into the *standard library* rather than at your code. That is not a bug, and this chapter explains why — along with the handful of mistakes that account for most of the errors beginners meet.
 
 ---
 
@@ -15,7 +15,7 @@ A program passes through four stages, and each can reject it:
 | **Lexer / parser** | Malformed syntax | `expected X, found Y instead` |
 | **Analyzer** | Names that resolve to nothing | `no definition for x`, then `Analyzer found N errors` |
 | **Type checker** | Values of the wrong type, matches that miss a case | `type mismatch in …`, `this match does not cover every value`, then `Type checker found N errors` |
-| **Runtime** | A deliberately unhandled case, a division by zero | the message, then `while reducing: …` |
+| **Runtime** | A deliberately unhandled case, an `abort` | the message, then `while reducing: …` |
 
 All four print `file:line:column:` followed by the message, then quote the offending line with a caret underline. All four exit with status `1`.
 
@@ -136,7 +136,7 @@ The type checker reports every error it can find independently, so fixing them o
 
 ### Runtime errors
 
-What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`, a division by zero. The standard library's partial functions are partial lambdas for exactly these (Chapter 5), and a value they leave unhandled stops the program:
+What the type checker cannot rule out is a value that has the right type but the wrong *shape* for an operation that does not accept every value of that type: the head of an empty list, the `Some` of a `None`. (Arithmetic is not among them: a division by zero gives an infinity or `NaN`, as in floating point.) The standard library's partial functions are partial lambdas for exactly these (Chapter 5), and a value they leave unhandled stops the program:
 
 ```thunky-static
 import list in
@@ -470,7 +470,7 @@ When a program is wrong rather than merely broken, work in this order.
 - Four stages can reject a program — parser, analyzer, type checker, runtime — and all four exit with status `1`. Only a runtime error can happen after output has already been printed.
 - `found eof` means an opener was never closed; the real mistake is above the reported position.
 - The analyzer reports every unresolved name; the type checker reports every type error and missed case, with what it expected and what it found.
-- A runtime error is an unhandled case (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
+- A runtime error is an unhandled case (often a partial library function given the one value it rejects) an `unreachable` or an `abort`. An unhandled case is located where the value was **consumed**, not where it was created.
 - `while reducing: a → b → c` is the reduction trace: the `let` and module bindings that were being forced (pattern variables do not appear). Naming intermediates with `let` makes it informative.
 - The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `list.sort` on strings, two expressions juxtaposed, a missing case, and a missing `import`.
 - A `let` binding whose right-hand side mentions its own name hangs with no diagnostic at all.

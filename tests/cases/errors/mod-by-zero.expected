@@ -1,3 +1,0 @@
-tests/cases/errors/mod-by-zero.þ:2:7: mod by zero
-show (mod 0 10)
-      ^^^^^^^^

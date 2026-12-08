@@ -21,8 +21,8 @@ import (
 // accepts runs without one of the run-time errors typing rules out — a
 // non-number given to arithmetic, applying a non-function, a value that is not
 // a list given to write. What may still stop a well-typed program is a partial
-// lambda's unhandled case, unreachable or abort, a division by zero, a number
-// out of range for write or bwrite, or invalid UTF-8 on stdin.
+// lambda's unhandled case, unreachable or abort, a number out of range for
+// write or bwrite, a value that depends on itself, or invalid UTF-8 on stdin.
 func TestWellTypedProgramsDoNotGoWrong(t *testing.T) {
 	forbidden := []string{"is not a number", "cannot apply", "non-number element"}
 

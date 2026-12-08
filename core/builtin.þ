@@ -25,9 +25,9 @@ module
 	add : Number -> Number -> Number,  -- a + b
 	sub : Number -> Number -> Number,  -- sub a b = b - a
 	mul : Number -> Number -> Number,  -- a * b
-	div : Number -> Number -> Number,  -- div a b = b / a, truncating; a = 0 is a run-time error
+	div : Number -> Number -> Number,  -- div a b = b / a, on integers (truncated); infinity or NaN when a truncates to 0
 	fdiv : Number -> Number -> Number, -- fdiv a b = b / a, real
-	mod : Number -> Number -> Number,  -- mod a b = b mod a, integer; a = 0 is a run-time error
+	mod : Number -> Number -> Number,  -- mod a b = b mod a, on integers (truncated); NaN when a truncates to 0
 	fmod : Number -> Number -> Number, -- fmod a b = b mod a, real
 	pow : Number -> Number -> Number,  -- pow a b = b ^ a
 	sqrt : Number -> Number,

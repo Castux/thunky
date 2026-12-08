@@ -127,7 +127,7 @@ Implicit conversion between same-shaped declared types is rejected: it needs str
 
 ### What can still fail at run time
 
-A well-typed program can still stop on: an explicit `crash`, `div`/`mod` by zero, or invalid UTF-8 on `stdin`. Matches are total, so a failed match is impossible. `equal` and `hash` on functions keep v1's identity semantics.
+A well-typed program can still stop on: an explicit `crash`, `div`/`mod` by zero, or invalid UTF-8 on `stdin` (since 2.0.0, `div` and `mod` by zero give an infinity or NaN instead). Matches are total, so a failed match is impossible. `equal` and `hash` on functions keep v1's identity semantics.
 
 ## Syntax
 

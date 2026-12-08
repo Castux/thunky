@@ -588,7 +588,8 @@ Two builtins stop a program without making their caller partial:
 - The check is syntactic and conservative: `if (isEmpty l) 0 (head! l)` cannot
   fail but is partial. Write the match it stands for (`{ [] -> 0, List h _ ->
   h }`), use a total form (`headOr 0 l`), or `unreachable`.
-- The run-time errors of other builtins (division by zero, …) are not tracked.
+- The run-time errors of other builtins (`write` of a number that is not a
+  code point, …) are not tracked.
 
 A program that validates its input with `abort` and matches every case is free
 of `!`:
@@ -784,8 +785,6 @@ trace on:
 
 - a partial lambda applied to a value it leaves unhandled;
 - `unreachable`; `abort`, which prints only its message;
-- `div` or `mod` with a divisor that truncates to zero, or an operand that is
-  not finite or beyond ±2⁶³;
 - `write` given a number that is not a Unicode code point, `bwrite` one that is
   not an integer from 0 to 255;
 - `hash` of a value containing a function;
@@ -816,8 +815,8 @@ library follows the same order ([STDLIB.md](STDLIB.md#conventions)).
 | `sub a b` | `Number -> Number -> Number` | `b − a` |
 | `mul a b` | `Number -> Number -> Number` | `a × b` |
 | `fdiv a b` | `Number -> Number -> Number` | `b / a`; `fdiv 0 x` is an infinity or `NaN` |
-| `div a b` | `Number -> Number -> Number` | `b / a` on integers: both truncated toward zero, the quotient too; `div 2` of −7 is −3 |
-| `mod a b` | `Number -> Number -> Number` | the remainder of `div a b`, with the sign of `b`: `mod 3` of −7 is −1 |
+| `div a b` | `Number -> Number -> Number` | `b / a` on integers: both truncated toward zero, the quotient too; `div 2` of −7 is −3; `div 0 x` (and `div 0.5 x`) is an infinity or `NaN` |
+| `mod a b` | `Number -> Number -> Number` | the remainder of `div a b`, with the sign of `b`: `mod 3` of −7 is −1; `NaN` when `a` truncates to 0 or `b` is infinite |
 | `fmod a b` | `Number -> Number -> Number` | `b − a × trunc(b / a)`, on reals; `fmod 0 x` is `NaN` |
 | `pow a b` | `Number -> Number -> Number` | `bᵃ`: `pow 2 x` is `x²` |
 | `sqrt a` | `Number -> Number` | `√a`; `NaN` for `a < 0` |

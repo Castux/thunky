@@ -9,6 +9,11 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
+- **Breaking:** `div` and `mod` are total, like `fdiv` and `fmod`: a divisor
+  that truncates to zero gives an infinity or `NaN` (`div 0 10` is `+Inf`,
+  `mod 0 10` is `NaN`), and so does an infinite operand, instead of a run-time
+  error. Operands beyond ±2⁶³ are no longer an error either. Arithmetic has no
+  run-time errors left.
 - **Breaking:** a module's internal declarations follow `where` instead of
   `internal`: `module <interface> where <internal declarations>`. `where` is a
   keyword, `internal` no longer is. By convention, and in `thunky fmt`, the

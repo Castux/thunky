@@ -2,7 +2,6 @@ package backend
 
 import (
 	"fmt"
-	"math"
 	"os"
 
 	"github.com/Castux/thunky/v2/internal/source"
@@ -584,21 +583,6 @@ func (m *Machine) numericPrim(op value.PrimOp, args []value.Value, pos source.So
 	for i := range args {
 		if args[i].Tag != value.NumberTag {
 			m.raiseRuntimeError("argument to "+value.PrimNames[op]+" is not a number", pos, stack)
-		}
-	}
-	// The integer kernels truncate both operands to int and divide. A NaN, an
-	// infinity or a number beyond ±2^63 has no int; a divisor that truncates to
-	// zero would make the Go runtime panic. Both are threshold-first, so the
-	// divisor is the first argument. (fdiv and fmod stay unguarded: float
-	// division by zero is IEEE-defined and yields an infinity or a NaN.)
-	if op == value.PrimDiv || op == value.PrimMod {
-		for i := range args {
-			if n := args[i].Num; !(math.Abs(n) < 1<<63) {
-				m.raiseRuntimeError(value.PrimNames[op]+": "+value.StringifyValue(args[i])+" is not in the integer range", pos, stack)
-			}
-		}
-		if math.Trunc(args[0].Num) == 0 {
-			m.raiseRuntimeError(value.PrimNames[op]+" by zero", pos, stack)
 		}
 	}
 	return value.EvalPrim(op, args)

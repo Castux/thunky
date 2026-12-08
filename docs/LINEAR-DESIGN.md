@@ -88,8 +88,7 @@ These decide the module layout more than the mathematics does.
 - **No trigonometry.** The builtins have `sqrt` and `pow` but no `sin`/`cos`.
   Rotation by an angle cannot be built in Thunky. Only quarter turns, or a
   rotation given by its cosine and sine, can.
-- **Division by zero is silent for floats.** `fdiv 0 1` is `+Inf` (only `div`
-  and `mod` stop the program). Singularity therefore has to be detected
+- **Division by zero is silent.** `fdiv 0 1` is `+Inf`, and so is `div 0 1`. Singularity therefore has to be detected
   explicitly, with a tolerance, and reported as `None`.
 - **Laziness.** Tuple and list fields are lazy. A vector accumulated in a fold,
   or a matrix row after k elimination steps, becomes a chain of k thunks per

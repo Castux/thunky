@@ -1,2 +1,0 @@
--- The remainder kernel divides too, so a zero modulus is the same error.
-show (mod 0 10)

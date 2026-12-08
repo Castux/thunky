@@ -137,6 +137,14 @@ func EvalPrim1(op PrimOp, a float64) Value {
 	}
 }
 
+// exactInt reports whether div and mod can run on int64: the divisor a is not
+// zero and both truncated operands are in range. Otherwise they are computed in
+// floating point, on the truncated operands: a zero divisor gives an infinity
+// or a NaN, like fdiv and fmod, and so does an infinite or NaN operand.
+func exactInt(a, b float64) bool {
+	return a != 0 && math.Abs(a) < 1<<63 && math.Abs(b) < 1<<63
+}
+
 // EvalPrim2 runs a binary numeric kernel on already-forced operands, where a
 // is the first source-level argument and b the second.
 func EvalPrim2(op PrimOp, a, b float64) Value {
@@ -148,14 +156,22 @@ func EvalPrim2(op PrimOp, a, b float64) Value {
 	case PrimMul:
 		return NumberValue(b * a)
 	case PrimDiv:
-		return NumberValue(float64(int(b) / int(a)))
+		a, b = math.Trunc(a), math.Trunc(b)
+		if exactInt(a, b) {
+			return NumberValue(float64(int64(b) / int64(a)))
+		}
+		return NumberValue(math.Trunc(b / a))
 	case PrimFdiv:
 		return NumberValue(b / a)
 	case PrimAtan2:
 		// atan2 y x: the angle of the point (x, y), first argument first.
 		return NumberValue(math.Atan2(a, b))
 	case PrimMod:
-		return NumberValue(float64(int(b) % int(a)))
+		a, b = math.Trunc(a), math.Trunc(b)
+		if exactInt(a, b) {
+			return NumberValue(float64(int64(b) % int64(a)))
+		}
+		return NumberValue(math.Mod(b, a))
 	case PrimFmod:
 		return NumberValue(math.Mod(b, a))
 	case PrimPow:

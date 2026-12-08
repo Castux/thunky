@@ -1,0 +1,8 @@
+-- div and mod are total, like fdiv and fmod: a divisor that truncates to zero
+-- gives an infinity or a NaN, and so does an infinite operand. Within ±2⁶³ they
+-- are exact integer operations on the truncated operands.
+eval [
+  show [div 0 10; div 0 -10; div 0 0; div 0.5 3; div 2 (fdiv 0 1); div (fdiv 0 1) 7],
+  show [mod 0 10; mod 0.5 3; mod 2 (fdiv 0 1); mod (fdiv 0 1) 7],
+  show [div 3 9007199254740992; mod 10 -7; div 2 -7; div 2.9 7.9]
+]

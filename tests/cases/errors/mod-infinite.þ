@@ -1,2 +1,0 @@
--- div and mod work on integers: an infinity has none.
-show (mod 2 (fdiv 0 1))
