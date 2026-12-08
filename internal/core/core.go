@@ -75,6 +75,10 @@ type Lambda struct {
 	Free      []Addr
 	FreeNames []string // debug: name of each captured variable, parallel to Free
 	Frame     int
+	// ArgSlots are the frame slots of the parameters before the last, for a
+	// lambda of several layers taken as one (`f -> acc -> { … }`): arity
+	// len(ArgSlots)+1, the cases those of the last layer. -1 is a `_`.
+	ArgSlots []int
 	NoMatch   source.SourcePos // span of the whole pattern set, for the "unhandled case" error
 	Owner     string           // the innermost named binding the lambda is in, for that error
 }

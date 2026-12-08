@@ -130,6 +130,12 @@ type Closure struct {
 	Env     []Value
 	Frame   int
 	NoMatch source.SourcePos
+	// A closure of several parameters (len(ArgSlots)+1) runs once it has them
+	// all: the ones before the last go to these frame slots (-1: none), the last
+	// is matched by the cases. Applied to fewer, it is a partial application, a
+	// copy carrying the arguments so far in Args.
+	ArgSlots []int
+	Args     []Value
 }
 
 // A Builtin is a primitive operation as a first-class value. It carries the

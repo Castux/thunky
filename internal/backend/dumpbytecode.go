@@ -107,6 +107,9 @@ func spanLabels(p *Program) map[PC]string {
 	}
 	for i, tmpl := range p.Closures {
 		hdr := fmt.Sprintf("[closure #%d]  frame=%d capture=%s", i, tmpl.Frame, showCaptures(tmpl.Capture))
+		if len(tmpl.ArgSlots) > 0 {
+			hdr += fmt.Sprintf(" arity=%d args=%v", len(tmpl.ArgSlots)+1, tmpl.ArgSlots)
+		}
 		if pos := posText(tmpl.NoMatch); pos != "" {
 			hdr += "  ; " + pos
 		}

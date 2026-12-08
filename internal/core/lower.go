@@ -562,6 +562,29 @@ func (l *Lowerer) lowerLambda(lam *syntax.Lambda) Expr {
 	fb := &FrameBuilder{parent: l.current, node: lam}
 	l.current = fb
 
+	// Leading layers of one case binding a name (or `_`) are parameters of the
+	// same activation: binding a name forces nothing, so taking the arguments
+	// together, when all are there, changes nothing observable.
+	var argSlots []int
+	for len(argSlots) < maxArity-1 && len(lam.Cases) == 1 {
+		next, ok := unannotate(lam.Cases[0].Expression).(*syntax.Lambda)
+		if !ok {
+			break
+		}
+		switch p := lam.Cases[0].Pattern.(type) {
+		case *syntax.Name:
+			argSlots = append(argSlots, l.bindSlot(p))
+		case *syntax.Wildcard:
+			argSlots = append(argSlots, -1)
+		default:
+			next = nil
+		}
+		if next == nil {
+			break
+		}
+		lam = next
+	}
+
 	var cases []Case
 	maxSize := 0
 	for _, c := range lam.Cases {
@@ -578,8 +601,11 @@ func (l *Lowerer) lowerLambda(lam *syntax.Lambda) Expr {
 	free := fb.free
 	freeNames := fb.freeNames
 	l.current = fb.parent
-	return Lambda{Cases: cases, Free: free, FreeNames: freeNames, Frame: maxSize, NoMatch: noMatchPos(lam), Owner: l.owner}
+	return Lambda{Cases: cases, Free: free, FreeNames: freeNames, Frame: maxSize, ArgSlots: argSlots, NoMatch: noMatchPos(lam), Owner: l.owner}
 }
+
+// maxArity bounds the parameters a closure takes at once.
+const maxArity = 8
 
 // noMatchPos is the source span covering a lambda's whole pattern set, used to
 // locate a non-exhaustive match.

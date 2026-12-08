@@ -93,11 +93,12 @@ const (
 // variables from the enclosing activation's frames. Frame is the largest case
 // frame, allocated once per application and reused across the cases tried.
 type ClosureTemplate struct {
-	Code    PC               // entry point: the first case's Case instruction
-	Capture []Capture        // minimal free-variable capture (closures escape, so this is worth computing)
-	Frame   int              // slots to allocate for the matched case's bindings and lets
-	NoMatch source.SourcePos // span of the whole pattern set, for "unhandled case"
-	Owner   string           // the innermost named binding the lambda is in, or ""
+	Code     PC               // entry point: the first case's Case instruction
+	Capture  []Capture        // minimal free-variable capture (closures escape, so this is worth computing)
+	Frame    int              // slots to allocate for the matched case's bindings and lets
+	ArgSlots []int            // slots of the parameters before the last (see core.Lambda)
+	NoMatch  source.SourcePos // span of the whole pattern set, for "unhandled case"
+	Owner    string           // the innermost named binding the lambda is in, or ""
 }
 
 // A ThunkTemplate is the compile-time description of a thunk body. The thunk

@@ -408,7 +408,7 @@ func (c *compiler) declareLambda(lam core.Lambda) int32 {
 		}
 		captures = append(captures, Capture{FromUpvalue: addr.Kind == core.AddrUpvalue, Slot: addr.Slot, Name: name})
 	}
-	c.prog.Closures = append(c.prog.Closures, ClosureTemplate{Frame: lam.Frame, Capture: captures, NoMatch: lam.NoMatch, Owner: lam.Owner})
+	c.prog.Closures = append(c.prog.Closures, ClosureTemplate{Frame: lam.Frame, ArgSlots: lam.ArgSlots, Capture: captures, NoMatch: lam.NoMatch, Owner: lam.Owner})
 
 	c.pending = append(c.pending, func() {
 		c.prog.Closures[idx].Code = c.pc()

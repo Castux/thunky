@@ -1,0 +1,20 @@
+-- A lambda of several parameters (`a -> b -> { … }`) takes its arguments
+-- together when they are all there; applied to fewer, it is a partial
+-- application that keeps them, shared, until the rest arrive.
+import list, maybe in
+let
+	add3 = a -> b -> c -> add a (add b c),
+	pick = _ -> b -> { Some x -> add x b, None -> b },
+	twice = f -> x -> f (f x),
+	p1 = add3 (peek 1),
+	p2 = p1 2,
+	lazy = a -> b -> { _ -> b }
+in
+eval [
+	show [p2 3; p2 4; p1 10 20; add3 1 2 3],
+	show [pick 0 5 (Some 1); pick 0 5 None],
+	show (map (pick 0 1) [Some 1; None; Some 3]),
+	show (twice (add3 1 2) 3),
+	show (seq (lazy (abort "a") 0) "partial application forces nothing"),
+	show (lazy (abort "a") 7 (abort "c"))
+]

@@ -414,6 +414,10 @@ func (m *Machine) reduce(control value.Value, stack []StackFrame) value.Value {
 			switch control.Tag {
 			case value.ClosureTag:
 				closure := control.Closure()
+				if len(closure.ArgSlots) > 0 {
+					control, stack = m.applyMulti(closure, stack)
+					continue
+				}
 				stack = stack[:len(stack)-1] // consume the argument
 				// Run the closure's match+body code. The Case instruction resets the
 				// subject; on match failure the match instructions jump to the next Case
@@ -823,10 +827,11 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			tmpl := &m.Prog.Closures[in.A]
 			env := m.captureEnv(tmpl.Capture, locals, upvalues)
 			operands = append(operands, value.ClosureValue(&value.Closure{
-				Code:    tmpl.Code,
-				Env:     env,
-				Frame:   tmpl.Frame,
-				NoMatch: tmpl.NoMatch,
+				Code:     tmpl.Code,
+				Env:      env,
+				Frame:    tmpl.Frame,
+				NoMatch:  tmpl.NoMatch,
+				ArgSlots: tmpl.ArgSlots,
 			}))
 
 		case MakeThunk:
@@ -940,6 +945,45 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			panic(fmt.Sprintf("machine: unexpected opcode %d in runCode", in.Op))
 		}
 	}
+}
+
+// applyMulti applies a closure of several parameters to the arguments on top
+// of the stack (the first on top): it runs if they are all there, otherwise it
+// returns the partial application that carries them.
+func (m *Machine) applyMulti(closure *value.Closure, stack []StackFrame) (value.Value, []StackFrame) {
+	need := len(closure.ArgSlots) + 1 - len(closure.Args)
+	avail := 0
+	for avail < need && avail < len(stack) && stack[len(stack)-1-avail].Kind == argFrame {
+		avail++
+	}
+	if avail < need {
+		pap := *closure
+		pap.Args = make([]value.Value, len(closure.Args), len(closure.Args)+avail)
+		copy(pap.Args, closure.Args)
+		for i := 0; i < avail; i++ {
+			pap.Args = append(pap.Args, stack[len(stack)-1-i].Arg)
+		}
+		return value.ClosureValue(&pap), stack[:len(stack)-avail]
+	}
+	locals := make([]value.Value, closure.Frame)
+	k := 0
+	for _, a := range closure.Args {
+		if s := closure.ArgSlots[k]; s >= 0 {
+			locals[s] = a
+		}
+		k++
+	}
+	top := len(stack) - 1
+	for ; k < len(closure.ArgSlots); k++ {
+		if s := closure.ArgSlots[k]; s >= 0 {
+			locals[s] = stack[top].Arg
+		}
+		top--
+	}
+	last := stack[top].Arg
+	stack = stack[:top]
+	control, stack, _ := m.runCode(closure.Code, locals, closure.Env, m.opstack[:0], m.substack[:0], last, closure.NoMatch, stack)
+	return control, stack
 }
 
 // --- helpers ---

@@ -181,7 +181,11 @@ func writeCoreExpr(sb *strings.Builder, expr Expr, prefix string, isLast bool) {
 		writeCoreExpr(sb, e.Body, nextPrefix+"    ", true)
 
 	case Lambda:
-		coreLine(sb, prefix, isLast, "lambda (frame %d, free %s)", e.Frame, showAddrs(e.Free))
+		if len(e.ArgSlots) > 0 {
+			coreLine(sb, prefix, isLast, "lambda (frame %d, free %s, arity %d, arg slots %v)", e.Frame, showAddrs(e.Free), len(e.ArgSlots)+1, e.ArgSlots)
+		} else {
+			coreLine(sb, prefix, isLast, "lambda (frame %d, free %s)", e.Frame, showAddrs(e.Free))
+		}
 		nextPrefix := prefix
 		if isLast {
 			nextPrefix += "    "
