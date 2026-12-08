@@ -458,3 +458,100 @@ func TestUnnestAction(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletion(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	write(t, filepath.Join(dir, "helper.þ"), "module\nhelp = 1\n")
+	c := start(t, dir)
+	complete := func(line, char int) map[string]CompletionItem {
+		t.Helper()
+		var items []CompletionItem
+		c.request("textDocument/completion", at(prog, line, char), &items)
+		byLabel := map[string]CompletionItem{}
+		for _, it := range items {
+			if _, seen := byLabel[it.Label]; !seen {
+				byLabel[it.Label] = it
+			}
+		}
+		return byLabel
+	}
+
+	// Scope: the let's bindings, the lambda's variables, the imports' names,
+	// the builtins and the keywords; and the last good analysis while the
+	// document does not parse.
+	c.open(prog, "import list, maybe in\nlet\n  -- the double of x\n  twice = x -> add x x\nin\n  show (map (y -> twice y) [1])\n")
+	c.change(prog, "import list, maybe in\nlet\n  -- the double of x\n  twice = x -> add x x\nin\n  show (map (y -> tw")
+	items := complete(5, 20)
+	for label, detail := range map[string]string{
+		"twice": "twice : Number -> Number",
+		"y":     "y : Number",
+		"map":   "list.map : (a -> b) -> List a -> List b",
+		"Some":  "maybe.Some : a -> Maybe a",
+		"add":   "add : Number -> Number -> Number",
+		"let":   "",
+		"list":  "module list",
+	} {
+		if it, ok := items[label]; !ok || it.Detail != detail {
+			t.Errorf("%s: %+v", label, it)
+		}
+	}
+	if it := items["twice"]; it.Documentation == nil || !strings.Contains(it.Documentation.Value, "the double of x") {
+		t.Errorf("twice's documentation: %+v", it.Documentation)
+	}
+	if it := items["twice"]; it.TextEdit == nil || it.TextEdit.Range.Start.Character != 18 {
+		t.Errorf("twice's edit: %+v", it.TextEdit)
+	}
+	if _, ok := items["x"]; ok {
+		t.Errorf("x is not in scope at the cursor")
+	}
+
+	// A local hides an import's name of the same spelling.
+	c.change(prog, "import list in\nlet map = 1 in\n  show map\n")
+	c.change(prog, "import list in\nlet map = 1 in\n  show ma\n")
+	if it := complete(2, 9)["map"]; it.Detail != "map : Number" {
+		t.Errorf("shadowed map: %+v", it)
+	}
+
+	// After `module.`: the module's public names, unqualified.
+	c.change(prog, "import list in\nshow (list.")
+	items = complete(1, 11)
+	if it, ok := items["map"]; !ok || it.Detail != "list.map : (a -> b) -> List a -> List b" {
+		t.Errorf("list.map: %+v", it)
+	}
+	if _, ok := items["add"]; ok {
+		t.Errorf("a builtin among list's members")
+	}
+
+	// The import clause: library modules and the files beside the program.
+	c.change(prog, "import list, he")
+	items = complete(0, 15)
+	for _, name := range []string{"maybe", "treemap", "helper"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("module %s not offered", name)
+		}
+	}
+	if _, ok := items["builtin"]; ok {
+		t.Errorf("builtin offered for import")
+	}
+
+	// In a module: its interface and its internal section.
+	mod := filepath.Join(dir, "mod.þ")
+	c.open(mod, "module\nfoo = bar\ninternal\nbar = 2\n")
+	c.change(mod, "module\nfoo = ba\ninternal\nbar = 2\n")
+	var modItems []CompletionItem
+	c.request("textDocument/completion", at(mod, 1, 8), &modItems)
+	found := map[string]string{}
+	for _, it := range modItems {
+		found[it.Label] = it.Detail
+	}
+	if found["bar"] != "bar : Number" || found["foo"] != "foo : Number" {
+		t.Errorf("module completion: bar %q, foo %q", found["bar"], found["foo"])
+	}
+
+	// Nothing in a comment or a string.
+	c.change(prog, "show 1 -- ma")
+	if items = complete(0, 12); len(items) != 0 {
+		t.Errorf("in a comment: %d items", len(items))
+	}
+}

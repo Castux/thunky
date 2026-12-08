@@ -12,7 +12,11 @@ interface is the language, the standard library, and the command line.
 - A language server, `thunky --lsp`: diagnostics as you type (unsaved text
   included; a module is checked on its own, and an error in an imported module
   shows on the import), the type of a name on hover with its documentation
-  comment, inlay hints for bindings without a signature, go to definition (the
+  comment, completion (the names in scope at the cursor with their types and
+  documentation, a module's public names after `module.`, the modules an
+  import clause can name; while the text does not parse or check, from its
+  last version that did), inlay hints for bindings without a signature, go to
+  definition (the
   standard library is copied to the user cache directory so it can be opened),
   and code actions: add the inferred signature, qualify an ambiguous name,
   remove an unused import, fix the `!` of a local binding, unnest

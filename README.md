@@ -98,8 +98,9 @@ See [docs/implementation/0.Overview.md](docs/implementation/0.Overview.md#inspec
 
 **Editors.** `thunky --lsp` is a language server: an editor that speaks the
 Language Server Protocol gets the compiler's errors and warnings as you type,
-the type of a binding on hover and as inlay hints, go to definition (into the
-standard library too), and fixes: add the inferred signature, qualify an
+the type of a binding on hover and as inlay hints, completion (the names in
+scope with their types, a module's after `module.`, the modules an import can
+name), go to definition (into the standard library too), and fixes: add the inferred signature, qualify an
 ambiguous name, remove an unused import, fix a `!` mark, turn nested
 applications into a `<` or `>` chain, rewrite a lambda point-free. The Zed extension in
 [etc/zed](etc/README.md) starts it; nano and micro get highlighting.

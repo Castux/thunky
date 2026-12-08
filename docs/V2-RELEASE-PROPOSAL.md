@@ -19,7 +19,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **done**; indexed sequence: 2.x if needed |
-| 7 | Language server completeness | **decided** (no VS Code extension) |
+| 7 | Language server completeness | **in progress**: completion done (no VS Code extension) |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
@@ -470,12 +470,18 @@ program needs it, as a 2.x addition.
 
 ---
 
-## 7. Language server — decided
+## 7. Language server — in progress
 
-In order: completion (in-scope names with types, `module.` members,
-constructors in patterns, "add missing cases" from the exhaustiveness
+Done: **completion** (internal/lsp/completion.go): the names in scope at the
+cursor (lets, lambda variables, the unit's declarations, then the flat layer,
+which they hide), with types and documentation; a module's public names after
+`module.`; the modules an import clause can name; nothing in comments and
+strings. While the text does not type-check, the names come from its last
+version that did.
+
+Next, in order: "add missing cases" (a code action, from the exhaustiveness
 witnesses); find references and rename; document and workspace symbols;
-signature help; semantic tokens; formatting once §8 exists.
+signature help; semantic tokens.
 
 Editors: Zed (full), nano and micro (highlighting). No VS Code extension. The
 tree-sitter grammar also serves Neovim and Helix with a query file each.

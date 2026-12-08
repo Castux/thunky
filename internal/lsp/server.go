@@ -1,7 +1,8 @@
 // Package lsp is Thunky's language server (`thunky --lsp`): it speaks the
 // Language Server Protocol on standard input and output, and gives an editor
 // the compiler's diagnostics as the code is typed, the type of a name on hover
-// and as inlay hints, go to definition, and a few fixes (code actions).
+// and as inlay hints, completion, go to definition, and a few fixes (code
+// actions).
 //
 // Every change re-runs the front end (internal/driver) on each open document:
 // it is fast enough on files of the size Thunky programs have, and keeps the
@@ -36,6 +37,7 @@ type Server struct {
 
 	docs  map[string]string // path → text, for every open document
 	units map[string]*analysis
+	good  map[string]*analysis // the last analysis of each document that was resolved, for completion
 }
 
 // An analysis is one document taken through the front end.
@@ -63,6 +65,7 @@ func serve(in io.Reader, out io.Writer, library fs.FS, libraryDir string) error 
 		logw:       os.Stderr,
 		docs:       make(map[string]string),
 		units:      make(map[string]*analysis),
+		good:       make(map[string]*analysis),
 	}
 	r := bufio.NewReader(in)
 	for {
@@ -141,6 +144,7 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				"hoverProvider":      true,
 				"definitionProvider": true,
 				"inlayHintProvider":  true,
+				"completionProvider": map[string]any{"triggerCharacters": []string{"."}},
 				"codeActionProvider": map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
 			"serverInfo": map[string]any{"name": "thunky"},
@@ -181,6 +185,7 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 		if path := uriToPath(p.TextDocument.URI); path != "" {
 			delete(s.docs, path)
 			delete(s.units, path)
+			delete(s.good, path)
 			s.notify("textDocument/publishDiagnostics", map[string]any{"uri": p.TextDocument.URI, "diagnostics": []Diagnostic{}})
 			s.refresh()
 		}
@@ -196,6 +201,15 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 		if a, path := s.lookup(p.TextDocument.URI); a != nil {
 			return s.definition(a, path, p.Position), nil
 		}
+	case "textDocument/completion":
+		var p TextDocumentPositionParams
+		json.Unmarshal(m.Params, &p)
+		if path := uriToPath(p.TextDocument.URI); path != "" {
+			if _, open := s.docs[path]; open {
+				return s.completion(path, p.Position), nil
+			}
+		}
+		return []CompletionItem{}, nil
 	case "textDocument/inlayHint":
 		var p struct {
 			TextDocument TextDocumentIdentifier `json:"textDocument"`
@@ -240,6 +254,9 @@ func (s *Server) refresh() {
 	for _, path := range paths {
 		a := s.analyze(path)
 		s.units[path] = a
+		if u := a.unit; u != nil && u.Root() != nil && u.Checker != nil {
+			s.good[path] = a
+		}
 		s.notify("textDocument/publishDiagnostics", map[string]any{"uri": pathToURI(path), "diagnostics": a.diag})
 	}
 }

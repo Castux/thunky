@@ -55,7 +55,8 @@ tuples apart from lists, so it tells types, type variables and constructors
 apart.
 
 The extension also starts the **language server**, `thunky --lsp`, for
-diagnostics as you type, hover, inlay hints, go to definition and code actions
+diagnostics as you type, hover, completion, inlay hints, go to definition and
+code actions
 (see the [README](../README.md#usage)). Its Rust part, `zed/src/lib.rs`, only
 finds `thunky` on the PATH of the project's shell and runs it with `--lsp`; the
 server is the compiler's (`internal/lsp`). A `thunky` without `--lsp`
