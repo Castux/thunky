@@ -914,7 +914,14 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			args := make([]value.Value, arity)
 			copy(args, operands[base:])
 			operands = operands[:base]
-			operands = append(operands, m.finishBuiltin(op, args, m.Prog.Posns[in.B], stack))
+			// The operands below base are live (an enclosing call computing its
+			// operands in place): the kernel's re-entries get the buffer above
+			// them.
+			saved := m.opstack
+			m.opstack = operands[base:base]
+			result := m.finishBuiltin(op, args, m.Prog.Posns[in.B], stack)
+			m.opstack = saved
+			operands = append(operands, result)
 
 		case Eval:
 			// Suspend this activation, resuming after Eval with the value in a

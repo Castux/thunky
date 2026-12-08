@@ -1,0 +1,10 @@
+-- A structural builtin (hash, show, equal) computed as the operand of another
+-- builtin: its kernel forces the structure it walks, which runs other code,
+-- while the enclosing call's earlier operands are pending. They must survive.
+import list in
+let xs = map (add 1) [1; 2; 3], ys = map (mul 2) [5; 6] in
+eval [
+  show [add 1000 (hash xs), sub (hash xs) 0],
+  show (add (hash xs) (hash ys)),
+  show (add 1 (list.length (string xs)))
+]
