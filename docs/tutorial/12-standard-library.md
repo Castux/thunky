@@ -612,6 +612,47 @@ in
 
 ---
 
+## `treemap` and `treeset` — ordered maps and sets
+
+When the order of the keys matters, `treemap` and `treeset` replace `hashmap` and `set`. They are balanced search trees, and like a heap they carry their comparator: `treemap.empty compare` keeps its keys ascending, `treemap.empty (flip compare)` descending. Traversal is in key order, `size` is O(1), and they answer the questions a hash order cannot: the smallest key, the nearest key on either side of a value, the keys within a range.
+
+```
+import core, treemap, treeset in
+
+let
+  events = treemap.fromList compare [[1030, 1]; [915, 2]; [1200, 3]; [845, 4]],
+  seen = treeset.fromList compare [3; 1; 4; 1; 5; 9; 2; 6]
+in
+  show [
+    treemap.keys events,                                 -- [845; 915; 1030; 1200]
+    treemap.lookupGE 1000 events,                        -- Some [1030, 1]: the first at or after 10:00
+    treemap.range 900 1100 events > treemap.values,      -- [2; 1]: lo included, hi excluded
+    treeset.toList seen,                                 -- [1; 2; 3; 4; 5; 6; 9]
+    treeset.lookupLT 5 seen                              -- Some 4
+  ]
+```
+
+The rest of their interface is `hashmap`'s and `set`'s (`get`, `set`, `remove`, `updateOr`, `union`, …), plus `minimum`, `maximum`, `uncons`, the four lookups `lookupLT`, `lookupLE`, `lookupGT`, `lookupGE`, `split` and `range`. A comparator call per level costs more than one `hash`, so prefer `hashmap` when the order is not needed.
+
+## `queue` — double-ended queues
+
+A `Queue a` adds and removes elements at both ends in O(1) amortized time: `pushBack` and `uncons` make a first-in first-out queue, the frontier of a breadth-first search; `pushFront`, `unsnoc`, `front`, `back`, `popFront` and `popBack` cover the rest.
+
+```
+import core, maybe, queue in
+
+let
+  -- the labels of a binary tree, level by level: n's children are 2n and 2n + 1
+  levels = frontier -> queue.uncons frontier > {
+    None -> [],
+    Some [n, rest] -> List n (levels (if (gt 7 n) rest (rest > queue.pushBack (mul 2 n) > queue.pushBack (add 1 (mul 2 n)))))
+  }
+in
+  show (levels (queue.singleton 1))   -- [1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15]
+```
+
+---
+
 ## `comb` — combinatorics
 
 ```
@@ -731,6 +772,8 @@ The full interface of all three is in
 | `text` | Strings: `char`, constants, formatting, classification, `parseNumber`, `compare`, `sort` |
 | `hashmap` | Hash maps (O(log n)): `get`, `set`, `remove`, `update`, `updateOr`, `keys`, `values`, `toList` |
 | `set` | Hash sets (O(log n)): `fromList`, `toList`, `has`, `insert`, `remove`, `union`, `intersection`, `difference` |
+| `treemap`, `treeset` | Ordered maps and sets carrying their comparator: the `hashmap`/`set` operations, `minimum`, `maximum`, `lookupLT`/`LE`/`GT`/`GE`, `split`, `range` |
+| `queue` | Double-ended queues, O(1) amortized: `pushFront`, `pushBack`, `uncons`, `unsnoc`, `front`, `back` |
 | `comb` | `choose`, `pairs`, `permutations`, `cartesian`, `subsets` |
 | `heap` | Priority queues carrying their comparator: `empty`, `insert`, `top`, `pop`, `uncons`, `toList` |
 | `bit` | 32-bit bitwise operations: `and`, `or`, `xor`, `shiftLeft`, `popCount`, `toHex` |

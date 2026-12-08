@@ -18,7 +18,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 3 | I/O model | **deferred** (out of scope for now) |
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
-| 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **decided**; indexed sequence: question answered below |
+| 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **in progress**: `treemap`, `treeset`, `queue` done; `random`, parser combinators left |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
@@ -418,15 +418,22 @@ Beyond the audit, found while doing it:
 
 ---
 
-## 6. Data structures — decided
+## 6. Data structures — in progress
 
 All of these want §1 first so their representation is abstract.
 
-- **Ordered map and set** (weight-balanced tree): ordered traversal,
-  `min`/`max`, range and split queries, `lookupLT`/`GE`; the container names
-  of `hashmap`/`set`; a comparator like `heap`.
-- **Queue/deque** (banker's deque): BFS is written with two lists by hand
-  today.
+- **Ordered map and set** — **done**: `treemap` and `treeset` (weight-balanced
+  trees, Adams, delta 3 / ratio 2). The container names of `hashmap`/`set`, a
+  comparator carried like `heap`'s, an O(1) `size`, `minimum`/`maximum`
+  (with `!`), `uncons`, `lookupLT`/`LE`/`GT`/`GE`, `split`, `range lo hi`
+  (half-open, like `list.range`). Binary operations (`union`,
+  `intersection`, `difference`) insert or filter element by element under
+  the subject's comparator, since two comparators cannot be compared: correct
+  whatever the comparators, not the O(m log(n/m + 1)) of split-based merges.
+  100,000 number inserts: about 2.7 × `hashmap`'s time.
+- **Queue/deque** — **done**: `queue` (banker's deque, Okasaki, balance
+  factor 3): `pushFront`/`pushBack`, `uncons`/`unsnoc`,
+  `front`/`back`/`popFront`/`popBack` with their `!` and `…Or` forms.
 - **`random`**: a pure PRNG (splitmix64 over a seed; `next`, `range`,
   `shuffle`). **Parser combinators**: from `json`'s private one.
 

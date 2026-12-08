@@ -44,6 +44,9 @@ in this document are for understanding costs, not for use.
 - [`heap` — priority queues (leftist heaps)](#heap--priority-queues-leftist-heaps)
 - [`hashmap` — hash maps](#hashmap--hash-maps)
 - [`set` — hash sets](#set--hash-sets)
+- [`treemap` — ordered maps](#treemap--ordered-maps)
+- [`treeset` — ordered sets](#treeset--ordered-sets)
+- [`queue` — double-ended queues](#queue--double-ended-queues)
 - [`bit` — bitwise operations on 32-bit integers](#bit--bitwise-operations-on-32-bit-integers)
 - [`bigint` and `bigfloat` — arbitrary-precision integers and floats](#bigint-and-bigfloat--arbitrary-precision-integers-and-floats)
 - [`vec2` and `vec3` — small vectors](#vec2-and-vec3--small-vectors)
@@ -648,6 +651,135 @@ is O(n²).
 import list, set in
 let seen = set.fromList "mississippi" in
 show [set.size seen, set.has (head! "s") seen]   -- [4, True]
+```
+
+---
+
+## `treemap` — ordered maps
+
+A *treemap* (abstract `TreeMap k v`) is a weight-balanced binary search tree
+(Adams; the balance parameters of Haskell's `Data.Map`). Like a heap, it
+carries its comparator, in the style of `compare`: `treemap.empty compare`
+orders numbers or strings ascending, `treemap.empty (flip compare)`
+descending, `treemap.empty (on compare first)` pairs by their first field.
+Keys are only ever compared with it, never hashed: two keys are the same key
+when the comparator says `Equal`. `toList`, `keys` and `values` go in key
+order, lazily.
+
+Against `hashmap`: ordered traversal, `minimum`/`maximum`, the nearest-key
+lookups, `split` and `range`, and an O(1) `size`; the price is a comparator
+call per level instead of one `hash` per lookup (100,000 inserts of numbers:
+about 2.7 times `hashmap`'s time).
+
+`get`, `set`, `remove`, `update`, the lookups, `minimum`/`maximum`, `uncons`,
+`split` and `range` are O(log n). `filterKeys`, `filterValues` and `mapValues`
+are O(n). `union m1 m2` is O(|m1| log n), its result ordered by `m2`'s
+comparator.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `empty cmp` | `(k -> k -> Ordering) -> TreeMap k v` | the empty map ordered by `cmp` |
+| `singleton cmp k v` | `(k -> k -> Ordering) -> k -> v -> TreeMap k v` | single-entry map |
+| `fromList cmp pairs` | `(k -> k -> Ordering) -> List [k, v] -> TreeMap k v` | the entries of a finite list of `[k, v]` pairs; for a repeated key the last pair wins; O(n log n) |
+| `toList m` | `TreeMap k v -> List [k, v]` | all `[k, v]` pairs, in key order |
+| `keys m`, `values m` | `TreeMap k v -> List k`, `TreeMap k v -> List v` | in key order |
+| `isEmpty m`, `size m` | `TreeMap k v -> Bool`, `TreeMap k v -> Number` | inspection (`size` is O(1)) |
+| `hasKey k m` | `k -> TreeMap k v -> Bool` | `True` if `k` is present |
+| `get k m` | `k -> TreeMap k v -> Maybe v` | `Some v` if `k` is present, `None` otherwise |
+| `get! k m` | `k -> TreeMap k v -> v` | the value for `k`; fails if absent |
+| `getOr def k m` | `v -> k -> TreeMap k v -> v` | the value for `k`, or `def` if absent |
+| `set k v m` | `k -> v -> TreeMap k v -> TreeMap k v` | insert or replace the entry for `k` |
+| `remove k m` | `k -> TreeMap k v -> TreeMap k v` | remove the entry for `k` |
+| `update k f m` | `k -> (v -> v) -> TreeMap k v -> TreeMap k v` | apply `f` to the value at `k`; no-op if absent |
+| `updateOr k f def m` | `k -> (v -> v) -> v -> TreeMap k v -> TreeMap k v` | apply `f` if `k` is present; insert `def` if absent |
+| `mapValues f m` | `(v -> w) -> TreeMap k v -> TreeMap k w` | `f` applied to every value |
+| `filterKeys p m`, `filterValues p m` | `(k -> Bool) -> TreeMap k v -> TreeMap k v`, … | the entries whose key (value) satisfies `p` |
+| `hasValue v m` | `v -> TreeMap k v -> Bool` | `True` if some key maps to `v`; O(n) |
+| `union m1 m2` | `TreeMap k v -> TreeMap k v -> TreeMap k v` | the entries of both; for a key in both, `m1`'s value, so `m > union new` lets `new` win |
+| `minimum m`, `maximum m` | `TreeMap k v -> Maybe [k, v]` | `Some` entry of the first (last) key, or `None` if empty |
+| `minimum! m`, `maximum! m` | `TreeMap k v -> [k, v]` | the same, failing on an empty map |
+| `uncons m` | `TreeMap k v -> Maybe [[k, v], TreeMap k v]` | `Some [first entry, the rest]`, or `None` if empty |
+| `lookupLT k m`, `lookupLE k m` | `k -> TreeMap k v -> Maybe [k, v]` | the entry of the greatest key before `k` (`LE`: or equal to it), or `None` |
+| `lookupGT k m`, `lookupGE k m` | `k -> TreeMap k v -> Maybe [k, v]` | the entry of the least key after `k` (`GE`: or equal to it), or `None` |
+| `split k m` | `k -> TreeMap k v -> [TreeMap k v, Maybe v, TreeMap k v]` | `[the entries before k, Some value at k or None, the entries after k]` |
+| `range lo hi m` | `k -> k -> TreeMap k v -> TreeMap k v` | the entries with `lo <= key < hi`: half-open, like `list.range` |
+
+```
+import core, treemap in
+let m = treemap.fromList compare [[30, 3]; [10, 1]; [20, 2]] in
+show [treemap.keys m, treemap.lookupGE 15 m, treemap.lookupLT 10 m]   -- [[10; 20; 30], Some [20, 2], None]
+```
+
+---
+
+## `treeset` — ordered sets
+
+A *treeset* (abstract `TreeSet a`) is the key set of a treemap, as `set` is
+of a hashmap: elements ordered by the comparator it carries, compared with it
+only. `has`, `insert`, `remove`, the lookups, `minimum`/`maximum`, `uncons`,
+`split` and `range` are O(log n); `size` is O(1); `filter` is O(n). The
+binary operations keep the comparator of their last argument, the one a pipe
+reads as the subject: `union a b` is O(|a| log n); `intersection a b` and
+`difference a b` filter `b`, O(|b| log |a|).
+
+| Name | Type | Description |
+|------|------|-------------|
+| `empty cmp` | `(a -> a -> Ordering) -> TreeSet a` | the empty set ordered by `cmp` |
+| `singleton cmp x` | `(a -> a -> Ordering) -> a -> TreeSet a` | the set holding `x` alone |
+| `fromList cmp l` | `(a -> a -> Ordering) -> List a -> TreeSet a` | the distinct elements of the finite list `l`; O(n log n) |
+| `toList s` | `TreeSet a -> List a` | the elements, in order |
+| `isEmpty s`, `size s` | `TreeSet a -> Bool`, `TreeSet a -> Number` | inspection (`size` is O(1)) |
+| `has x s` | `a -> TreeSet a -> Bool` | `True` if `x` is in `s` |
+| `insert x s`, `remove x s` | `a -> TreeSet a -> TreeSet a` | `s` with (without) `x` |
+| `union a b` | `TreeSet a -> TreeSet a -> TreeSet a` | the elements of `a` or `b` |
+| `intersection a b` | `TreeSet a -> TreeSet a -> TreeSet a` | the elements of both |
+| `difference x s` | `TreeSet a -> TreeSet a -> TreeSet a` | the elements of `s` not in `x`: `s > difference x` is s \\ x |
+| `isSubsetOf b a` | `TreeSet a -> TreeSet a -> Bool` | `True` if every element of `a` is in `b`: `a > isSubsetOf b` is a ⊆ b |
+| `filter p s` | `(a -> Bool) -> TreeSet a -> TreeSet a` | the elements satisfying `p` |
+| `minimum s`, `maximum s` | `TreeSet a -> Maybe a` | `Some` first (last) element, or `None` if empty |
+| `minimum! s`, `maximum! s` | `TreeSet a -> a` | the same, failing on an empty set |
+| `uncons s` | `TreeSet a -> Maybe [a, TreeSet a]` | `Some [first element, the rest]`, or `None` if empty |
+| `lookupLT x s`, `lookupLE x s` | `a -> TreeSet a -> Maybe a` | the greatest element before `x` (`LE`: or equal to it), or `None` |
+| `lookupGT x s`, `lookupGE x s` | `a -> TreeSet a -> Maybe a` | the least element after `x` (`GE`: or equal to it), or `None` |
+| `split x s` | `a -> TreeSet a -> [TreeSet a, Bool, TreeSet a]` | `[the elements before x, True if x is in s, the elements after x]` |
+| `range lo hi s` | `a -> a -> TreeSet a -> TreeSet a` | the elements with `lo <= x < hi` |
+
+```
+import core, treeset in
+let s = treeset.fromList compare [40; 10; 30; 20] in
+show [treeset.toList s, treeset.lookupGT 20 s, treeset.toList (treeset.range 15 35 s)]   -- [[10; 20; 30; 40], Some 30, [20; 30]]
+```
+
+---
+
+## `queue` — double-ended queues
+
+A *queue* (abstract `Queue a`) is a banker's deque (Okasaki): elements are
+added and removed at both ends, the front and the back, in O(1) amortized
+time, which holds even when an old version of a queue is used again; `size`
+is O(1), `fromList` and `toList` O(n). `toList` goes from front to back. For
+first-in first-out (a breadth-first search), `pushBack` and `uncons`.
+
+| Name | Type | Description |
+|------|------|-------------|
+| `empty` | `Queue a` | the empty queue |
+| `singleton x` | `a -> Queue a` | the queue holding `x` alone |
+| `fromList l` | `List a -> Queue a` | the elements of the finite list `l`, its head at the front |
+| `toList q` | `Queue a -> List a` | the elements, from front to back |
+| `isEmpty q`, `size q` | `Queue a -> Bool`, `Queue a -> Number` | inspection |
+| `pushFront x q`, `pushBack x q` | `a -> Queue a -> Queue a` | `q` with `x` added at the front (back) |
+| `uncons q` | `Queue a -> Maybe [a, Queue a]` | `Some [front element, the rest]`, or `None` if empty |
+| `unsnoc q` | `Queue a -> Maybe [Queue a, a]` | `Some [the rest, back element]`, or `None` if empty |
+| `front q`, `back q` | `Queue a -> Maybe a` | `Some` front (back) element, or `None` if empty |
+| `front! q`, `back! q` | `Queue a -> a` | the same, failing on an empty queue |
+| `frontOr def q`, `backOr def q` | `a -> Queue a -> a` | the front (back) element, or `def` if empty |
+| `popFront q`, `popBack q` | `Queue a -> Maybe (Queue a)` | `Some` queue without its front (back) element, or `None` if empty |
+| `popFront! q`, `popBack! q` | `Queue a -> Queue a` | the same, failing on an empty queue |
+
+```
+import queue in
+let q = queue.empty > queue.pushBack 1 > queue.pushBack 2 > queue.pushFront 0 in
+show [queue.toList q, queue.back q]   -- [[0; 1; 2], Some 2]
 ```
 
 ---

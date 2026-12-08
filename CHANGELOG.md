@@ -44,6 +44,13 @@ interface is the language, the standard library, and the command line.
   `bigint.gcd`, `isqrt`, `min`, `max`, `isEven`, `isOdd`; `bigfloat.parse`,
   `toNumber`, `abs`, `pow`.
 - STDLIB.md states the cost of the operations where it is not obvious.
+- Modules `treemap` and `treeset`: ordered maps and sets, as weight-balanced
+  trees carrying their comparator like `heap` (`treemap.empty compare`). The
+  `hashmap`/`set` operations, an O(1) `size`, and `minimum`, `maximum`,
+  `uncons`, `lookupLT`/`LE`/`GT`/`GE`, `split`, `range`, all O(log n).
+- Module `queue`: double-ended queues (banker's deques), O(1) amortized at both
+  ends: `pushFront`, `pushBack`, `uncons`, `unsnoc`, `front`, `back`,
+  `popFront`, `popBack`, with their `!` and `…Or` forms.
 - `thunky fmt [--check] [files…]`: the canonical layout of
   docs/FMT-PROPOSAL.md (tabs, 100 columns, sorted imports, flat when it fits,
   hugging and hanging otherwise). Comments are kept in place; the result is

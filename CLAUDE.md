@@ -56,4 +56,4 @@ Three-way comparators have `compare`'s shape, and every ordered type provides an
 
 ## Containers
 
-`list`, `set`, `hashmap` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `has`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. There is no association-list type: use `hashmap`, or `list.lookup` on a list of pairs.
+`list`, `set`, `hashmap`, `treemap`, `treeset`, `queue` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `has`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. `treemap`/`treeset` are ordered and carry their comparator like `heap` (`treemap.empty compare`). There is no association-list type: use `hashmap`, or `list.lookup` on a list of pairs.

@@ -1,0 +1,361 @@
+-- treemap.þ: ordered maps, as weight-balanced binary search trees.
+-- A map carries its comparator, in the style of compare (cmp a b is how b
+-- compares to a), like heap: treemap.empty compare orders numbers or strings
+-- ascending, treemap.empty (flip compare) descending. Keys are only ever
+-- compared with cmp, never hashed: two keys are the same key when cmp says
+-- Equal. toList, keys and values go in key order.
+-- get, set, remove, update, the lookups, split and range are O(log n); size is
+-- O(1); filterKeys, filterValues and mapValues are O(n).
+--
+-- Several names here are also list's or hashmap's (toList, minimum, split,
+-- range, …), so the module is best used qualified: treemap.get k m.
+import core, list, maybe in
+
+module
+
+-- empty cmp: the empty map ordered by cmp
+empty : (k -> k -> Ordering) -> TreeMap k v,
+empty = cmp -> TreeMap cmp Tip,
+
+-- singleton cmp k v: the map holding the entry k -> v alone
+singleton : (k -> k -> Ordering) -> k -> v -> TreeMap k v,
+singleton = cmp -> k -> v -> TreeMap cmp (Bin 1 k v Tip Tip),
+
+-- fromList cmp pairs: the entries of the finite list of [k, v] pairs; for a
+-- repeated key the last pair wins; O(n log n)
+fromList : (k -> k -> Ordering) -> List [k, v] -> TreeMap k v,
+fromList = cmp -> foldl (m -> [k, v] -> set k v m) (empty cmp),
+
+-- toList m: the [key, value] pairs, in key order
+toList : TreeMap k v -> List [k, v],
+toList = { TreeMap _ t -> entriesOnto t [] },
+
+-- keys m, values m: the keys, and the values, in key order
+keys : TreeMap k v -> List k,
+keys = toList *> list.map first,
+values : TreeMap k v -> List v,
+values = toList *> list.map second,
+
+isEmpty : TreeMap k v -> Bool,
+isEmpty = { TreeMap _ Tip -> True, TreeMap _ (Bin _ _ _ _ _) -> False },
+
+-- size m: the number of entries; O(1)
+size : TreeMap k v -> Number,
+size = { TreeMap _ t -> sizeOf t },
+
+-- get k m: Some value for k, or None if k is absent
+get : k -> TreeMap k v -> Maybe v,
+get = k -> { TreeMap cmp t -> find cmp k t },
+
+-- hasKey k m: True if k is present
+hasKey : k -> TreeMap k v -> Bool,
+hasKey = k -> m -> get k m > isSome,
+
+-- get! k m: the value for k; fails if k is absent
+get! : k -> TreeMap k v -> v,
+get! = k -> m -> get k m > value!,
+
+-- getOr def k m: the value for k, or def if k is absent
+getOr : v -> k -> TreeMap k v -> v,
+getOr = def -> k -> m -> get k m > valueOr def,
+
+-- set k v m: m with the entry k -> v, replacing the entry for k if any
+set : k -> v -> TreeMap k v -> TreeMap k v,
+set = k -> v -> { TreeMap cmp t -> TreeMap cmp (insertTree cmp k v t) },
+
+-- remove k m: m without the entry for k (m itself if k is absent)
+remove : k -> TreeMap k v -> TreeMap k v,
+remove = k -> { TreeMap cmp t -> TreeMap cmp (deleteTree cmp k t) },
+
+-- update k f m: f applied to the value at k; m itself if k is absent
+update : k -> (v -> v) -> TreeMap k v -> TreeMap k v,
+update = k -> f -> m -> get k m > { None -> m, Some v -> set k (f v) m },
+
+-- updateOr k f def m: f applied to the value at k, or def inserted if k is
+-- absent
+updateOr : k -> (v -> v) -> v -> TreeMap k v -> TreeMap k v,
+updateOr = k -> f -> def -> m -> get k m > { None -> set k def m, Some v -> set k (f v) m },
+
+-- mapValues f m: f applied to every value, keys unchanged
+mapValues : (v -> w) -> TreeMap k v -> TreeMap k w,
+mapValues = f -> { TreeMap cmp t -> TreeMap cmp (mapTree f t) },
+
+-- filterKeys p m, filterValues p m: the entries whose key (value) satisfies p
+filterKeys : (k -> Bool) -> TreeMap k v -> TreeMap k v,
+filterKeys = p -> filterEntries (kv -> p (first kv)),
+filterValues : (v -> Bool) -> TreeMap k v -> TreeMap k v,
+filterValues = p -> filterEntries (kv -> p (second kv)),
+
+-- hasValue v m: True if some key maps to v; O(n)
+hasValue : v -> TreeMap k v -> Bool,
+hasValue = v -> m -> values m > list.any (equal v),
+
+-- union m1 m2: the entries of both, ordered by m2's comparator; for a key in
+-- both, m1's value, so m > union new lets new win; O(|m1| log n)
+union : TreeMap k v -> TreeMap k v -> TreeMap k v,
+union = m1 -> m2 -> toList m1 > foldl (m -> [k, v] -> set k v m) m2,
+
+-- minimum m, maximum m: Some [key, value] of the first (last) key, or None if
+-- m is empty
+minimum : TreeMap k v -> Maybe [k, v],
+minimum = { TreeMap _ t -> leftmost t },
+maximum : TreeMap k v -> Maybe [k, v],
+maximum = { TreeMap _ t -> rightmost t },
+
+-- minimum! m, maximum! m: the same; fail on an empty map
+minimum! : TreeMap k v -> [k, v],
+minimum! = minimum *> value!,
+maximum! : TreeMap k v -> [k, v],
+maximum! = maximum *> value!,
+
+-- uncons m: Some [first entry, the rest], or None if m is empty
+uncons : TreeMap k v -> Maybe [[k, v], TreeMap k v],
+uncons = {
+	TreeMap _ Tip -> None,
+	TreeMap cmp t -> popMin t > { [k, v, rest] -> Some [[k, v], TreeMap cmp rest] }
+},
+
+-- lookupLT k m: Some [key, value] of the greatest key less than k, or None;
+-- lookupLE: less than or equal to k; lookupGT, lookupGE: the least key greater
+-- than (or equal to) k
+lookupLT : k -> TreeMap k v -> Maybe [k, v],
+lookupLT = k -> { TreeMap cmp t -> below cmp k False None t },
+lookupLE : k -> TreeMap k v -> Maybe [k, v],
+lookupLE = k -> { TreeMap cmp t -> below cmp k True None t },
+lookupGT : k -> TreeMap k v -> Maybe [k, v],
+lookupGT = k -> { TreeMap cmp t -> above cmp k False None t },
+lookupGE : k -> TreeMap k v -> Maybe [k, v],
+lookupGE = k -> { TreeMap cmp t -> above cmp k True None t },
+
+-- split k m: [the entries before k, Some value at k or None, the entries
+-- after k]
+split : k -> TreeMap k v -> [TreeMap k v, Maybe v, TreeMap k v],
+split = k -> { TreeMap cmp t ->
+	splitTree cmp k t > { [l, at, r] -> [TreeMap cmp l, at, TreeMap cmp r] }
+},
+
+-- range lo hi m: the entries with lo <= key < hi (half-open, like list.range)
+range : k -> k -> TreeMap k v -> TreeMap k v,
+range = lo -> hi -> { TreeMap cmp t -> TreeMap cmp (t > fromKey cmp lo > beforeKey cmp hi) }
+
+internal
+
+-- A TreeMap holds its comparator and a weight-balanced tree. A Bin holds its
+-- size (the number of entries under it, itself included), its key, its value,
+-- and its left and right subtrees, every key of the left one before its key
+-- and every key of the right one after it. Balance (Adams; delta 3, ratio 2,
+-- as in Haskell's Data.Map): for a node of more than one entry, neither
+-- subtree holds more than 3 times the entries of the other.
+type TreeMap k v = TreeMap (k -> k -> Ordering) (Tree k v),
+type Tree k v = Tip | Bin Number k v (Tree k v) (Tree k v),
+
+sizeOf : Tree k v -> Number,
+sizeOf = { Tip -> 0, Bin n _ _ _ _ -> n },
+
+-- node k v l r: a Bin of l and r, which are balanced with each other
+node : k -> v -> Tree k v -> Tree k v -> Tree k v,
+node = k -> v -> l -> r -> Bin (add 1 (add (sizeOf l) (sizeOf r))) k v l r,
+
+-- entriesOnto t rest: the entries of t in key order, then rest; lazy
+entriesOnto : Tree k v -> List [k, v] -> List [k, v],
+entriesOnto = t -> rest -> t > {
+	Tip -> rest,
+	Bin _ k v l r -> entriesOnto l (List [k, v] (entriesOnto r rest))
+},
+
+find : (k -> k -> Ordering) -> k -> Tree k v -> Maybe v,
+find = cmp -> k -> {
+	Tip -> None,
+	Bin _ k2 v l r -> cmp k2 k > { Less -> find cmp k l, Equal -> Some v, Greater -> find cmp k r }
+},
+
+mapTree : (v -> w) -> Tree k v -> Tree k w,
+mapTree = f -> {
+	Tip -> Tip,
+	Bin n k v l r -> Bin n k (f v) (mapTree f l) (mapTree f r)
+},
+
+-- filterEntries p m: the entries satisfying p, rebuilt from the ordered list
+filterEntries : ([k, v] -> Bool) -> TreeMap k v -> TreeMap k v,
+filterEntries = p -> { TreeMap cmp t ->
+	let kept = entriesOnto t [] > list.filter p in
+	TreeMap cmp (build (length kept) kept > first)
+},
+
+-- build n l: [a balanced tree of the first n entries of the ordered list l,
+-- the rest of l]; O(n)
+build : Number -> List [k, v] -> [Tree k v, List [k, v]],
+build = n -> l -> if (eq 0 n) [Tip, l] (
+	let nl = div 2 (sub 1 n) in
+	build nl l > {
+		[left, List [k, v] rest] ->
+			build (sub nl (sub 1 n)) rest > { [right, after] -> [Bin n k v left right, after] },
+		[_, Empty] -> unreachable "treemap.build: list shorter than its count"
+	}
+),
+
+leftmost : Tree k v -> Maybe [k, v],
+leftmost = { Tip -> None, Bin _ k v Tip _ -> Some [k, v], Bin _ _ _ l _ -> leftmost l },
+
+rightmost : Tree k v -> Maybe [k, v],
+rightmost = { Tip -> None, Bin _ k v _ Tip -> Some [k, v], Bin _ _ _ _ r -> rightmost r },
+
+-- below cmp k orEqual best t: the greatest entry of t before k (or equal to
+-- it, if orEqual), else best
+below : (k -> k -> Ordering) -> k -> Bool -> Maybe [k, v] -> Tree k v -> Maybe [k, v],
+below = cmp -> k -> orEqual -> best -> {
+	Tip -> best,
+	Bin _ k2 v l r -> cmp k2 k > {
+		Greater -> below cmp k orEqual (Some [k2, v]) r,
+		Equal -> if orEqual (Some [k2, v]) (below cmp k orEqual best l),
+		Less -> below cmp k orEqual best l
+	}
+},
+
+-- above cmp k orEqual best t: the least entry of t after k (or equal to it, if
+-- orEqual), else best
+above : (k -> k -> Ordering) -> k -> Bool -> Maybe [k, v] -> Tree k v -> Maybe [k, v],
+above = cmp -> k -> orEqual -> best -> {
+	Tip -> best,
+	Bin _ k2 v l r -> cmp k2 k > {
+		Less -> above cmp k orEqual (Some [k2, v]) l,
+		Equal -> if orEqual (Some [k2, v]) (above cmp k orEqual best r),
+		Greater -> above cmp k orEqual best r
+	}
+},
+
+splitTree : (k -> k -> Ordering) -> k -> Tree k v -> [Tree k v, Maybe v, Tree k v],
+splitTree = cmp -> k -> {
+	Tip -> [Tip, None, Tip],
+	Bin _ k2 v l r -> cmp k2 k > {
+		Less -> splitTree cmp k l > { [ll, at, lr] -> [ll, at, link k2 v lr r] },
+		Equal -> [l, Some v, r],
+		Greater -> splitTree cmp k r > { [rl, at, rr] -> [link k2 v l rl, at, rr] }
+	}
+},
+
+-- fromKey cmp lo t: the entries of t not before lo; beforeKey cmp hi t: the
+-- entries of t before hi. One path down each, so O(log n).
+fromKey : (k -> k -> Ordering) -> k -> Tree k v -> Tree k v,
+fromKey = cmp -> lo -> {
+	Tip -> Tip,
+	Bin _ k v l r -> cmp lo k > { Less -> fromKey cmp lo r, _ -> link k v (fromKey cmp lo l) r }
+},
+beforeKey : (k -> k -> Ordering) -> k -> Tree k v -> Tree k v,
+beforeKey = cmp -> hi -> {
+	Tip -> Tip,
+	Bin _ k v l r -> cmp hi k > { Less -> link k v l (beforeKey cmp hi r), _ -> beforeKey cmp hi l }
+},
+
+insertTree : (k -> k -> Ordering) -> k -> v -> Tree k v -> Tree k v,
+insertTree = cmp -> k -> v -> {
+	Tip -> Bin 1 k v Tip Tip,
+	Bin n k2 v2 l r -> cmp k2 k > {
+		Less -> balance k2 v2 (insertTree cmp k v l) r,
+		Equal -> Bin n k v l r,
+		Greater -> balance k2 v2 l (insertTree cmp k v r)
+	}
+},
+
+deleteTree : (k -> k -> Ordering) -> k -> Tree k v -> Tree k v,
+deleteTree = cmp -> k -> {
+	Tip -> Tip,
+	Bin _ k2 v2 l r -> cmp k2 k > {
+		Less -> balance k2 v2 (deleteTree cmp k l) r,
+		Equal -> glue l r,
+		Greater -> balance k2 v2 l (deleteTree cmp k r)
+	}
+},
+
+-- The weight-balanced tree operations.
+
+-- balance k v l r: a node of l and r, rotated if one of them has grown or
+-- shrunk by at most one entry past the balance condition
+balance : k -> v -> Tree k v -> Tree k v -> Tree k v,
+balance = k -> v -> l -> r ->
+	let
+		sl = sizeOf l,
+		sr = sizeOf r
+	in
+		if (lte 1 (add sl sr)) (node k v l r) <
+		if (gt (mul 3 sl) sr) (rotateLeft k v l r) <
+		if (gt (mul 3 sr) sl) (rotateRight k v l r) <
+		node k v l r,
+
+-- rotateLeft k v l r: r is too heavy; a single rotation unless r's inner
+-- subtree is the heavier, then a double one
+rotateLeft : k -> v -> Tree k v -> Tree k v -> Tree k v,
+rotateLeft = k -> v -> l -> {
+	Bin _ rk rv rl rr ->
+		if (lt (mul 2 (sizeOf rr)) (sizeOf rl))
+			(node rk rv (node k v l rl) rr)
+			(rl > {
+				Bin _ mk mv ml mr -> node mk mv (node k v l ml) (node rk rv mr rr),
+				Tip -> unreachable "treemap.rotateLeft: empty inner subtree" -- 0 < 2 * size rr
+			}),
+	Tip -> unreachable "treemap.rotateLeft: empty subtree" -- it is the heavy one
+},
+
+rotateRight : k -> v -> Tree k v -> Tree k v -> Tree k v,
+rotateRight = k -> v -> l -> r -> l > {
+	Bin _ lk lv ll lr ->
+		if (lt (mul 2 (sizeOf ll)) (sizeOf lr))
+			(node lk lv ll (node k v lr r))
+			(lr > {
+				Bin _ mk mv ml mr -> node mk mv (node lk lv ll ml) (node k v mr r),
+				Tip -> unreachable "treemap.rotateRight: empty inner subtree" -- 0 < 2 * size ll
+			}),
+	Tip -> unreachable "treemap.rotateRight: empty subtree" -- it is the heavy one
+},
+
+-- link k v l r: the entries of l, then k -> v, then those of r, whatever
+-- their sizes; O(log n)
+link : k -> v -> Tree k v -> Tree k v -> Tree k v,
+link = k -> v -> l -> r -> [l, r] > {
+	[Tip, _] -> insertMin k v r,
+	[_, Tip] -> insertMax k v l,
+	[Bin sl lk lv ll lr, Bin sr rk rv rl rr] ->
+		if (gt (mul 3 sl) sr) (balance rk rv (link k v l rl) rr) <
+		if (gt (mul 3 sr) sl) (balance lk lv ll (link k v lr r)) <
+		node k v l r
+},
+
+insertMin : k -> v -> Tree k v -> Tree k v,
+insertMin = k -> v -> {
+	Tip -> Bin 1 k v Tip Tip,
+	Bin _ k2 v2 l r -> balance k2 v2 (insertMin k v l) r
+},
+
+insertMax : k -> v -> Tree k v -> Tree k v,
+insertMax = k -> v -> {
+	Tip -> Bin 1 k v Tip Tip,
+	Bin _ k2 v2 l r -> balance k2 v2 l (insertMax k v r)
+},
+
+-- glue l r: the entries of l then r, which were siblings, so balanced with
+-- each other
+glue : Tree k v -> Tree k v -> Tree k v,
+glue = l -> r -> [l, r] > {
+	[Tip, _] -> r,
+	[_, Tip] -> l,
+	[Bin sl _ _ _ _, Bin sr _ _ _ _] ->
+		if (gt sr sl)
+			(popMax l > { [k, v, rest] -> balance k v rest r })
+			(popMin r > { [k, v, rest] -> balance k v l rest })
+},
+
+-- popMin t, popMax t: [key, value, the rest] of the first (last) entry of
+-- non-empty t
+popMin : Tree k v -> [k, v, Tree k v],
+popMin = {
+	Bin _ k v Tip r -> [k, v, r],
+	Bin _ k v l r -> popMin l > { [km, vm, rest] -> [km, vm, balance k v rest r] },
+	Tip -> unreachable "treemap.popMin: empty tree" -- only called on a Bin
+},
+
+popMax : Tree k v -> [k, v, Tree k v],
+popMax = {
+	Bin _ k v l Tip -> [k, v, l],
+	Bin _ k v l r -> popMax r > { [km, vm, rest] -> [km, vm, balance k v l rest] },
+	Tip -> unreachable "treemap.popMax: empty tree" -- only called on a Bin
+}

@@ -32,9 +32,9 @@ inferred, so a program needs no annotation at all.
 - **Four operators** — `>` (pipe), `<` (reverse-pipe), `*>` and `<*` (forward
   and backward composition) — cover the common function-chaining idioms.
 - **Standard library in Thunky** — `core`, `list`, `math`, `text`, `maybe`,
-  `result`, `comb`, `heap`, `table`, `hashmap`, `set`, `bit`, `bigint`,
-  `bigfloat`, `json`, and the linear algebra modules `vec2`, `vec3`, `mat2`,
-  `mat3`, `vector`, `matrix` and `linsys` are written in the
+  `result`, `comb`, `heap`, `hashmap`, `set`, `treemap`, `treeset`, `queue`,
+  `bit`, `bigint`, `bigfloat`, `json`, and the linear algebra modules `vec2`,
+  `vec3`, `mat2`, `mat3`, `vector`, `matrix` and `linsys` are written in the
   language itself, with a signature on every public binding, and embedded in
   the binary. Only `builtin`, which declares `Bool`, `List`, `String` and the
   builtins' types, is imported implicitly.

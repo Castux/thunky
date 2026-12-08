@@ -29,7 +29,8 @@ const SPLIT_DOCS = {
 const STDLIB_MODULES = [
     ["core", "core"], ["maybe", "maybe"], ["result", "result"], ["math", "math"],
     ["list", "list"], ["comb", "comb"], ["heap", "heap"],
-    ["hashmap", "hashmap"], ["set", "set"], ["bit", "bit"],
+    ["hashmap", "hashmap"], ["set", "set"], ["treemap", "treemap"],
+    ["treeset", "treeset"], ["queue", "queue"], ["bit", "bit"],
     ["bigint", "bigint, bigfloat"], ["vec2", "vec2, vec3"], ["mat2", "mat2, mat3"],
     ["vector", "vector"], ["matrix", "matrix"], ["linsys", "linsys"],
     ["json", "json"], ["text", "text"],

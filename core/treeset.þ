@@ -1,0 +1,114 @@
+-- treeset.þ: ordered sets, the key sets of treemaps.
+-- A set carries its comparator, in the style of compare (cmp a b is how b
+-- compares to a), like heap and treemap: treeset.empty compare orders numbers
+-- or strings ascending. Elements are only ever compared with cmp: two
+-- elements are the same when cmp says Equal. toList goes in order.
+-- has, insert, remove, the lookups, split and range are O(log n); size is
+-- O(1); filter is O(n).
+--
+-- Several names here are also list's or set's (toList, filter, minimum, …),
+-- so the module is best used qualified: treeset.has x s.
+import core, list, maybe, treemap in
+
+module
+
+-- empty cmp: the empty set ordered by cmp
+empty : (a -> a -> Ordering) -> TreeSet a,
+empty = cmp -> TreeSet (treemap.empty cmp),
+
+-- singleton cmp x: the set holding x alone
+singleton : (a -> a -> Ordering) -> a -> TreeSet a,
+singleton = cmp -> x -> TreeSet (treemap.singleton cmp x True),
+
+-- fromList cmp l: the distinct elements of the finite list l; O(n log n)
+fromList : (a -> a -> Ordering) -> List a -> TreeSet a,
+fromList = cmp -> foldl (s -> x -> insert x s) (empty cmp),
+
+-- toList s: the elements of s, in order
+toList : TreeSet a -> List a,
+toList = { TreeSet m -> treemap.keys m },
+
+isEmpty : TreeSet a -> Bool,
+isEmpty = { TreeSet m -> treemap.isEmpty m },
+
+-- size s: the number of elements; O(1)
+size : TreeSet a -> Number,
+size = { TreeSet m -> treemap.size m },
+
+-- has x s: True if x is an element of s
+has : a -> TreeSet a -> Bool,
+has = x -> { TreeSet m -> treemap.hasKey x m },
+
+-- insert x s: s with x added (s itself if x is already there)
+insert : a -> TreeSet a -> TreeSet a,
+insert = x -> { TreeSet m -> TreeSet (treemap.set x True m) },
+
+-- remove x s: s without x (s itself if x is not there)
+remove : a -> TreeSet a -> TreeSet a,
+remove = x -> { TreeSet m -> TreeSet (treemap.remove x m) },
+
+-- union a b: the elements of a or b, ordered by b's comparator, so that
+-- s > union other keeps s's order; O(|a| log n)
+union : TreeSet a -> TreeSet a -> TreeSet a,
+union = a -> b -> toList a > foldl (s -> x -> insert x s) b,
+
+-- intersection a b: the elements of both, ordered by b's comparator;
+-- O(|b| log |a|)
+intersection : TreeSet a -> TreeSet a -> TreeSet a,
+intersection = a -> filter (x -> has x a),
+
+-- difference x s: the elements of s that are not in x, so that
+-- s > difference x reads "s without x"; O(|s| log |x|)
+difference : TreeSet a -> TreeSet a -> TreeSet a,
+difference = x -> filter (e -> not (has e x)),
+
+-- isSubsetOf b a: True if every element of a is in b, so that
+-- a > isSubsetOf b reads "a is a subset of b"
+isSubsetOf : TreeSet a -> TreeSet a -> Bool,
+isSubsetOf = b -> a -> toList a > list.all (x -> has x b),
+
+-- filter p s: the elements of s satisfying p
+filter : (a -> Bool) -> TreeSet a -> TreeSet a,
+filter = p -> { TreeSet m -> TreeSet (treemap.filterKeys p m) },
+
+-- minimum s, maximum s: Some first (last) element, or None if s is empty
+minimum : TreeSet a -> Maybe a,
+minimum = { TreeSet m -> treemap.minimum m > map first },
+maximum : TreeSet a -> Maybe a,
+maximum = { TreeSet m -> treemap.maximum m > map first },
+
+-- minimum! s, maximum! s: the same; fail on an empty set
+minimum! : TreeSet a -> a,
+minimum! = minimum *> value!,
+maximum! : TreeSet a -> a,
+maximum! = maximum *> value!,
+
+-- uncons s: Some [first element, the rest], or None if s is empty
+uncons : TreeSet a -> Maybe [a, TreeSet a],
+uncons = { TreeSet m -> treemap.uncons m > map ([kv, rest] -> [first kv, TreeSet rest]) },
+
+-- lookupLT x s: Some greatest element less than x, or None; lookupLE: less
+-- than or equal to x; lookupGT, lookupGE: the least element greater than (or
+-- equal to) x
+lookupLT : a -> TreeSet a -> Maybe a,
+lookupLT = x -> { TreeSet m -> treemap.lookupLT x m > map first },
+lookupLE : a -> TreeSet a -> Maybe a,
+lookupLE = x -> { TreeSet m -> treemap.lookupLE x m > map first },
+lookupGT : a -> TreeSet a -> Maybe a,
+lookupGT = x -> { TreeSet m -> treemap.lookupGT x m > map first },
+lookupGE : a -> TreeSet a -> Maybe a,
+lookupGE = x -> { TreeSet m -> treemap.lookupGE x m > map first },
+
+-- split x s: [the elements before x, True if x is in s, the elements after x]
+split : a -> TreeSet a -> [TreeSet a, Bool, TreeSet a],
+split = x -> { TreeSet m ->
+	treemap.split x m > { [l, at, r] -> [TreeSet l, isSome at, TreeSet r] }
+},
+
+-- range lo hi s: the elements x with lo <= x < hi (half-open, like list.range)
+range : a -> a -> TreeSet a -> TreeSet a,
+range = lo -> hi -> { TreeSet m -> TreeSet (treemap.range lo hi m) }
+
+internal
+
+type TreeSet a = TreeSet (TreeMap a Bool)

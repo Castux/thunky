@@ -1,4 +1,4 @@
-import core, math, list, comb, text, heap, maybe, hashmap, set, bit, bigint, bigfloat, json, result, vec2, vec3, mat2, mat3, vector, matrix, linsys in
+import core, math, list, comb, text, heap, maybe, hashmap, set, bit, bigint, bigfloat, json, result, vec2, vec3, mat2, mat3, vector, matrix, linsys, treemap, treeset, queue in
 
 let
 	assert = name -> expr -> expected ->
@@ -960,5 +960,41 @@ runTests [
 	assert "bigfloat.abs" (bigfloat.fromNumber 64 -2.5 > bigfloat.abs > bigfloat.toNumber) 2.5;
 	assert "bit.toBits-msb-first" (bit.toBits 6 > drop 29) [1; 1; 0];
 	assert "bit.fromBits" (bit.fromBits [1; 1; 0]) 6;
-	assert "set.isSubsetOf-pipe" (set.fromList [1] > set.isSubsetOf (set.fromList [1; 2])) True
+	assert "set.isSubsetOf-pipe" (set.fromList [1] > set.isSubsetOf (set.fromList [1; 2])) True;
+	-- treemap ---------------------------------------------------------------
+	assert "treemap.toList-ordered" (treemap.fromList compare [[3, "c"]; [1, "a"]; [2, "b"]] > treemap.toList) [[1, "a"]; [2, "b"]; [3, "c"]];
+	assert "treemap.fromList-last-wins" (treemap.fromList compare [[1, "a"]; [1, "b"]] > treemap.get 1) (Some "b");
+	assert "treemap.descending" (treemap.fromList (flip compare) [[1, 0]; [3, 0]; [2, 0]] > treemap.keys) [3; 2; 1];
+	assert "treemap.get-getOr" (let m = treemap.singleton compare "x" 1 in [treemap.get "y" m, treemap.getOr 0 "y" m, treemap.get! "x" m]) [None, 0, 1];
+	assert "treemap.size-remove" (let m = treemap.fromList compare (map (x -> [x, x]) (range 0 100)) in [treemap.size m, treemap.size (treemap.remove 50 m), treemap.hasKey 50 (treemap.remove 50 m)]) [100, 99, False];
+	assert "treemap.update-updateOr" (treemap.empty compare > treemap.updateOr "a" (add 1) 1 > treemap.updateOr "a" (add 1) 1 > treemap.update "b" (add 1) > treemap.toList) [["a", 2]];
+	assert "treemap.lookups" (let m = treemap.fromList compare [[1, "a"]; [3, "c"]; [5, "e"]] in [treemap.lookupLT 3 m, treemap.lookupLE 3 m, treemap.lookupGT 3 m, treemap.lookupGE 4 m, treemap.lookupGT 5 m]) [Some [1, "a"], Some [3, "c"], Some [5, "e"], Some [5, "e"], None];
+	assert "treemap.min-max" (let m = treemap.fromList compare [[2, 0]; [9, 1]; [4, 2]] in [treemap.minimum m, treemap.maximum m, treemap.minimum (treemap.empty compare : TreeMap Number Number)]) [Some [2, 0], Some [9, 1], None];
+	assert "treemap.uncons" (treemap.fromList compare [[2, 0]; [1, 1]] > treemap.uncons > maybe.map ([kv, rest] -> [kv, treemap.keys rest])) (Some [[1, 1], [2]]);
+	assert "treemap.split" (treemap.fromList compare (map (x -> [x, x]) (range 0 10)) > treemap.split 4 > { [a, at, b] -> [treemap.keys a, at, treemap.keys b] }) [[0; 1; 2; 3], Some 4, [5; 6; 7; 8; 9]];
+	assert "treemap.range" (treemap.fromList compare (map (x -> [x, x]) (range 0 10)) > treemap.range 3 6 > treemap.keys) [3; 4; 5];
+	assert "treemap.range-empty" (treemap.fromList compare (map (x -> [x, x]) (range 0 10)) > treemap.range 6 3 > treemap.size) 0;
+	assert "treemap.filter-map" (treemap.fromList compare (map (x -> [x, x]) (range 0 10)) > treemap.filterKeys (x -> eq 0 (mod 3 x)) > treemap.mapValues (mul 2) > treemap.values) [0; 6; 12; 18];
+	assert "treemap.union" (treemap.fromList compare [[1, "new"]; [3, "c"]] > treemap.union (treemap.fromList compare [[1, "old"]; [2, "b"]]) > treemap.toList) [[1, "old"]; [2, "b"]; [3, "c"]];
+	assert "treemap.many" (let m = foldl (acc -> x -> treemap.set (mod 1009 (mul 7919 x)) x acc) (treemap.empty compare) (range 0 1009) in [treemap.size m, equal (treemap.keys m) (range 0 1009)]) [1009, True];
+	assert "treemap.string-keys" (treemap.fromList compare [["pear", 1]; ["apple", 2]; ["fig", 3]] > treemap.keys) ["apple"; "fig"; "pear"];
+	-- treeset ---------------------------------------------------------------
+	assert "treeset.fromList" (treeset.fromList compare [5; 3; 8; 3; 1] > treeset.toList) [1; 3; 5; 8];
+	assert "treeset.has-size" (let s = treeset.fromList compare [1; 2; 2] in [treeset.has 2 s, treeset.has 3 s, treeset.size s, treeset.isEmpty s]) [True, False, 2, False];
+	assert "treeset.insert-remove" (treeset.empty compare > treeset.insert 2 > treeset.insert 1 > treeset.remove 2 > treeset.toList) [1];
+	assert "treeset.set-ops" (let a = treeset.fromList compare [1; 2; 3], b = treeset.fromList compare [2; 3; 4] in [a > treeset.union b; a > treeset.intersection b; a > treeset.difference b] > map treeset.toList) [[1; 2; 3; 4]; [2; 3]; [1]];
+	assert "treeset.isSubsetOf" (treeset.fromList compare [1] > treeset.isSubsetOf (treeset.fromList compare [1; 2])) True;
+	assert "treeset.lookups" (let s = treeset.fromList compare [10; 20; 30] in [treeset.lookupLT 20 s, treeset.lookupLE 20 s, treeset.lookupGT 20 s, treeset.lookupGE 31 s]) [Some 10, Some 20, Some 30, None];
+	assert "treeset.min-max" (let s = treeset.fromList compare "thunky" in [treeset.minimum! s, treeset.maximum! s]) [head! "h", head! "y"];
+	assert "treeset.split" (treeset.fromList compare [1; 2; 3; 4] > treeset.split 3 > { [a, at, b] -> [treeset.toList a, at, treeset.toList b] }) [[1; 2], True, [4]];
+	assert "treeset.range-uncons" [treeset.fromList compare (range 0 10) > treeset.range 2 5 > treeset.toList, treeset.fromList compare [2; 1] > treeset.uncons > maybe.map first > maybe.valueOr 0 > (x -> [x])] [[2; 3; 4], [1]];
+	-- queue -----------------------------------------------------------------
+	assert "queue.fromList-toList" (queue.fromList [1; 2; 3] > queue.toList) [1; 2; 3];
+	assert "queue.push" (queue.empty > queue.pushBack 2 > queue.pushFront 1 > queue.pushBack 3 > queue.toList) [1; 2; 3];
+	assert "queue.front-back" (let q = queue.fromList (range 0 10) in [queue.front q, queue.back q, queue.front (queue.empty : Queue Number)]) [Some 0, Some 9, None];
+	assert "queue.pop" (let q = queue.fromList (range 0 10) in [queue.popFront! q > queue.toList, queue.popBack! q > queue.toList]) [range 1 10, range 0 9];
+	assert "queue.uncons-unsnoc" [queue.fromList [1; 2] > queue.uncons > maybe.map first, queue.fromList [1; 2] > queue.unsnoc > maybe.map second, queue.uncons (queue.empty : Queue Number) > maybe.map first] [Some 1, Some 2, None];
+	assert "queue.or" [queue.frontOr 0 queue.empty, queue.backOr 0 (queue.singleton 5)] [0, 5];
+	assert "queue.fifo" (foldl (acc -> i -> if (eq 0 (mod 3 i)) (queue.popFront acc > maybe.valueOr acc) (queue.pushBack i acc)) queue.empty (range 1 50) > queue.toList > take 3) [25; 26; 28];
+	assert "queue.size-persistent" (let q = queue.fromList (range 0 6), a = queue.pushBack 6 q in [queue.size q, queue.size a, queue.size (queue.popFront! q), queue.toList q]) [6, 7, 5, range 0 6]
 ]
