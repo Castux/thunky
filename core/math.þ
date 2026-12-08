@@ -3,175 +3,175 @@ import core, list in
 
 module
 
--- builtin: add, mul, sub, div, fdiv, mod, fmod, pow, sqrt, exp, log, sin, cos,
--- atan2, eq, lt, lte, gte, gt, neq
+	-- builtin: add, mul, sub, div, fdiv, mod, fmod, pow, sqrt, exp, log, sin, cos,
+	-- atan2, eq, lt, lte, gte, gt, neq
 
--- maxInt: 2^53, the largest integer below which every integer is a Number
--- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below. The
--- builtin hash returns an integer in [0, maxInt) for the same reason: it is
--- the low 53 bits of a 64-bit hash, the most a Number holds exactly.
-maxInt : Number,
-maxInt = 9007199254740992,
+	-- maxInt: 2^53, the largest integer below which every integer is a Number
+	-- exactly; maxInt + 1 is maxInt again. -maxInt bounds the range below. The
+	-- builtin hash returns an integer in [0, maxInt) for the same reason: it is
+	-- the low 53 bits of a 64-bit hash, the most a Number holds exactly.
+	maxInt : Number,
+	maxInt = 9007199254740992,
 
--- pi: the ratio of a circle's circumference to its diameter
-pi : Number,
-pi = 3.141592653589793,
+	-- pi: the ratio of a circle's circumference to its diameter
+	pi : Number,
+	pi = 3.141592653589793,
 
--- tan, asin, acos, atan: the rest of trigonometry, in radians, from the
--- builtins sin, cos and atan2
-tan : Number -> Number,
-tan = x -> fdiv (cos x) (sin x),
-asin : Number -> Number,
-asin = x -> atan2 x (sqrt (sub (mul x x) 1)),
-acos : Number -> Number,
-acos = x -> atan2 (sqrt (sub (mul x x) 1)) x,
-atan : Number -> Number,
-atan = x -> atan2 x 1,
+	-- tan, asin, acos, atan: the rest of trigonometry, in radians, from the
+	-- builtins sin, cos and atan2
+	tan : Number -> Number,
+	tan = x -> fdiv (cos x) (sin x),
+	asin : Number -> Number,
+	asin = x -> atan2 x (sqrt (sub (mul x x) 1)),
+	acos : Number -> Number,
+	acos = x -> atan2 (sqrt (sub (mul x x) 1)) x,
+	atan : Number -> Number,
+	atan = x -> atan2 x 1,
 
--- logBase b x: the logarithm of x in base b, log x / log b; log2 and log10
--- round to the integer when x is an exact power of the base
-logBase : Number -> Number -> Number,
-logBase = b -> x -> fdiv (log b) (log x),
-log2 : Number -> Number,
-log2 = exactLog 2,
-log10 : Number -> Number,
-log10 = exactLog 10,
+	-- logBase b x: the logarithm of x in base b, log x / log b; log2 and log10
+	-- round to the integer when x is an exact power of the base
+	logBase : Number -> Number -> Number,
+	logBase = b -> x -> fdiv (log b) (log x),
+	log2 : Number -> Number,
+	log2 = exactLog 2,
+	log10 : Number -> Number,
+	log10 = exactLog 10,
 
-succ : Number -> Number,
-succ = add 1, -- successor: add 1
-pred : Number -> Number,
-pred = sub 1, -- predecessor: subtract 1
-negate : Number -> Number,
-negate = n -> sub n 0, -- arithmetic negation: negate n = 0 - n
+	succ : Number -> Number,
+	succ = add 1, -- successor: add 1
+	pred : Number -> Number,
+	pred = sub 1, -- predecessor: subtract 1
+	negate : Number -> Number,
+	negate = n -> sub n 0, -- arithmetic negation: negate n = 0 - n
 
--- signum n: sign of n (-1, 0, or 1)
-signum : Number -> Number,
-signum = n -> if (eq n 0) 0 (if (lt 0 n) -1 1),
+	-- signum n: sign of n (-1, 0, or 1)
+	signum : Number -> Number,
+	signum = n -> if (eq n 0) 0 (if (lt 0 n) -1 1),
 
--- abs n: absolute value of n
-abs : Number -> Number,
-abs = n -> if (lt 0 n) (negate n) n,
+	-- abs n: absolute value of n
+	abs : Number -> Number,
+	abs = n -> if (lt 0 n) (negate n) n,
 
-max : Number -> Number -> Number,
-max = a -> b -> if (lt a b) a b, -- larger of two numbers
-min : Number -> Number -> Number,
-min = a -> b -> if (lt a b) b a, -- smaller of two numbers
-clamp : Number -> Number -> Number -> Number,
-clamp = lo -> hi -> n -> max lo (min hi n), -- clamp n to the range [lo, hi]
+	max : Number -> Number -> Number,
+	max = a -> b -> if (lt a b) a b, -- larger of two numbers
+	min : Number -> Number -> Number,
+	min = a -> b -> if (lt a b) b a, -- smaller of two numbers
+	clamp : Number -> Number -> Number -> Number,
+	clamp = lo -> hi -> n -> max lo (min hi n), -- clamp n to the range [lo, hi]
 
--- trunc n: round n towards zero (integer division by 1)
-trunc : Number -> Number,
-trunc = div 1,
+	-- trunc n: round n towards zero (integer division by 1)
+	trunc : Number -> Number,
+	trunc = div 1,
 
--- isInteger n: checks if number is integer
-isInteger : Number -> Bool,
-isInteger = x -> eq x (trunc x),
+	-- isInteger n: checks if number is integer
+	isInteger : Number -> Bool,
+	isInteger = x -> eq x (trunc x),
 
--- floor n: round n towards negative infinity
-floor : Number -> Number,
-floor = n ->
-	let t = trunc n in
-	if (lt 0 n)           -- n < 0
-		(if (eq t n) t (sub 1 t))
-		t,
+	-- floor n: round n towards negative infinity
+	floor : Number -> Number,
+	floor = n ->
+		let t = trunc n in
+		if (lt 0 n)           -- n < 0
+			(if (eq t n) t (sub 1 t))
+			t,
 
--- ceil n: round n towards positive infinity
-ceil : Number -> Number,
-ceil = n ->
-	let t = trunc n in
-	if (lt 0 n)           -- n < 0
-		t
-		(if (eq t n) t (add 1 t)),
+	-- ceil n: round n towards positive infinity
+	ceil : Number -> Number,
+	ceil = n ->
+		let t = trunc n in
+		if (lt 0 n)           -- n < 0
+			t
+			(if (eq t n) t (add 1 t)),
 
--- round n: round n to the nearest integer, half toward positive infinity (round half up)
-round : Number -> Number,
-round = n -> floor (add 0.5 n),
+	-- round n: round n to the nearest integer, half toward positive infinity (round half up)
+	round : Number -> Number,
+	round = n -> floor (add 0.5 n),
 
--- floorMod a n: n mod a, always in [0, a) for positive a (mod truncates
--- toward zero, so mod 100 (-50) = -50; this corrects it back into range)
--- floorDiv a n: n / a rounded toward negative infinity, the quotient that
--- goes with floorMod (div truncates toward zero)
-floorDiv : Number -> Number -> Number,
-floorDiv = a -> n -> div a (sub (floorMod a n) n),
+	-- floorMod a n: n mod a, always in [0, a) for positive a (mod truncates
+	-- toward zero, so mod 100 (-50) = -50; this corrects it back into range)
+	-- floorDiv a n: n / a rounded toward negative infinity, the quotient that
+	-- goes with floorMod (div truncates toward zero)
+	floorDiv : Number -> Number -> Number,
+	floorDiv = a -> n -> div a (sub (floorMod a n) n),
 
-floorMod : Number -> Number -> Number,
-floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
+	floorMod : Number -> Number -> Number,
+	floorMod = a -> n -> let r = mod a n in if (lt 0 r) (add a r) r,
 
-isEven : Number -> Bool,
-isEven = n -> eq 0 (mod 2 n), -- True if n is even
-isOdd : Number -> Bool,
-isOdd  = n -> neq 0 (mod 2 n), -- True if n is odd (mod keeps the sign of n)
+	isEven : Number -> Bool,
+	isEven = n -> eq 0 (mod 2 n), -- True if n is even
+	isOdd : Number -> Bool,
+	isOdd  = n -> neq 0 (mod 2 n), -- True if n is odd (mod keeps the sign of n)
 
--- gcd a b: greatest common divisor of a and b
-gcd : Number -> Number -> Number,
-gcd = a -> b ->
-	let
-		absA = abs a,
-		absB = abs b,
-		rec = {
-			[x, 0] -> x,
-			[x, y] -> rec [y, mod y x]  -- mod y x = x mod y (builtin: mod a b = b mod a)
-		}
-	in
-		rec [absA, absB],
+	-- gcd a b: greatest common divisor of a and b
+	gcd : Number -> Number -> Number,
+	gcd = a -> b ->
+		let
+			absA = abs a,
+			absB = abs b,
+			rec = {
+				[x, 0] -> x,
+				[x, y] -> rec [y, mod y x]  -- mod y x = x mod y (builtin: mod a b = b mod a)
+			}
+		in
+			rec [absA, absB],
 
--- lcm a b: least common multiple of a and b
-lcm : Number -> Number -> Number,
-lcm = a -> b ->
-	if (or (eq a 0) (eq b 0))
-		0
-		(abs (mul (div (gcd a b) b) a)),
+	-- lcm a b: least common multiple of a and b
+	lcm : Number -> Number -> Number,
+	lcm = a -> b ->
+		if (or (eq a 0) (eq b 0))
+			0
+			(abs (mul (div (gcd a b) b) a)),
 
--- digitsBase b n: the digits of a non-negative integer n in base b, most
--- significant first
-digitsBase : Number -> Number -> List Number,
-digitsBase = b -> {
-	0 -> [0;],
-	n -> (n > iterate (div b) > takeWhile (gt 0) > map (mod b) > reverse)
-},
+	-- digitsBase b n: the digits of a non-negative integer n in base b, most
+	-- significant first
+	digitsBase : Number -> Number -> List Number,
+	digitsBase = b -> {
+		0 -> [0;],
+		n -> (n > iterate (div b) > takeWhile (gt 0) > map (mod b) > reverse)
+	},
 
--- digits n: list of the decimal digits of a non-negative integer n
-digits : Number -> List Number,
-digits = digitsBase 10,
+	-- digits n: list of the decimal digits of a non-negative integer n
+	digits : Number -> List Number,
+	digits = digitsBase 10,
 
--- fromDigitsBase b ds: the number whose digits in base b are ds, most
--- significant first; the inverse of digitsBase b. fromDigitsBase b [] is 0.
-fromDigitsBase : Number -> List Number -> Number,
-fromDigitsBase = b -> foldl (n -> d -> add d (mul b n)) 0,
+	-- fromDigitsBase b ds: the number whose digits in base b are ds, most
+	-- significant first; the inverse of digitsBase b. fromDigitsBase b [] is 0.
+	fromDigitsBase : Number -> List Number -> Number,
+	fromDigitsBase = b -> foldl (n -> d -> add d (mul b n)) 0,
 
--- fromDigits ds: the number whose decimal digits are ds; the inverse of digits
-fromDigits : List Number -> Number,
-fromDigits = fromDigitsBase 10,
+	-- fromDigits ds: the number whose decimal digits are ds; the inverse of digits
+	fromDigits : List Number -> Number,
+	fromDigits = fromDigitsBase 10,
 
--- factorial n: n! for a non-negative integer n; does not terminate otherwise
-factorial : Number -> Number,
-factorial = {
-	0 -> 1,
-	n -> mul n (factorial (pred n))
-},
+	-- factorial n: n! for a non-negative integer n; does not terminate otherwise
+	factorial : Number -> Number,
+	factorial = {
+		0 -> 1,
+		n -> mul n (factorial (pred n))
+	},
 
--- divMod d n: [div d n, mod d n], the quotient and remainder of n by d
--- (threshold first, like div and mod)
-divMod : Number -> Number -> [Number, Number],
-divMod = d -> n -> [div d n, mod d n],
+	-- divMod d n: [div d n, mod d n], the quotient and remainder of n by d
+	-- (threshold first, like div and mod)
+	divMod : Number -> Number -> [Number, Number],
+	divMod = d -> n -> [div d n, mod d n],
 
--- isqrt n: the largest integer whose square is at most n, for n >= 0; exact
--- where floor (sqrt n) can be off by one for large n
-isqrt : Number -> Number,
-isqrt = n ->
-	let
-		r = floor (sqrt n),
-		fix = r -> if (gt n (mul r r)) (fix (pred r))
-			< if (lte n (mul (succ r) (succ r))) (fix (succ r))
-			< r
-	in
-		if (lt 0 n) 0 (fix r)
+	-- isqrt n: the largest integer whose square is at most n, for n >= 0; exact
+	-- where floor (sqrt n) can be off by one for large n
+	isqrt : Number -> Number,
+	isqrt = n ->
+		let
+			r = floor (sqrt n),
+			fix = r -> if (gt n (mul r r)) (fix (pred r))
+				< if (lte n (mul (succ r) (succ r))) (fix (succ r))
+				< r
+		in
+			if (lt 0 n) 0 (fix r)
 
-internal
+where
 
--- exactLog b x: logBase b x, snapped to the nearest integer k when b^k is x
--- exactly (the division of two logarithms is often one ulp off)
-exactLog : Number -> Number -> Number,
-exactLog = b -> x ->
-	let l = logBase b x, k = round l in
-		if (eq x (pow k b)) k l
+	-- exactLog b x: logBase b x, snapped to the nearest integer k when b^k is x
+	-- exactly (the division of two logarithms is often one ulp off)
+	exactLog : Number -> Number -> Number,
+	exactLog = b -> x ->
+		let l = logBase b x, k = round l in
+			if (eq x (pow k b)) k l

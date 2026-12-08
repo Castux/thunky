@@ -11,95 +11,95 @@ import core, list, math, maybe, vec3 in
 
 module
 
-alias Mat3 = [Vec3, Vec3, Vec3],
+	alias Mat3 = [Vec3, Vec3, Vec3],
 
-identity : Mat3,
-identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+	identity : Mat3,
+	identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
 
-zero : Mat3,
-zero = [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+	zero : Mat3,
+	zero = [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
 
--- fromCols a b c: the matrix whose columns are a, b and c
-fromCols : Vec3 -> Vec3 -> Vec3 -> Mat3,
-fromCols = [a1, a2, a3] -> [b1, b2, b3] -> [c1, c2, c3] ->
-	eval [[a1, b1, c1], [a2, b2, c2], [a3, b3, c3]],
+	-- fromCols a b c: the matrix whose columns are a, b and c
+	fromCols : Vec3 -> Vec3 -> Vec3 -> Mat3,
+	fromCols = [a1, a2, a3] -> [b1, b2, b3] -> [c1, c2, c3] ->
+		eval [[a1, b1, c1], [a2, b2, c2], [a3, b3, c3]],
 
-transpose : Mat3 -> Mat3,
-transpose = [r1, r2, r3] -> fromCols r1 r2 r3,
+	transpose : Mat3 -> Mat3,
+	transpose = [r1, r2, r3] -> fromCols r1 r2 r3,
 
-add : Mat3 -> Mat3 -> Mat3,
-add = [r1, r2, r3] -> [s1, s2, s3] -> eval [vec3.add r1 s1, vec3.add r2 s2, vec3.add r3 s3],
+	add : Mat3 -> Mat3 -> Mat3,
+	add = [r1, r2, r3] -> [s1, s2, s3] -> eval [vec3.add r1 s1, vec3.add r2 s2, vec3.add r3 s3],
 
--- sub k m: m - k
-sub : Mat3 -> Mat3 -> Mat3,
-sub = [r1, r2, r3] -> [s1, s2, s3] -> eval [vec3.sub r1 s1, vec3.sub r2 s2, vec3.sub r3 s3],
+	-- sub k m: m - k
+	sub : Mat3 -> Mat3 -> Mat3,
+	sub = [r1, r2, r3] -> [s1, s2, s3] -> eval [vec3.sub r1 s1, vec3.sub r2 s2, vec3.sub r3 s3],
 
-negate : Mat3 -> Mat3,
-negate = [r1, r2, r3] -> eval [vec3.negate r1, vec3.negate r2, vec3.negate r3],
+	negate : Mat3 -> Mat3,
+	negate = [r1, r2, r3] -> eval [vec3.negate r1, vec3.negate r2, vec3.negate r3],
 
-scale : Number -> Mat3 -> Mat3,
-scale = k -> [r1, r2, r3] -> eval [vec3.scale k r1, vec3.scale k r2, vec3.scale k r3],
+	scale : Number -> Mat3 -> Mat3,
+	scale = k -> [r1, r2, r3] -> eval [vec3.scale k r1, vec3.scale k r2, vec3.scale k r3],
 
--- mulVec m v: m·v
-mulVec : Mat3 -> Vec3 -> Vec3,
-mulVec = [r1, r2, r3] -> v -> eval [vec3.dot r1 v, vec3.dot r2 v, vec3.dot r3 v],
+	-- mulVec m v: m·v
+	mulVec : Mat3 -> Vec3 -> Vec3,
+	mulVec = [r1, r2, r3] -> v -> eval [vec3.dot r1 v, vec3.dot r2 v, vec3.dot r3 v],
 
--- mul a b: the product a·b
-mul : Mat3 -> Mat3 -> Mat3,
-mul = [r1, r2, r3] -> b -> let
-	bt = transpose b,
-	row = r -> mulVec bt r      -- r·b, as bᵀ·r
-in
-	eval [row r1, row r2, row r3],
+	-- mul a b: the product a·b
+	mul : Mat3 -> Mat3 -> Mat3,
+	mul = [r1, r2, r3] -> b -> let
+		bt = transpose b,
+		row = r -> mulVec bt r      -- r·b, as bᵀ·r
+	in
+		eval [row r1, row r2, row r3],
 
--- pow e m: m^e for an integer e >= 0, by repeated squaring
-pow : Number -> Mat3 -> Mat3,
-pow = e -> m -> let
-	h = pow (div 2 e) m,
-	h2 = mul h h
-in
-	if (lte 0 e) identity < if (isEven e) h2 (mul m h2),
+	-- pow e m: m^e for an integer e >= 0, by repeated squaring
+	pow : Number -> Mat3 -> Mat3,
+	pow = e -> m -> let
+		h = pow (div 2 e) m,
+		h2 = mul h h
+	in
+		if (lte 0 e) identity < if (isEven e) h2 (mul m h2),
 
-det : Mat3 -> Number,
-det = [r1, r2, r3] -> vec3.dot r1 (vec3.cross r2 r3),
+	det : Mat3 -> Number,
+	det = [r1, r2, r3] -> vec3.dot r1 (vec3.cross r2 r3),
 
-trace : Mat3 -> Number,
-trace = [[a, _, _], [_, e, _], [_, _, i]] -> builtin.add a (builtin.add e i),
+	trace : Mat3 -> Number,
+	trace = [[a, _, _], [_, e, _], [_, _, i]] -> builtin.add a (builtin.add e i),
 
--- adjugate m: the transposed cofactor matrix, m·adjugate m = det m · identity
-adjugate : Mat3 -> Mat3,
-adjugate = [r1, r2, r3] -> fromCols (vec3.cross r2 r3) (vec3.cross r3 r1) (vec3.cross r1 r2),
+	-- adjugate m: the transposed cofactor matrix, m·adjugate m = det m · identity
+	adjugate : Mat3 -> Mat3,
+	adjugate = [r1, r2, r3] -> fromCols (vec3.cross r2 r3) (vec3.cross r3 r1) (vec3.cross r1 r2),
 
--- inverse m: Some m⁻¹, or None when det m is zero
-inverse : Mat3 -> Maybe Mat3,
-inverse = m -> let dt = det m in
-	when (neq 0 dt) (adjugate m > ([r1, r2, r3] -> eval [divBy dt r1, divBy dt r2, divBy dt r3])),
+	-- inverse m: Some m⁻¹, or None when det m is zero
+	inverse : Mat3 -> Maybe Mat3,
+	inverse = m -> let dt = det m in
+		when (neq 0 dt) (adjugate m > ([r1, r2, r3] -> eval [divBy dt r1, divBy dt r2, divBy dt r3])),
 
--- solve m v: Some x with m·x = v, or None when det m is zero. x is
--- adjugate m · v / det m, the same as Cramer's rule.
-solve : Mat3 -> Vec3 -> Maybe Vec3,
-solve = m -> v -> let dt = det m in
-	when (neq 0 dt) (divBy dt (mulVec (adjugate m) v)),
+	-- solve m v: Some x with m·x = v, or None when det m is zero. x is
+	-- adjugate m · v / det m, the same as Cramer's rule.
+	solve : Mat3 -> Vec3 -> Maybe Vec3,
+	solve = m -> v -> let dt = det m in
+		when (neq 0 dt) (divBy dt (mulVec (adjugate m) v)),
 
--- rotations: the 24 rotations of the cube, the signed permutation matrices
--- with determinant 1, starting with the identity. Their entries are exact
--- integers (no -0), so they can be compared, hashed and used as keys.
-rotations : List Mat3,
-rotations = let
-	x = [1, 0, 0],
-	y = [0, 1, 0],
-	z = [0, 0, 1],
-	orders = [[x, y, z]; [x, z, y]; [y, x, z]; [y, z, x]; [z, x, y]; [z, y, x]],
-	signed = [id; vec3.negate]
-in
-	orders
-	> flatMap ([a, b, c] -> signed > flatMap (f -> signed > flatMap (g -> signed > map (h ->
-		[f a, g b, h c]))))
-	> filter (m -> det m > eq 1)
+	-- rotations: the 24 rotations of the cube, the signed permutation matrices
+	-- with determinant 1, starting with the identity. Their entries are exact
+	-- integers (no -0), so they can be compared, hashed and used as keys.
+	rotations : List Mat3,
+	rotations = let
+		x = [1, 0, 0],
+		y = [0, 1, 0],
+		z = [0, 0, 1],
+		orders = [[x, y, z]; [x, z, y]; [y, x, z]; [y, z, x]; [z, x, y]; [z, y, x]],
+		signed = [id; vec3.negate]
+	in
+		orders
+		> flatMap ([a, b, c] -> signed > flatMap (f -> signed > flatMap (g -> signed > map (h ->
+			[f a, g b, h c]))))
+		> filter (m -> det m > eq 1)
 
-internal
+where
 
--- divBy d v: v / d, a true division per component (not a product with 1/d,
--- which can round an exact quotient)
-divBy : Number -> Vec3 -> Vec3,
-divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c]
+	-- divBy d v: v / d, a true division per component (not a product with 1/d,
+	-- which can round an exact quotient)
+	divBy : Number -> Vec3 -> Vec3,
+	divBy = d -> [a, b, c] -> eval [fdiv d a, fdiv d b, fdiv d c]

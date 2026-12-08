@@ -89,7 +89,7 @@ decides the class, everywhere:
 `_` alone is not a name: it is the wildcard in patterns and the hole in types.
 
 **Keywords** are reserved and are not names: `alias`, `as`, `import`, `in`,
-`internal`, `let`, `module`, `type`.
+`let`, `module`, `type`, `where`.
 
 **Numbers** are an optional `-` glued to the digits, then a decimal,
 hexadecimal or binary literal:
@@ -133,7 +133,7 @@ tokens of [§2](#2-lexical-elements).
 
 ```ebnf
 Program     := Imports? Expr
-Module      := Imports? 'module' DeclList? ( 'internal' DeclList? )?
+Module      := Imports? 'module' DeclList? ( 'where' DeclList? )?
 Imports     := 'import' Name ( ',' Name )* 'in'
 
 DeclList    := Decl ( ',' Decl )*
@@ -551,7 +551,7 @@ innermost named binding it is in, the location of its patterns and a reduction
 trace:
 
 ```text
-core/list.þ:45:12: head!: unhandled case: []
+core/list.þ:45:13: head!: unhandled case: []
 ```
 
 The `!` mark makes partiality visible in names:
@@ -611,10 +611,10 @@ its body. A **module** is a file holding an optional import clause, the keyword
 import math in
 module
 
-type Shape = Circle Number | Rect Number Number,
+  type Shape = Circle Number | Rect Number Number,
 
-area : Shape -> Number,
-area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h }
+  area : Shape -> Number,
+  area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h }
 ```
 
 The file run by `thunky` is a program; an imported file is a module named after
@@ -622,23 +622,24 @@ it. A module's declarations are in scope in the whole module.
 
 ### Internal declarations
 
-A module may end with an `internal` section: its declarations are visible only
-inside the module, and those after `module` are its **interface**, all an
-import sees.
+A module may end with a `where` section, its **internal declarations**:
+they are visible only inside the module, and those after `module` are its
+**interface**, all an import sees. By convention the declarations of both
+sections are indented one level.
 
 ```thunky-static
 module
 
-empty : Stack a,
-empty = wrap [],
+  empty : Stack a,
+  empty = wrap [],
 
-push : a -> Stack a -> Stack a,
-push = x -> { Stack l -> wrap (List x l) }
+  push : a -> Stack a -> Stack a,
+  push = x -> { Stack l -> wrap (List x l) }
 
-internal
+where
 
-type Stack a = Stack (List a),
-wrap = Stack
+  type Stack a = Stack (List a),
+  wrap = Stack
 ```
 
 The two sections are one scope: every declaration sees every other, and a name

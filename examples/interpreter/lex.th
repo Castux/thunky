@@ -15,119 +15,119 @@ import core, list, maybe, math, text in
 
 module
 
-type Lexeme =
-	LNumber Number
-	| LName String          -- a lowercase identifier: a value, a module, a type variable
-	| LUpper String         -- an uppercase identifier: a constructor or a type
-	| LString String
-	| LSymbol String
-	| LKeyword String
-	| LWildcard
-	| LEnd,
+	type Lexeme =
+		LNumber Number
+		| LName String          -- a lowercase identifier: a value, a module, a type variable
+		| LUpper String         -- an uppercase identifier: a constructor or a type
+		| LString String
+		| LSymbol String
+		| LKeyword String
+		| LWildcard
+		| LEnd,
 
-type Token = Token Lexeme Number,
+	type Token = Token Lexeme Number,
 
-lexemeOf : Token -> Lexeme,
-lexemeOf = { Token lexeme _ -> lexeme },
+	lexemeOf : Token -> Lexeme,
+	lexemeOf = { Token lexeme _ -> lexeme },
 
-offsetOf : Token -> Number,
-offsetOf = { Token _ offset -> offset },
+	offsetOf : Token -> Number,
+	offsetOf = { Token _ offset -> offset },
 
-keywords : List String,
-keywords = ["let"; "in"; "module"; "import"; "type"; "alias"; "as"],
+	keywords : List String,
+	keywords = ["let"; "in"; "module"; "import"; "type"; "alias"; "as"],
 
--- The multi-character symbols come first: the language matches them before
--- their prefixes, so `->` is never a `-` followed by a `>`.
-symbols : List String,
-symbols = ["->"; "<*"; "*>"; "{!"; ">"; "<"; "."; "="; ","; ";"; ":"; "|";
-	"("; ")"; "{"; "}"; "["; "]"],
+	-- The multi-character symbols come first: the language matches them before
+	-- their prefixes, so `->` is never a `-` followed by a `>`.
+	symbols : List String,
+	symbols = ["->"; "<*"; "*>"; "{!"; ">"; "<"; "."; "="; ","; ";"; ":"; "|";
+		"("; ")"; "{"; "}"; "["; "]"],
 
-isIdentifierStart : Number -> Bool,
-isIdentifierStart = fork or isAlpha (eq (char '_')),
-isIdentifierPart : Number -> Bool,
-isIdentifierPart  = fork or isAlphaNum (eq (char '_')),
+	isIdentifierStart : Number -> Bool,
+	isIdentifierStart = fork or isAlpha (eq (char '_')),
+	isIdentifierPart : Number -> Bool,
+	isIdentifierPart  = fork or isAlphaNum (eq (char '_')),
 
--- tokens origin source: the token list, ending with an LEnd. `offset` counts
--- code points from the origin, so it survives the recursion without a second
--- pass.
-tokens : Number -> String -> List Token,
-tokens = origin -> source -> scan source origin,
+	-- tokens origin source: the token list, ending with an LEnd. `offset` counts
+	-- code points from the origin, so it survives the recursion without a second
+	-- pass.
+	tokens : Number -> String -> List Token,
+	tokens = origin -> source -> scan source origin,
 
-scan : String -> Number -> List Token,
-scan = rest -> offset -> rest > {
-	Empty -> [Token LEnd offset],
-	List c more ->
-		if (isSpace c)                       (scan more (succ offset))
-		< if (hasPrefix "--" rest)          (let dropped = takeWhile (neq lf) rest in
-			scan (drop (length dropped) rest) (add offset (length dropped)))
-		< if (isDigit c)                     (scanNumber rest offset)
-		< if (isIdentifierStart c)           (scanWord rest offset)
-		< if (or (eq c dquote) (eq c quote)) (scanString rest offset)
-		< scanSymbol rest offset
-},
-
-scanNumber : String -> Number -> List Token,
-scanNumber = rest -> offset ->
-	let
-		whole    = takeWhile isDigit rest,
-		afterWhole = drop (length whole) rest,
-		-- A dot only continues the number when a digit follows it.
-		fraction = afterWhole > {
-			List d more -> if (and (eq d (char '.')) (isDigit (headOr 0 more)))
-				(List d (takeWhile isDigit more))
-				"",
-			Empty -> ""
-		},
-		digits = prepend whole fraction
-	in
-		List (Token (LNumber (text.parseNumber digits > valueOr 0)) offset)
-			(scan (drop (length digits) rest) (add offset (length digits))),
-
-scanWord : String -> Number -> List Token,
-scanWord = rest -> offset ->
-	let
-		bare = takeWhile isIdentifierPart rest,
-		-- A lowercase name may end in `!`, the mark of a partial function.
-		marked = and (hasPrefix "!" (drop (length bare) rest))
-			(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (has bare keywords)))),
-		word = if marked (append "!" bare) bare,
-		lexeme = if (has word keywords) (LKeyword word)
-			< if (equal word "_")            LWildcard
-			< if (isUpper (headOr 0 word))    (LUpper word)
-			< LName word
-	in
-		List (Token lexeme offset) (scan (drop (length word) rest) (add offset (length word))),
-
--- A string runs to the next occurrence of its own quote character; the language
--- has no escapes, so there is nothing to skip over.
-scanString : String -> Number -> List Token,
-scanString = rest -> offset ->
-	let
-		quoteChar = headOr 0 rest,
-		body      = takeWhile (neq quoteChar) (drop 1 rest),
-		consumed  = add 2 (length body)
-	in
-		List (Token (LString body) offset)
-			(scan (drop consumed rest) (add offset consumed)),
-
--- A character that starts no symbol becomes a one-character symbol of its own,
--- which no rule of the parser accepts: the error is reported there, with the
--- rest of the parse's context.
-scanSymbol : String -> Number -> List Token,
-scanSymbol = rest -> offset ->
-	symbols > find (s -> hasPrefix s rest) > {
-		Some symbol -> List (Token (LSymbol symbol) offset)
-			(scan (drop (length symbol) rest) (add offset (length symbol))),
-		None -> List (Token (LSymbol (take 1 rest)) offset) (scan (drop 1 rest) (succ offset))
+	scan : String -> Number -> List Token,
+	scan = rest -> offset -> rest > {
+		Empty -> [Token LEnd offset],
+		List c more ->
+			if (isSpace c)                       (scan more (succ offset))
+			< if (hasPrefix "--" rest)          (let dropped = takeWhile (neq lf) rest in
+				scan (drop (length dropped) rest) (add offset (length dropped)))
+			< if (isDigit c)                     (scanNumber rest offset)
+			< if (isIdentifierStart c)           (scanWord rest offset)
+			< if (or (eq c dquote) (eq c quote)) (scanString rest offset)
+			< scanSymbol rest offset
 	},
 
--- lineColumn source offset: the 1-based line and column of an offset counted
--- from the start of the source, computed only when a message needs it.
-lineColumn : String -> Number -> [Number, Number],
-lineColumn = source -> offset ->
-	let
-		before = take offset source,
-		line   = succ (count (eq lf) before),
-		column = succ (length (takeWhile (neq lf) (reverse before)))
-	in
-		[line, column]
+	scanNumber : String -> Number -> List Token,
+	scanNumber = rest -> offset ->
+		let
+			whole    = takeWhile isDigit rest,
+			afterWhole = drop (length whole) rest,
+			-- A dot only continues the number when a digit follows it.
+			fraction = afterWhole > {
+				List d more -> if (and (eq d (char '.')) (isDigit (headOr 0 more)))
+					(List d (takeWhile isDigit more))
+					"",
+				Empty -> ""
+			},
+			digits = prepend whole fraction
+		in
+			List (Token (LNumber (text.parseNumber digits > valueOr 0)) offset)
+				(scan (drop (length digits) rest) (add offset (length digits))),
+
+	scanWord : String -> Number -> List Token,
+	scanWord = rest -> offset ->
+		let
+			bare = takeWhile isIdentifierPart rest,
+			-- A lowercase name may end in `!`, the mark of a partial function.
+			marked = and (hasPrefix "!" (drop (length bare) rest))
+				(not (or (isUpper (headOr 0 bare)) (or (equal bare "_") (has bare keywords)))),
+			word = if marked (append "!" bare) bare,
+			lexeme = if (has word keywords) (LKeyword word)
+				< if (equal word "_")            LWildcard
+				< if (isUpper (headOr 0 word))    (LUpper word)
+				< LName word
+		in
+			List (Token lexeme offset) (scan (drop (length word) rest) (add offset (length word))),
+
+	-- A string runs to the next occurrence of its own quote character; the language
+	-- has no escapes, so there is nothing to skip over.
+	scanString : String -> Number -> List Token,
+	scanString = rest -> offset ->
+		let
+			quoteChar = headOr 0 rest,
+			body      = takeWhile (neq quoteChar) (drop 1 rest),
+			consumed  = add 2 (length body)
+		in
+			List (Token (LString body) offset)
+				(scan (drop consumed rest) (add offset consumed)),
+
+	-- A character that starts no symbol becomes a one-character symbol of its own,
+	-- which no rule of the parser accepts: the error is reported there, with the
+	-- rest of the parse's context.
+	scanSymbol : String -> Number -> List Token,
+	scanSymbol = rest -> offset ->
+		symbols > find (s -> hasPrefix s rest) > {
+			Some symbol -> List (Token (LSymbol symbol) offset)
+				(scan (drop (length symbol) rest) (add offset (length symbol))),
+			None -> List (Token (LSymbol (take 1 rest)) offset) (scan (drop 1 rest) (succ offset))
+		},
+
+	-- lineColumn source offset: the 1-based line and column of an offset counted
+	-- from the start of the source, computed only when a message needs it.
+	lineColumn : String -> Number -> [Number, Number],
+	lineColumn = source -> offset ->
+		let
+			before = take offset source,
+			line   = succ (count (eq lf) before),
+			column = succ (length (takeWhile (neq lf) (reverse before)))
+		in
+			[line, column]

@@ -15,126 +15,126 @@ import core, list, math, hashmap, parse in
 
 module
 
-type Value =
-	VNumber Number
-	| VTuple (List Value)                         -- two fields or more
-	| VEmpty                                      -- list.Empty
-	| VCons Value Value                           -- builtin.List
-	| VData Constructor (List Value)              -- any other constructor, with all its fields
-	| VClosure (List [Pattern, Expr]) Env
-	| VPrimitive Primitive Number (List Value)    -- its arity, and the arguments so far
-	| VConstructor Constructor (List Value)       -- a constructor still short of fields
-	| VListCell (List Value),                     -- builtin.List, still short of fields
+	type Value =
+		VNumber Number
+		| VTuple (List Value)                         -- two fields or more
+		| VEmpty                                      -- list.Empty
+		| VCons Value Value                           -- builtin.List
+		| VData Constructor (List Value)              -- any other constructor, with all its fields
+		| VClosure (List [Pattern, Expr]) Env
+		| VPrimitive Primitive Number (List Value)    -- its arity, and the arguments so far
+		| VConstructor Constructor (List Value)       -- a constructor still short of fields
+		| VListCell (List Value),                     -- builtin.List, still short of fields
 
--- The builtins the evaluator implements, one constructor each.
-type Primitive = Add | Sub | Mul | Div | Fdiv | Mod | Fmod | Pow | Sqrt
-	| Eq | Lt | Lte | Gte | Gt | Neq | Equal | Seq | Eval | Peek | Show
-	| Write | Bwrite | ToString | Hash | Unreachable,
+	-- The builtins the evaluator implements, one constructor each.
+	type Primitive = Add | Sub | Mul | Div | Fdiv | Mod | Fmod | Pow | Sqrt
+		| Eq | Lt | Lte | Gte | Gt | Neq | Equal | Seq | Eval | Peek | Show
+		| Write | Bwrite | ToString | Hash | Unreachable,
 
--- An environment: a short list of the names bound by patterns, most recent
--- first, in front of a table of everything else. Values in it may be
--- unevaluated, which is the whole point: binding is not evaluation.
-type Env = Env (List [String, Value]) (hashmap.HashMap String Value),
+	-- An environment: a short list of the names bound by patterns, most recent
+	-- first, in front of a table of everything else. Values in it may be
+	-- unevaluated, which is the whole point: binding is not evaluation.
+	type Env = Env (List [String, Value]) (hashmap.HashMap String Value),
 
--- number n: the value of a computed number. The number is forced as soon as the
--- value is, so a VNumber in weak head normal form holds a number and not a
--- suspended computation of one — which is what weak head normal form means for
--- a number in the object language, and what `seq` relies on.
-number : Number -> Value,
-number = n -> seq n (VNumber n),
+	-- number n: the value of a computed number. The number is forced as soon as the
+	-- value is, so a VNumber in weak head normal form holds a number and not a
+	-- suspended computation of one — which is what weak head normal form means for
+	-- a number in the object language, and what `seq` relies on.
+	number : Number -> Value,
+	number = n -> seq n (VNumber n),
 
--- falseConstructor, trueConstructor: builtin.Bool's constructors. Every other
--- constructor's identity is the offset where it is declared, never negative,
--- so these two cannot be confused with one.
-falseConstructor : Constructor,
-falseConstructor = Constructor "False" 0 (negate 1),
-trueConstructor : Constructor,
-trueConstructor = Constructor "True" 0 (negate 2),
+	-- falseConstructor, trueConstructor: builtin.Bool's constructors. Every other
+	-- constructor's identity is the offset where it is declared, never negative,
+	-- so these two cannot be confused with one.
+	falseConstructor : Constructor,
+	falseConstructor = Constructor "False" 0 (negate 1),
+	trueConstructor : Constructor,
+	trueConstructor = Constructor "True" 0 (negate 2),
 
--- truth: a host Bool as the object language's.
-truth : Bool -> Value,
-truth = b -> VData (if b trueConstructor falseConstructor) [],
+	-- truth: a host Bool as the object language's.
+	truth : Bool -> Value,
+	truth = b -> VData (if b trueConstructor falseConstructor) [],
 
--- fromText: a list of code points as a list value, which is what a string is.
-fromText : String -> Value,
-fromText = foldr (c -> rest -> VCons (VNumber c) rest) VEmpty,
+	-- fromText: a list of code points as a list value, which is what a string is.
+	fromText : String -> Value,
+	fromText = foldr (c -> rest -> VCons (VNumber c) rest) VEmpty,
 
--- listItems: the elements of a list value, in order.
-listItems : Value -> List Value,
-listItems = {
-	VCons h t -> List h (listItems t),
-	_ -> []
-},
+	-- listItems: the elements of a list value, in order.
+	listItems : Value -> List Value,
+	listItems = {
+		VCons h t -> List h (listItems t),
+		_ -> []
+	},
 
--- --- rendering ------------------------------------------------------------
---
--- This has to agree with the compiler's own output exactly, since that is what
--- the conformance cases record. Numbers go through the host's `string`, which
--- is the same renderer the compiler uses, so 1e+21 and 0.3333333333333333 come
--- out right without any formatting code here.
---
--- `show` renders everything; `peek` stops at a depth of 50 and a width of 100
--- list elements, with an ellipsis for what it leaves out.
+	-- --- rendering ------------------------------------------------------------
+	--
+	-- This has to agree with the compiler's own output exactly, since that is what
+	-- the conformance cases record. Numbers go through the host's `string`, which
+	-- is the same renderer the compiler uses, so 1e+21 and 0.3333333333333333 come
+	-- out right without any formatting code here.
+	--
+	-- `show` renders everything; `peek` stops at a depth of 50 and a width of 100
+	-- list elements, with an ellipsis for what it leaves out.
 
-renderFull : Value -> String,
-renderFull = renderWithin (fdiv 0 1) (fdiv 0 1) 0,
+	renderFull : Value -> String,
+	renderFull = renderWithin (fdiv 0 1) (fdiv 0 1) 0,
 
-renderPeek : Value -> String,
-renderPeek = renderWithin 50 100 0,
+	renderPeek : Value -> String,
+	renderPeek = renderWithin 50 100 0,
 
-renderWithin : Number -> Number -> Number -> Value -> String,
-renderWithin = maxDepth -> maxWidth -> depth -> item ->
-	let inner = renderWithin maxDepth maxWidth (succ depth) in
-		if (gt maxDepth depth) "…" (item > {
-			VNumber n -> string n,
-			VTuple items -> flatten ["["; items > map inner > join ", "; "]"],
-			VEmpty -> "[]",
-			VCons _ _ -> listSpine maxWidth item > ([heads, cut] ->
-				flatten ["["; heads > map inner > join "; "; if cut "; …" ""; "]"]),
-			VData constructor fields -> flatten [nameOf constructor;
-				fields > flatMap (field -> prepend " "
-					(if (and (lte maxDepth (succ depth)) (compound field))
-						(flatten ["("; inner field; ")"])
-						(inner field)))],
-			_ -> "<function>"
-		}),
+	renderWithin : Number -> Number -> Number -> Value -> String,
+	renderWithin = maxDepth -> maxWidth -> depth -> item ->
+		let inner = renderWithin maxDepth maxWidth (succ depth) in
+			if (gt maxDepth depth) "…" (item > {
+				VNumber n -> string n,
+				VTuple items -> flatten ["["; items > map inner > join ", "; "]"],
+				VEmpty -> "[]",
+				VCons _ _ -> listSpine maxWidth item > ([heads, cut] ->
+					flatten ["["; heads > map inner > join "; "; if cut "; …" ""; "]"]),
+				VData constructor fields -> flatten [nameOf constructor;
+					fields > flatMap (field -> prepend " "
+						(if (and (lte maxDepth (succ depth)) (compound field))
+							(flatten ["("; inner field; ")"])
+							(inner field)))],
+				_ -> "<function>"
+			}),
 
--- listSpine width list: at most `width` elements, and whether there were more
--- to show. Like the compiler, a list of exactly `width` elements counts as cut.
-listSpine : Number -> Value -> [List Value, Bool],
-listSpine = room -> {
-	VCons h t -> if (lte 1 room) [[h], True]
-		(listSpine (sub 1 room) t > ([heads, cut] -> [List h heads, cut])),
-	_ -> [[], False]
-},
+	-- listSpine width list: at most `width` elements, and whether there were more
+	-- to show. Like the compiler, a list of exactly `width` elements counts as cut.
+	listSpine : Number -> Value -> [List Value, Bool],
+	listSpine = room -> {
+		VCons h t -> if (lte 1 room) [[h], True]
+			(listSpine (sub 1 room) t > ([heads, cut] -> [List h heads, cut])),
+		_ -> [[], False]
+	},
 
--- A field is parenthesised when it is a constructor with fields of its own, or
--- a negative number: `Some (Some 1)`, `Some (-2)`.
-compound : Value -> Bool,
-compound = {
-	VData _ fields -> not (isEmpty fields),
-	VNumber n -> lt 0 n,
-	_ -> False
-},
+	-- A field is parenthesised when it is a constructor with fields of its own, or
+	-- a negative number: `Some (Some 1)`, `Some (-2)`.
+	compound : Value -> Bool,
+	compound = {
+		VData _ fields -> not (isEmpty fields),
+		VNumber n -> lt 0 n,
+		_ -> False
+	},
 
-nameOf : Constructor -> String,
-nameOf = { Constructor name _ _ -> name },
+	nameOf : Constructor -> String,
+	nameOf = { Constructor name _ _ -> name },
 
--- --- structure ------------------------------------------------------------
+	-- --- structure ------------------------------------------------------------
 
--- deepEqual: structural equality, forcing as it goes, like the builtin. A
--- constructor is equal only to itself, told by its identity; functions are
--- never equal, where natively a function is equal to itself.
-deepEqual : Value -> Value -> Bool,
-deepEqual = a -> b -> [a, b] > {
-	[VNumber x, VNumber y] -> eq x y,
-	[VTuple xs, VTuple ys] -> allEqual xs ys,
-	[VEmpty, VEmpty] -> True,
-	[VCons x xs, VCons y ys] -> and (deepEqual x y) (deepEqual xs ys),
-	[VData (Constructor _ _ i) xs, VData (Constructor _ _ j) ys] ->
-		and (eq i j) (allEqual xs ys),
-	_ -> False
-},
+	-- deepEqual: structural equality, forcing as it goes, like the builtin. A
+	-- constructor is equal only to itself, told by its identity; functions are
+	-- never equal, where natively a function is equal to itself.
+	deepEqual : Value -> Value -> Bool,
+	deepEqual = a -> b -> [a, b] > {
+		[VNumber x, VNumber y] -> eq x y,
+		[VTuple xs, VTuple ys] -> allEqual xs ys,
+		[VEmpty, VEmpty] -> True,
+		[VCons x xs, VCons y ys] -> and (deepEqual x y) (deepEqual xs ys),
+		[VData (Constructor _ _ i) xs, VData (Constructor _ _ j) ys] ->
+			and (eq i j) (allEqual xs ys),
+		_ -> False
+	},
 
-allEqual : List Value -> List Value -> Bool,
-allEqual = xs -> ys -> and (eq (length xs) (length ys)) (all id (zipWith deepEqual xs ys))
+	allEqual : List Value -> List Value -> Bool,
+	allEqual = xs -> ys -> and (eq (length xs) (length ys)) (all id (zipWith deepEqual xs ys))

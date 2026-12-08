@@ -9,63 +9,63 @@
 
 module
 
--- Bool is the result type of every comparison. Its constructors are False and
--- True, in that order.
-type Bool = False | True,
+	-- Bool is the result type of every comparison. Its constructors are False and
+	-- True, in that order.
+	type Bool = False | True,
 
--- A List a is Empty, or List h t: an element h followed by a list t. List and
--- string literals are sugar for these constructors, wherever they are written:
--- [] is Empty, [a; b] is List a (List b Empty).
-type List a = Empty | List a (List a),
+	-- A List a is Empty, or List h t: an element h followed by a list t. List and
+	-- string literals are sugar for these constructors, wherever they are written:
+	-- [] is Empty, [a; b] is List a (List b Empty).
+	type List a = Empty | List a (List a),
 
--- A String is a list of code points.
-alias String = List Number,
+	-- A String is a list of code points.
+	alias String = List Number,
 
--- Arithmetic. The first argument is the right-hand operand: sub 1 x = x - 1.
-add : Number -> Number -> Number,  -- a + b
-sub : Number -> Number -> Number,  -- sub a b = b - a
-mul : Number -> Number -> Number,  -- a * b
-div : Number -> Number -> Number,  -- div a b = b / a, truncating; a = 0 is a run-time error
-fdiv : Number -> Number -> Number, -- fdiv a b = b / a, real
-mod : Number -> Number -> Number,  -- mod a b = b mod a, integer; a = 0 is a run-time error
-fmod : Number -> Number -> Number, -- fmod a b = b mod a, real
-pow : Number -> Number -> Number,  -- pow a b = b ^ a
-sqrt : Number -> Number,
-exp : Number -> Number,            -- e ^ a
-log : Number -> Number,            -- natural logarithm; NaN below 0, -infinity at 0
-sin : Number -> Number,            -- radians
-cos : Number -> Number,
-atan2 : Number -> Number -> Number, -- atan2 y x: the angle of the point (x, y), in (-pi, pi]
+	-- Arithmetic. The first argument is the right-hand operand: sub 1 x = x - 1.
+	add : Number -> Number -> Number,  -- a + b
+	sub : Number -> Number -> Number,  -- sub a b = b - a
+	mul : Number -> Number -> Number,  -- a * b
+	div : Number -> Number -> Number,  -- div a b = b / a, truncating; a = 0 is a run-time error
+	fdiv : Number -> Number -> Number, -- fdiv a b = b / a, real
+	mod : Number -> Number -> Number,  -- mod a b = b mod a, integer; a = 0 is a run-time error
+	fmod : Number -> Number -> Number, -- fmod a b = b mod a, real
+	pow : Number -> Number -> Number,  -- pow a b = b ^ a
+	sqrt : Number -> Number,
+	exp : Number -> Number,            -- e ^ a
+	log : Number -> Number,            -- natural logarithm; NaN below 0, -infinity at 0
+	sin : Number -> Number,            -- radians
+	cos : Number -> Number,
+	atan2 : Number -> Number -> Number, -- atan2 y x: the angle of the point (x, y), in (-pi, pi]
 
--- Comparisons, threshold first: lt 0 x = x < 0.
-eq : Number -> Number -> Bool,
-neq : Number -> Number -> Bool,
-lt : Number -> Number -> Bool,
-lte : Number -> Number -> Bool,
-gte : Number -> Number -> Bool,
-gt : Number -> Number -> Bool,
+	-- Comparisons, threshold first: lt 0 x = x < 0.
+	eq : Number -> Number -> Bool,
+	neq : Number -> Number -> Bool,
+	lt : Number -> Number -> Bool,
+	lte : Number -> Number -> Bool,
+	gte : Number -> Number -> Bool,
+	gt : Number -> Number -> Bool,
 
--- Structural builtins: they inspect the erased run-time structure of a value
--- that their type says they cannot know (by its type alone, string : a ->
--- String would have to be constant). This is sound, since none of them returns
--- a value of type a it was not given; it only means the free theorems do not
--- hold for code that calls them.
-equal : a -> a -> Bool,  -- structural equality
-hash : a -> Number,      -- equal values have equal hashes; an integer in [0, 2^53)
-string : a -> String,    -- the text show would print
-eval : a -> a,           -- forces its argument to full normal form
-peek : a -> a,           -- prints its argument (bounded), returns it
-show : a -> a,           -- prints its argument, returns it
+	-- Structural builtins: they inspect the erased run-time structure of a value
+	-- that their type says they cannot know (by its type alone, string : a ->
+	-- String would have to be constant). This is sound, since none of them returns
+	-- a value of type a it was not given; it only means the free theorems do not
+	-- hold for code that calls them.
+	equal : a -> a -> Bool,  -- structural equality
+	hash : a -> Number,      -- equal values have equal hashes; an integer in [0, 2^53)
+	string : a -> String,    -- the text show would print
+	eval : a -> a,           -- forces its argument to full normal form
+	peek : a -> a,           -- prints its argument (bounded), returns it
+	show : a -> a,           -- prints its argument, returns it
 
--- Evaluation order, output, input, failure.
-seq : a -> b -> b,       -- forces a to weak head normal form, returns b
-write : String -> String,             -- prints a string as text, returns it
-bwrite : List Number -> List Number,  -- prints a list of bytes (0-255), returns it
-stdin : String,                       -- standard input, decoded as UTF-8
-bstdin : List Number,                 -- standard input, as bytes
-unreachable : String -> a,            -- stops the program with a message, its location
-                                      -- and a trace: a case the author knows cannot
-                                      -- happen; it does not make its caller partial
-abort : String -> a                   -- a handled stop: prints only the message and
-                                      -- exits with status 1; it does not make its
-                                      -- caller partial either
+	-- Evaluation order, output, input, failure.
+	seq : a -> b -> b,       -- forces a to weak head normal form, returns b
+	write : String -> String,             -- prints a string as text, returns it
+	bwrite : List Number -> List Number,  -- prints a list of bytes (0-255), returns it
+	stdin : String,                       -- standard input, decoded as UTF-8
+	bstdin : List Number,                 -- standard input, as bytes
+	unreachable : String -> a,            -- stops the program with a message, its location
+	                                      -- and a trace: a case the author knows cannot
+	                                      -- happen; it does not make its caller partial
+	abort : String -> a                   -- a handled stop: prints only the message and
+	                                      -- exits with status 1; it does not make its
+	                                      -- caller partial either

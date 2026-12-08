@@ -546,8 +546,8 @@ func TestCompletion(t *testing.T) {
 
 	// In a module: its interface and its internal section.
 	mod := filepath.Join(dir, "mod.þ")
-	c.open(mod, "module\nfoo = bar\ninternal\nbar = 2\n")
-	c.change(mod, "module\nfoo = ba\ninternal\nbar = 2\n")
+	c.open(mod, "module\nfoo = bar\nwhere\nbar = 2\n")
+	c.change(mod, "module\nfoo = ba\nwhere\nbar = 2\n")
 	var modItems []CompletionItem
 	c.request("textDocument/completion", at(mod, 1, 8), &modItems)
 	found := map[string]string{}
@@ -725,7 +725,7 @@ func TestSymbols(t *testing.T) {
 	prog := filepath.Join(dir, "prog.þ")
 	write(t, prog, "import shapes in\nlet\n  main = shapes.area (shapes.Circle 1),\n  helper = let inner = 2 in inner\nin show main\n")
 	c := start(t, dir)
-	c.open(mod, "module\ntype Shape = Circle Number | Square Number,\n-- the area\narea : Shape -> Number,\narea = {\n  Circle r -> mul r r,\n  Square s -> let sq = mul s s in sq\n}\ninternal\nhidden = 1\n")
+	c.open(mod, "module\ntype Shape = Circle Number | Square Number,\n-- the area\narea : Shape -> Number,\narea = {\n  Circle r -> mul r r,\n  Square s -> let sq = mul s s in sq\n}\nwhere\nhidden = 1\n")
 
 	var syms []DocumentSymbol
 	c.request("textDocument/documentSymbol", map[string]any{"textDocument": map[string]any{"uri": pathToURI(mod)}}, &syms)

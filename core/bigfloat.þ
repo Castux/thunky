@@ -13,194 +13,194 @@ import core, list, maybe, math, text, bigint in
 
 module
 
--- BigFloat mantissa exponent precision means mantissa * 2^exponent, with the
--- mantissa held to `precision` significand bits.
+	-- BigFloat mantissa exponent precision means mantissa * 2^exponent, with the
+	-- mantissa held to `precision` significand bits.
 
-mantissa : BigFloat -> BigInt,
-mantissa  = { BigFloat m _ _ -> m },
-exponent : BigFloat -> Number,
-exponent  = { BigFloat _ e _ -> e },
-precision : BigFloat -> Number,
-precision = { BigFloat _ _ p -> p },
+	mantissa : BigFloat -> BigInt,
+	mantissa  = { BigFloat m _ _ -> m },
+	exponent : BigFloat -> Number,
+	exponent  = { BigFloat _ e _ -> e },
+	precision : BigFloat -> Number,
+	precision = { BigFloat _ _ p -> p },
 
-fromBigInt : Number -> BigInt -> BigFloat,
-fromBigInt = precision -> n -> round (BigFloat n 0 precision),
+	fromBigInt : Number -> BigInt -> BigFloat,
+	fromBigInt = precision -> n -> round (BigFloat n 0 precision),
 
--- fromNumber: a plain number keeps its fraction. Doubling is exact in
--- binary, so scaling up until the value is integral loses nothing, and the
--- count of doublings is the exponent. A float64 carries at most 52 fractional
--- bits, so this terminates well before the mantissa could overflow.
-fromNumber : Number -> Number -> BigFloat,
-fromNumber = precision -> n ->
-	let rec = value -> exponent -> if (isInteger value)
-		(round (BigFloat (bigint.fromNumber value) exponent precision))
-		(rec (builtin.mul 2 value) (pred exponent))
-	in
-		rec n 0,
-
--- withPrecision: the same value carried at a different precision.
-withPrecision : Number -> BigFloat -> BigFloat,
-withPrecision = precision -> BigFloat m e _ -> round (BigFloat m e precision),
-
-add : BigFloat -> BigFloat -> BigFloat,
-add = a -> b -> align a b > ([ma, mb, e] ->
-	round (BigFloat (bigint.add ma mb) e (max (precision a) (precision b)))),
-
--- sub k x: x - k, and div d x: x / d, ordered like their integer
--- counterparts and like the builtins.
-sub : BigFloat -> BigFloat -> BigFloat,
-sub = k -> x -> add x (negate k),
-
-negate : BigFloat -> BigFloat,
-negate = BigFloat m e p -> BigFloat (bigint.negate m) e p,
-
-mul : BigFloat -> BigFloat -> BigFloat,
-mul = a -> b -> round (BigFloat
-	(bigint.mul (mantissa a) (mantissa b))
-	(builtin.add (exponent a) (exponent b))
-	(max (precision a) (precision b))),
-
--- div: shift the numerator up by enough bits that the quotient lands with
--- the requested precision, then divide the mantissas.
-div : BigFloat -> BigFloat -> BigFloat,
-div = d -> a ->
-	let
-		b     = d,
-		p     = max (precision a) (precision b),
-		shift = builtin.add p (builtin.add 2 (builtin.sub (bigint.bitLength (mantissa a))
-			(bigint.bitLength (mantissa b)))),
-		lifted = bigint.mul (mantissa a) (bigint.pow (max 0 shift) (bigint.fromNumber 2))
-	in
-		round (BigFloat
-			(first (bigint.divMod (mantissa b) lifted))
-			(builtin.sub (max 0 shift) (builtin.sub (exponent b) (exponent a)))
-			p),
-
--- abs x: the absolute value
-abs : BigFloat -> BigFloat,
-abs = BigFloat m e p -> BigFloat (bigint.abs m) e p,
-
--- pow k x: x^k for an integer k, by squaring; a negative k divides
-pow : Number -> BigFloat -> BigFloat,
-pow = k -> x ->
-	let
-		one = fromNumber (precision x) 1,
-		up = n -> if (eq n 0) one (
-			let h = up (builtin.div 2 n), sq = mul h h in
-				if (isEven n) sq (mul sq x))
-	in
-		if (builtin.lt 0 k) (div (up (math.negate k)) one) (up k),
-
--- toNumber x: the nearest plain number (infinite past its range)
-toNumber : BigFloat -> Number,
-toNumber = BigFloat m e _ -> builtin.mul (bigint.toNumber m) (builtin.pow e 2),
-
--- parse p s: the decimal number written in s, read as text.parseNumber reads
--- it (an optional sign, digits, an optional fraction and exponent), at
--- precision p; None if s is not one
-parse : Number -> String -> Maybe BigFloat,
-parse = p -> s ->
-	let
-		isE = c -> or (eq c (char 'e')) (eq c (char 'E')),
-		signed = { List 45 rest -> [math.negate 1, rest], List 43 rest -> [1, rest], other -> [1, other] },
-		digitsOnly = ds -> and (isEmpty ds > not) (all isDigit ds),
-		ten = bigint.fromNumber 10
-	in
-		signed s > ([sign, body] -> span (c -> not (isE c)) body > ([mant, exp] ->
-		span (neq (char '.')) mant > ([whole, dotFrac] ->
-		let
-			frac = drop 1 dotFrac,
-			fracOk = or (isEmpty dotFrac) (digitsOnly frac),
-			expValue = exp > { Empty -> Some 0, List _ e -> text.parseNumber e }
+	-- fromNumber: a plain number keeps its fraction. Doubling is exact in
+	-- binary, so scaling up until the value is integral loses nothing, and the
+	-- count of doublings is the exponent. A float64 carries at most 52 fractional
+	-- bits, so this terminates well before the mantissa could overflow.
+	fromNumber : Number -> Number -> BigFloat,
+	fromNumber = precision -> n ->
+		let rec = value -> exponent -> if (isInteger value)
+			(round (BigFloat (bigint.fromNumber value) exponent precision))
+			(rec (builtin.mul 2 value) (pred exponent))
 		in
-			if (and (digitsOnly whole) fracOk) expValue None > maybe.andThen (e ->
-				if (isInteger e)
-					(let
-						k = builtin.sub (length frac) e,
-						m = fromBigInt p (bigint.fromDigits (map digitValue (prepend whole frac))),
-						scaled = if (builtin.lt 0 k)
-							(div (fromBigInt p (bigint.pow (math.negate k) ten)) m)
-							(mul m (fromBigInt p (bigint.pow k ten)))
-					in
-						Some (if (eq sign 1) scaled (negate scaled)))
-					None)))),
+			rec n 0,
 
-isZero : BigFloat -> Bool,
-isZero = BigFloat m _ _ -> bigint.isZero m,
+	-- withPrecision: the same value carried at a different precision.
+	withPrecision : Number -> BigFloat -> BigFloat,
+	withPrecision = precision -> BigFloat m e _ -> round (BigFloat m e precision),
 
--- The same threshold-first predicates for floats.
-lt : BigFloat -> BigFloat -> Bool,
-lt  = threshold -> value -> eq -1 (order value threshold),
-lte : BigFloat -> BigFloat -> Bool,
-lte = threshold -> value -> neq 1 (order value threshold),
-gt : BigFloat -> BigFloat -> Bool,
-gt  = threshold -> value -> eq 1 (order value threshold),
-gte : BigFloat -> BigFloat -> Bool,
-gte = threshold -> value -> neq -1 (order value threshold),
+	add : BigFloat -> BigFloat -> BigFloat,
+	add = a -> b -> align a b > ([ma, mb, e] ->
+		round (BigFloat (bigint.add ma mb) e (max (precision a) (precision b)))),
 
--- toString digits: a decimal rendering with that many places after the
--- point, truncated. The value is scaled by 10^digits as an exact integer first,
--- so the printed digits are the true ones rather than a repeated conversion.
-toString : Number -> BigFloat -> String,
-toString = digits -> BigFloat m e _ ->
-	let
-		scaled  = bigint.mul m (bigint.pow digits (bigint.fromNumber 10)),
-		shifted = if (builtin.lt 0 e)
-			(first (bigint.divMod (bigint.pow (math.negate e) (bigint.fromNumber 2)) scaled))
-			(bigint.mul scaled (bigint.pow e (bigint.fromNumber 2))),
-		negative = eq -1 (bigint.signum shifted),
-		text     = bigint.toString (bigint.abs shifted),
-		padded   = padLeft (succ digits) (char '0') text,
-		point    = builtin.sub digits (length padded)
-	in
-		flatten [
-			if negative "-" "";
-			take point padded;
-			".";
-			drop point padded
-		],
+	-- sub k x: x - k, and div d x: x / d, ordered like their integer
+	-- counterparts and like the builtins.
+	sub : BigFloat -> BigFloat -> BigFloat,
+	sub = k -> x -> add x (negate k),
 
--- sqrt: Newton's method, x' = (x + v/x)/2, run until the step stops
--- changing the value at the working precision.
-sqrt : BigFloat -> BigFloat,
-sqrt = value ->
-	let
-		p    = precision value,
-		two  = fromNumber p 2,
-		-- div is divisor-first: `div x value` is value / x.
-		step = x -> div two (add x (div x value)),
-		rec   = x -> let next = step x in
-			if (eq 0 (order next x)) x (rec next)
-	in
-		if (isZero value) value (rec (withPrecision p value)),
+	negate : BigFloat -> BigFloat,
+	negate = BigFloat m e p -> BigFloat (bigint.negate m) e p,
 
--- compare a b: how b compares to a (threshold first, like core.compare)
-compare : BigFloat -> BigFloat -> Ordering,
-compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }
+	mul : BigFloat -> BigFloat -> BigFloat,
+	mul = a -> b -> round (BigFloat
+		(bigint.mul (mantissa a) (mantissa b))
+		(builtin.add (exponent a) (exponent b))
+		(max (precision a) (precision b))),
 
-internal
+	-- div: shift the numerator up by enough bits that the quotient lands with
+	-- the requested precision, then divide the mantissas.
+	div : BigFloat -> BigFloat -> BigFloat,
+	div = d -> a ->
+		let
+			b     = d,
+			p     = max (precision a) (precision b),
+			shift = builtin.add p (builtin.add 2 (builtin.sub (bigint.bitLength (mantissa a))
+				(bigint.bitLength (mantissa b)))),
+			lifted = bigint.mul (mantissa a) (bigint.pow (max 0 shift) (bigint.fromNumber 2))
+		in
+			round (BigFloat
+				(first (bigint.divMod (mantissa b) lifted))
+				(builtin.sub (max 0 shift) (builtin.sub (exponent b) (exponent a)))
+				p),
 
-type BigFloat = BigFloat BigInt Number Number,
+	-- abs x: the absolute value
+	abs : BigFloat -> BigFloat,
+	abs = BigFloat m e p -> BigFloat (bigint.abs m) e p,
 
--- round: bring a value back to its precision by dropping low bits of the
--- mantissa and raising the exponent to match. Truncation toward zero.
-round : BigFloat -> BigFloat,
-round = { BigFloat m e p as f ->
-	let excess = builtin.sub p (bigint.bitLength m) in
-		if (builtin.lt 1 excess)
-			f
-			(let shifted = first (bigint.divMod (bigint.pow excess (bigint.fromNumber 2)) m) in
-				BigFloat shifted (builtin.add e excess) p)
-},
+	-- pow k x: x^k for an integer k, by squaring; a negative k divides
+	pow : Number -> BigFloat -> BigFloat,
+	pow = k -> x ->
+		let
+			one = fromNumber (precision x) 1,
+			up = n -> if (eq n 0) one (
+				let h = up (builtin.div 2 n), sq = mul h h in
+					if (isEven n) sq (mul sq x))
+		in
+			if (builtin.lt 0 k) (div (up (math.negate k)) one) (up k),
 
--- Align two floats on the lower exponent, so their mantissas can be combined.
-align : BigFloat -> BigFloat -> [BigInt, BigInt, Number],
-align = BigFloat ma ea _ -> BigFloat mb eb _ ->
-	let
-		low = min ea eb,
-		lift = m -> e -> bigint.mul m (bigint.pow (builtin.sub low e) (bigint.fromNumber 2))
-	in
-		[lift ma ea, lift mb eb, low],
+	-- toNumber x: the nearest plain number (infinite past its range)
+	toNumber : BigFloat -> Number,
+	toNumber = BigFloat m e _ -> builtin.mul (bigint.toNumber m) (builtin.pow e 2),
 
-order : BigFloat -> BigFloat -> Number,
-order = a -> b -> align a b > ([ma, mb, _] -> bigint.compare mb ma > { Less -> -1, Equal -> 0, Greater -> 1 })
+	-- parse p s: the decimal number written in s, read as text.parseNumber reads
+	-- it (an optional sign, digits, an optional fraction and exponent), at
+	-- precision p; None if s is not one
+	parse : Number -> String -> Maybe BigFloat,
+	parse = p -> s ->
+		let
+			isE = c -> or (eq c (char 'e')) (eq c (char 'E')),
+			signed = { List 45 rest -> [math.negate 1, rest], List 43 rest -> [1, rest], other -> [1, other] },
+			digitsOnly = ds -> and (isEmpty ds > not) (all isDigit ds),
+			ten = bigint.fromNumber 10
+		in
+			signed s > ([sign, body] -> span (c -> not (isE c)) body > ([mant, exp] ->
+			span (neq (char '.')) mant > ([whole, dotFrac] ->
+			let
+				frac = drop 1 dotFrac,
+				fracOk = or (isEmpty dotFrac) (digitsOnly frac),
+				expValue = exp > { Empty -> Some 0, List _ e -> text.parseNumber e }
+			in
+				if (and (digitsOnly whole) fracOk) expValue None > maybe.andThen (e ->
+					if (isInteger e)
+						(let
+							k = builtin.sub (length frac) e,
+							m = fromBigInt p (bigint.fromDigits (map digitValue (prepend whole frac))),
+							scaled = if (builtin.lt 0 k)
+								(div (fromBigInt p (bigint.pow (math.negate k) ten)) m)
+								(mul m (fromBigInt p (bigint.pow k ten)))
+						in
+							Some (if (eq sign 1) scaled (negate scaled)))
+						None)))),
+
+	isZero : BigFloat -> Bool,
+	isZero = BigFloat m _ _ -> bigint.isZero m,
+
+	-- The same threshold-first predicates for floats.
+	lt : BigFloat -> BigFloat -> Bool,
+	lt  = threshold -> value -> eq -1 (order value threshold),
+	lte : BigFloat -> BigFloat -> Bool,
+	lte = threshold -> value -> neq 1 (order value threshold),
+	gt : BigFloat -> BigFloat -> Bool,
+	gt  = threshold -> value -> eq 1 (order value threshold),
+	gte : BigFloat -> BigFloat -> Bool,
+	gte = threshold -> value -> neq -1 (order value threshold),
+
+	-- toString digits: a decimal rendering with that many places after the
+	-- point, truncated. The value is scaled by 10^digits as an exact integer first,
+	-- so the printed digits are the true ones rather than a repeated conversion.
+	toString : Number -> BigFloat -> String,
+	toString = digits -> BigFloat m e _ ->
+		let
+			scaled  = bigint.mul m (bigint.pow digits (bigint.fromNumber 10)),
+			shifted = if (builtin.lt 0 e)
+				(first (bigint.divMod (bigint.pow (math.negate e) (bigint.fromNumber 2)) scaled))
+				(bigint.mul scaled (bigint.pow e (bigint.fromNumber 2))),
+			negative = eq -1 (bigint.signum shifted),
+			text     = bigint.toString (bigint.abs shifted),
+			padded   = padLeft (succ digits) (char '0') text,
+			point    = builtin.sub digits (length padded)
+		in
+			flatten [
+				if negative "-" "";
+				take point padded;
+				".";
+				drop point padded
+			],
+
+	-- sqrt: Newton's method, x' = (x + v/x)/2, run until the step stops
+	-- changing the value at the working precision.
+	sqrt : BigFloat -> BigFloat,
+	sqrt = value ->
+		let
+			p    = precision value,
+			two  = fromNumber p 2,
+			-- div is divisor-first: `div x value` is value / x.
+			step = x -> div two (add x (div x value)),
+			rec   = x -> let next = step x in
+				if (eq 0 (order next x)) x (rec next)
+		in
+			if (isZero value) value (rec (withPrecision p value)),
+
+	-- compare a b: how b compares to a (threshold first, like core.compare)
+	compare : BigFloat -> BigFloat -> Ordering,
+	compare = a -> b -> order b a > { 0 -> Equal, 1 -> Greater, _ -> Less }
+
+where
+
+	type BigFloat = BigFloat BigInt Number Number,
+
+	-- round: bring a value back to its precision by dropping low bits of the
+	-- mantissa and raising the exponent to match. Truncation toward zero.
+	round : BigFloat -> BigFloat,
+	round = { BigFloat m e p as f ->
+		let excess = builtin.sub p (bigint.bitLength m) in
+			if (builtin.lt 1 excess)
+				f
+				(let shifted = first (bigint.divMod (bigint.pow excess (bigint.fromNumber 2)) m) in
+					BigFloat shifted (builtin.add e excess) p)
+	},
+
+	-- Align two floats on the lower exponent, so their mantissas can be combined.
+	align : BigFloat -> BigFloat -> [BigInt, BigInt, Number],
+	align = BigFloat ma ea _ -> BigFloat mb eb _ ->
+		let
+			low = min ea eb,
+			lift = m -> e -> bigint.mul m (bigint.pow (builtin.sub low e) (bigint.fromNumber 2))
+		in
+			[lift ma ea, lift mb eb, low],
+
+	order : BigFloat -> BigFloat -> Number,
+	order = a -> b -> align a b > ([ma, mb, _] -> bigint.compare mb ma > { Less -> -1, Equal -> 0, Greater -> 1 })

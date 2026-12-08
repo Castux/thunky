@@ -23,95 +23,95 @@ import core, list, math in
 
 module
 
-width : Number,
-width = 32, -- bits per word
-modulus : Number,
-modulus  = 4294967296, -- 2^32
-maxValue : Number,
-maxValue = 4294967295, -- 2^32 - 1
+	width : Number,
+	width = 32, -- bits per word
+	modulus : Number,
+	modulus  = 4294967296, -- 2^32
+	maxValue : Number,
+	maxValue = 4294967295, -- 2^32 - 1
 
--- wrap n: bring any integer into [0, 2^32) by two's-complement wrapping.
--- `mod` truncates toward zero, so a negative operand needs the extra step.
-wrap : Number -> Number,
-wrap = n -> let r = mod modulus n in if (lt 0 r) (add modulus r) r,
+	-- wrap n: bring any integer into [0, 2^32) by two's-complement wrapping.
+	-- `mod` truncates toward zero, so a negative operand needs the extra step.
+	wrap : Number -> Number,
+	wrap = n -> let r = mod modulus n in if (lt 0 r) (add modulus r) r,
 
 
--- and a b, or a b, xor a b: the bitwise logical operations, overloading core's
--- on Bool by type. not n: the one's complement within 32 bits.
-and : Number -> Number -> Number,
-and = combine (x -> y -> mul x y), -- 1 only when both are 1
-or : Number -> Number -> Number,
-or  = combine (x -> y -> max x y), -- 1 when either is 1
-xor : Number -> Number -> Number,
-xor = combine (x -> y -> mod 2 (add x y)), -- 1 when they differ
-not : Number -> Number,
-not = n -> sub n maxValue,
+	-- and a b, or a b, xor a b: the bitwise logical operations, overloading core's
+	-- on Bool by type. not n: the one's complement within 32 bits.
+	and : Number -> Number -> Number,
+	and = combine (x -> y -> mul x y), -- 1 only when both are 1
+	or : Number -> Number -> Number,
+	or  = combine (x -> y -> max x y), -- 1 when either is 1
+	xor : Number -> Number -> Number,
+	xor = combine (x -> y -> mod 2 (add x y)), -- 1 when they differ
+	not : Number -> Number,
+	not = n -> sub n maxValue,
 
--- shiftLeft k n, shiftRight k n: shift n by k bits. A left shift drops the bits
--- carried past bit 31.
-shiftLeft : Number -> Number -> Number,
-shiftLeft  = k -> mul (powerOfTwo k) *> mod modulus,
-shiftRight : Number -> Number -> Number,
-shiftRight = k -> div (powerOfTwo k),
+	-- shiftLeft k n, shiftRight k n: shift n by k bits. A left shift drops the bits
+	-- carried past bit 31.
+	shiftLeft : Number -> Number -> Number,
+	shiftLeft  = k -> mul (powerOfTwo k) *> mod modulus,
+	shiftRight : Number -> Number -> Number,
+	shiftRight = k -> div (powerOfTwo k),
 
--- rotateLeft k n, rotateRight k n: rotate n by k bits within its 32.
-rotateLeft : Number -> Number -> Number,
-rotateLeft  = k -> n -> or (shiftLeft k n) (shiftRight (sub k width) n),
-rotateRight : Number -> Number -> Number,
-rotateRight = k -> n -> rotateLeft (sub k width) n,
+	-- rotateLeft k n, rotateRight k n: rotate n by k bits within its 32.
+	rotateLeft : Number -> Number -> Number,
+	rotateLeft  = k -> n -> or (shiftLeft k n) (shiftRight (sub k width) n),
+	rotateRight : Number -> Number -> Number,
+	rotateRight = k -> n -> rotateLeft (sub k width) n,
 
--- Single-bit access, all taking the bit index first and the value second:
--- testBit k n (True when bit k is set), setBit k n, clearBit k n, flipBit k n.
-testBit : Number -> Number -> Bool,
-testBit  = k -> n -> eq 1 (bitAt k n),
-setBit : Number -> Number -> Number,
-setBit   = k -> n -> or n (powerOfTwo k),
-clearBit : Number -> Number -> Number,
-clearBit = k -> n -> and n (not (powerOfTwo k)),
-flipBit : Number -> Number -> Number,
-flipBit  = k -> n -> xor n (powerOfTwo k),
+	-- Single-bit access, all taking the bit index first and the value second:
+	-- testBit k n (True when bit k is set), setBit k n, clearBit k n, flipBit k n.
+	testBit : Number -> Number -> Bool,
+	testBit  = k -> n -> eq 1 (bitAt k n),
+	setBit : Number -> Number -> Number,
+	setBit   = k -> n -> or n (powerOfTwo k),
+	clearBit : Number -> Number -> Number,
+	clearBit = k -> n -> and n (not (powerOfTwo k)),
+	flipBit : Number -> Number -> Number,
+	flipBit  = k -> n -> xor n (powerOfTwo k),
 
--- popCount n: how many bits are set.
-popCount : Number -> Number,
-popCount = n -> if (eq n 0) 0 (add (mod 2 n) (popCount (div 2 n))),
+	-- popCount n: how many bits are set.
+	popCount : Number -> Number,
+	popCount = n -> if (eq n 0) 0 (add (mod 2 n) (popCount (div 2 n))),
 
--- toBits n: the bits of n, most significant first (like math.digitsBase 2),
--- exactly `width` of them. fromBits bits: the inverse, accepting a list shorter
--- than `width`.
-toBits : Number -> List Number,
-toBits   = n -> wrap n > digitsBase 2 > padLeft width 0,
-fromBits : List Number -> Number,
-fromBits = fromDigitsBase 2,
-toHex : Number -> String,
-toHex = n -> range 0 8
-	-- `and 15` is always in [0, 15] and hexDigits has sixteen entries, so the
-	-- default is unreachable; nthOr keeps the lookup total regardless.
-	> map (i -> nthOr 0 (and 15 (shiftRight (mul 4 (sub i 7)) n)) hexDigits)
+	-- toBits n: the bits of n, most significant first (like math.digitsBase 2),
+	-- exactly `width` of them. fromBits bits: the inverse, accepting a list shorter
+	-- than `width`.
+	toBits : Number -> List Number,
+	toBits   = n -> wrap n > digitsBase 2 > padLeft width 0,
+	fromBits : List Number -> Number,
+	fromBits = fromDigitsBase 2,
+	toHex : Number -> String,
+	toHex = n -> range 0 8
+		-- `and 15` is always in [0, 15] and hexDigits has sixteen entries, so the
+		-- default is unreachable; nthOr keeps the lookup total regardless.
+		> map (i -> nthOr 0 (and 15 (shiftRight (mul 4 (sub i 7)) n)) hexDigits)
 
-internal
+where
 
--- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
-bitAt : Number -> Number -> Number,
-bitAt = k -> div (powerOfTwo k) *> mod 2,
+	-- bitAt k n: bit k of n (k = 0 is the least significant), as 0 or 1.
+	bitAt : Number -> Number -> Number,
+	bitAt = k -> div (powerOfTwo k) *> mod 2,
 
--- powerOfTwo k: 2^k, for k in [0, 32].
-powerOfTwo : Number -> Number,
-powerOfTwo = k -> pow k 2,
+	-- powerOfTwo k: 2^k, for k in [0, 32].
+	powerOfTwo : Number -> Number,
+	powerOfTwo = k -> pow k 2,
 
--- combine f a b: the general shape of a logical operation. It walks both
--- operands bit by bit, applying f to the two bits, and rebuilds the result as
--- it goes; it stops when both operands have run out, so the cost is the width
--- of the larger operand rather than a fixed 32 steps.
-combine : (Number -> Number -> Number) -> Number -> Number -> Number,
-combine = f -> a -> b ->
-	let go = weight -> x -> y -> if (core.and (eq x 0) (eq y 0))
-		0
-		(add
-			(mul weight (f (mod 2 x) (mod 2 y)))
-			(go (mul 2 weight) (div 2 x) (div 2 y)))
-	in
-		go 1 a b,
+	-- combine f a b: the general shape of a logical operation. It walks both
+	-- operands bit by bit, applying f to the two bits, and rebuilds the result as
+	-- it goes; it stops when both operands have run out, so the cost is the width
+	-- of the larger operand rather than a fixed 32 steps.
+	combine : (Number -> Number -> Number) -> Number -> Number -> Number,
+	combine = f -> a -> b ->
+		let go = weight -> x -> y -> if (core.and (eq x 0) (eq y 0))
+			0
+			(add
+				(mul weight (f (mod 2 x) (mod 2 y)))
+				(go (mul 2 weight) (div 2 x) (div 2 y)))
+		in
+			go 1 a b,
 
--- toHex n: eight lowercase hex digits, most significant first.
-hexDigits : List Number,
-hexDigits = "0123456789abcdef"
+	-- toHex n: eight lowercase hex digits, most significant first.
+	hexDigits : List Number,
+	hexDigits = "0123456789abcdef"

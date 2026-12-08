@@ -328,14 +328,14 @@ A signature is its own entry in a binding list, `name : Type`, placed anywhere i
 ```
 module
 
-map : (a -> b) -> List a -> List b,
-map = f -> { Empty -> [], List h t -> List (f h) (map f t) },
+  map : (a -> b) -> List a -> List b,
+  map = f -> { Empty -> [], List h t -> List (f h) (map f t) },
 
-length : List a -> Number,
-length = { Empty -> 0, List _ t -> succ (length t) },
+  length : List a -> Number,
+  length = { Empty -> 0, List _ t -> succ (length t) },
 
-parse : String -> Maybe [_, String],      -- partial: _ is inferred
-parse = …
+  parse : String -> Maybe [_, String],      -- partial: _ is inferred
+  parse = …
 ```
 
 The same form works in `let`, so local helpers can be annotated too. `(e : T)` annotates any expression in place.

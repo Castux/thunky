@@ -2,88 +2,88 @@
 -- Bool itself is declared in the builtin module, since comparisons return it.
 module
 
--- Combinators
+	-- Combinators
 
-id : a -> a,
-id = x -> x, -- identity function: returns its argument unchanged
-compose : (a -> b) -> (c -> a) -> c -> b,
-compose = f -> g -> x -> f (g x), -- right-to-left function composition: (f . g) x = f (g x)
-flip : (a -> b -> c) -> b -> a -> c,
-flip = f -> x -> y -> f y x, -- flip the first two arguments of a function
-curry : ([a, b] -> c) -> a -> b -> c,
-curry = f -> x -> y -> f [x,y], -- convert a function on a 2-tuple into a curried function
-uncurry : (a -> b -> c) -> [a, b] -> c,
-uncurry = f -> [x,y] -> f x y, -- convert a curried function into a function on a 2-tuple
-const : a -> b -> a,
-const = c -> x -> c, -- constant function: returns c for any argument
+	id : a -> a,
+	id = x -> x, -- identity function: returns its argument unchanged
+	compose : (a -> b) -> (c -> a) -> c -> b,
+	compose = f -> g -> x -> f (g x), -- right-to-left function composition: (f . g) x = f (g x)
+	flip : (a -> b -> c) -> b -> a -> c,
+	flip = f -> x -> y -> f y x, -- flip the first two arguments of a function
+	curry : ([a, b] -> c) -> a -> b -> c,
+	curry = f -> x -> y -> f [x,y], -- convert a function on a 2-tuple into a curried function
+	uncurry : (a -> b -> c) -> [a, b] -> c,
+	uncurry = f -> [x,y] -> f x y, -- convert a curried function into a function on a 2-tuple
+	const : a -> b -> a,
+	const = c -> x -> c, -- constant function: returns c for any argument
 
--- on f g x y: apply g to x and y, then apply f to the results.
-on : (a -> a -> b) -> (c -> a) -> c -> c -> b,
-on = f -> g -> x -> y -> f (g x) (g y),
+	-- on f g x y: apply g to x and y, then apply f to the results.
+	on : (a -> a -> b) -> (c -> a) -> c -> c -> b,
+	on = f -> g -> x -> y -> f (g x) (g y),
 
--- ap f g x: apply f and g to the same x, f x consuming g x. Aka. the S combinator.
-ap : (a -> b -> c) -> (a -> b) -> a -> c,
-ap = f -> g -> x -> (f x) (g x),
+	-- ap f g x: apply f and g to the same x, f x consuming g x. Aka. the S combinator.
+	ap : (a -> b -> c) -> (a -> b) -> a -> c,
+	ap = f -> g -> x -> (f x) (g x),
 
--- fork h f g x: apply f and g to the same x, then combine with h. Aka. the Phi
--- combinator; fork h f g is ap (f *> h) g.
-fork : (a -> b -> c) -> (d -> a) -> (d -> b) -> d -> c,
-fork = h -> f -> g -> x -> h (f x) (g x),
+	-- fork h f g x: apply f and g to the same x, then combine with h. Aka. the Phi
+	-- combinator; fork h f g is ap (f *> h) g.
+	fork : (a -> b -> c) -> (d -> a) -> (d -> b) -> d -> c,
+	fork = h -> f -> g -> x -> h (f x) (g x),
 
--- dup f x: pass the same x to f twice. Aka. the W combinator; dup f is ap f id.
-dup : (a -> a -> b) -> a -> b,
-dup = f -> x -> f x x,
+	-- dup f x: pass the same x to f twice. Aka. the W combinator; dup f is ap f id.
+	dup : (a -> a -> b) -> a -> b,
+	dup = f -> x -> f x x,
 
--- applyTo a f: apply f to a, the pipe as a function (applyTo a f = a > f).
--- Aka. the T combinator; applyTo is flip id.
-applyTo : a -> (a -> b) -> b,
-applyTo = a -> f -> f a,
+	-- applyTo a f: apply f to a, the pipe as a function (applyTo a f = a > f).
+	-- Aka. the T combinator; applyTo is flip id.
+	applyTo : a -> (a -> b) -> b,
+	applyTo = a -> f -> f a,
 
--- fix f: the fixed-point combinator (recursive definitions without let)
-fix : (a -> a) -> a,
-fix = f -> let x = f x in x,
+	-- fix f: the fixed-point combinator (recursive definitions without let)
+	fix : (a -> a) -> a,
+	fix = f -> let x = f x in x,
 
--- Tuple accessors
+	-- Tuple accessors
 
-pair : a -> b -> [a, b],
-pair = a -> b -> [a,b], -- build a 2-tuple; first and second take it apart
-first : [a, b] -> a,
-first = [a,b] -> a, -- extract the first element of a 2-tuple
-second : [a, b] -> b,
-second = [a,b] -> b, -- extract the second element of a 2-tuple
+	pair : a -> b -> [a, b],
+	pair = a -> b -> [a,b], -- build a 2-tuple; first and second take it apart
+	first : [a, b] -> a,
+	first = [a,b] -> a, -- extract the first element of a 2-tuple
+	second : [a, b] -> b,
+	second = [a,b] -> b, -- extract the second element of a 2-tuple
 
--- Booleans and control flow
+	-- Booleans and control flow
 
--- if cond t f: t when cond is True, f when it is False
-if : Bool -> a -> a -> a,
-if = cond -> t -> f -> cond > { True -> t, False -> f },
+	-- if cond t f: t when cond is True, f when it is False
+	if : Bool -> a -> a -> a,
+	if = cond -> t -> f -> cond > { True -> t, False -> f },
 
--- For more than two branches, chain `if` with the left pipe, each `if` taking
--- the rest of the chain as its else branch:
---
---     if c1 x1
---     < if c2 x2
---     < x3
---
--- Only the conditions up to the first true one are evaluated. A variadic
--- `cond val cond val … default` form would not do: the shape of one argument
--- would depend on the value of the last.
+	-- For more than two branches, chain `if` with the left pipe, each `if` taking
+	-- the rest of the chain as its else branch:
+	--
+	--     if c1 x1
+	--     < if c2 x2
+	--     < x3
+	--
+	-- Only the conditions up to the first true one are evaluated. A variadic
+	-- `cond val cond val … default` form would not do: the shape of one argument
+	-- would depend on the value of the last.
 
-and : Bool -> Bool -> Bool,
-and = a -> b -> if a b False, -- logical AND (short-circuiting)
-or : Bool -> Bool -> Bool,
-or  = a -> b -> if a True b, -- logical OR (short-circuiting)
-not : Bool -> Bool,
-not = { False -> True, True -> False }, -- logical NOT
+	and : Bool -> Bool -> Bool,
+	and = a -> b -> if a b False, -- logical AND (short-circuiting)
+	or : Bool -> Bool -> Bool,
+	or  = a -> b -> if a True b, -- logical OR (short-circuiting)
+	not : Bool -> Bool,
+	not = { False -> True, True -> False }, -- logical NOT
 
--- Ordering
+	-- Ordering
 
--- The result of a three-way comparison.
-type Ordering = Less | Equal | Greater,
+	-- The result of a three-way comparison.
+	type Ordering = Less | Equal | Greater,
 
--- compare a b: how b compares to a: Less if b < a, Greater if b > a, Equal
--- otherwise. Threshold first, like lt: `x > compare 3` reads "x compared to 3".
--- Ordered types provide their own compare (text.compare, bigint.compare), so
--- `sortBy compare` and `on compare f` work for any of them, chosen by type.
-compare : Number -> Number -> Ordering,
-compare = a -> b -> if (lt a b) Less < if (gt a b) Greater < Equal
+	-- compare a b: how b compares to a: Less if b < a, Greater if b > a, Equal
+	-- otherwise. Threshold first, like lt: `x > compare 3` reads "x compared to 3".
+	-- Ordered types provide their own compare (text.compare, bigint.compare), so
+	-- `sortBy compare` and `on compare f` work for any of them, chosen by type.
+	compare : Number -> Number -> Ordering,
+	compare = a -> b -> if (lt a b) Less < if (gt a b) Greater < Equal

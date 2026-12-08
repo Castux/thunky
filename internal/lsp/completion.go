@@ -337,7 +337,7 @@ func patternVariables(p syntax.Pattern) []*syntax.Name {
 
 func keywordItems(replace TextEdit) []CompletionItem {
 	var out []CompletionItem
-	for _, k := range []string{"alias", "as", "import", "in", "internal", "let", "module", "type"} {
+	for _, k := range []string{"alias", "as", "import", "in", "let", "module", "type", "where"} {
 		edit := replace
 		edit.NewText = k
 		out = append(out, CompletionItem{Label: k, Kind: kindKeyword, SortText: "4" + k, TextEdit: &edit})

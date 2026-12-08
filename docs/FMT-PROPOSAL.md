@@ -82,8 +82,8 @@ are.
 - Blank lines: kept, collapsed to one, between declarations, between the
   cases of a broken brace lambda, between the elements of a broken list or
   tuple, and between the stages of a broken pipe; removed everywhere else.
-  **Decided**: exactly one blank line after `module` and after `internal`
-  (their declarations are not indented), and before `internal`.
+  **Decided**: exactly one blank line after `module` and after `where`, and
+  before `where`; the declarations of both sections are indented one level.
 
 ## 5. Files
 
@@ -93,11 +93,11 @@ import core, list, maybe in
 
 module
 
-<public declarations>
+  <public declarations>
 
-internal
+where
 
-<internal declarations>
+  <internal declarations>
 ```
 
 - The import clause is one line, **Decided** sorted alphabetically. Past the
@@ -284,7 +284,7 @@ always flat.
 | 1 | Indentation | tabs |
 | 2 | Width | 100 |
 | 3 | Line endings | LF |
-| 4 | Blank line after `module` / `internal` | one |
+| 4 | Blank line after `module` / `where` | one; declarations indented |
 | 5 | Import order | sorted |
 | 6 | Broken type declarations | filled `\|` lines |
 | 7 | Broken applications | hanging arguments |

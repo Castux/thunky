@@ -1,4 +1,4 @@
 module
-x = 1
-internal
-x = 2
+	x = 1
+where
+	x = 2

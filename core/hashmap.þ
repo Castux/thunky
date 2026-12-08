@@ -8,180 +8,180 @@ import core, list, maybe in
 
 module
 
-empty : HashMap k v,
-empty = Tip,
+	empty : HashMap k v,
+	empty = Tip,
 
-singleton : k -> v -> HashMap k v,
-singleton = k -> v -> Bin (hash k) k v Tip Tip,
+	singleton : k -> v -> HashMap k v,
+	singleton = k -> v -> Bin (hash k) k v Tip Tip,
 
--- isEmpty m: True if m has no entries
-isEmpty : HashMap k v -> Bool,
-isEmpty = { Tip -> True, Bin _ _ _ _ _ -> False },
+	-- isEmpty m: True if m has no entries
+	isEmpty : HashMap k v -> Bool,
+	isEmpty = { Tip -> True, Bin _ _ _ _ _ -> False },
 
--- size m: the number of entries; O(n)
-size : HashMap k v -> Number,
-size = {
-	Tip -> 0,
-	Bin _ _ _ left right -> add 1 (add (size left) (size right))
-},
+	-- size m: the number of entries; O(n)
+	size : HashMap k v -> Number,
+	size = {
+		Tip -> 0,
+		Bin _ _ _ left right -> add 1 (add (size left) (size right))
+	},
 
--- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
-fromList : List [k, v] -> HashMap k v,
-fromList = foldl (m -> [k, v] -> set k v m) empty,
+	-- fromList pairs: a hashmap of the [k, v] pairs; the last pair for a key wins
+	fromList : List [k, v] -> HashMap k v,
+	fromList = foldl (m -> [k, v] -> set k v m) empty,
 
--- get k m: Some value if key k is in m, None otherwise
-get : k -> HashMap k v -> Maybe v,
-get = k ->
-	let
-		h = hash k,
-		rec = {
-			Tip -> None,
-			Bin nh nk nv left right ->
-				if (lt nh h) (rec left)
-				< if (gt nh h) (rec right)
-				< if (equal nk k) (Some nv)
-				< rec right
-		}
-	in rec,
+	-- get k m: Some value if key k is in m, None otherwise
+	get : k -> HashMap k v -> Maybe v,
+	get = k ->
+		let
+			h = hash k,
+			rec = {
+				Tip -> None,
+				Bin nh nk nv left right ->
+					if (lt nh h) (rec left)
+					< if (gt nh h) (rec right)
+					< if (equal nk k) (Some nv)
+					< rec right
+			}
+		in rec,
 
--- hasKey k m: True if m has an entry for key k
-hasKey : k -> HashMap k v -> Bool,
-hasKey = k -> m -> get k m > isSome,
+	-- hasKey k m: True if m has an entry for key k
+	hasKey : k -> HashMap k v -> Bool,
+	hasKey = k -> m -> get k m > isSome,
 
--- getOr def k m: value for key k, or def if absent
--- get! k m: the value for k; fails if k is absent
-get! : k -> HashMap k v -> v,
-get! = k -> m -> get k m > value!,
+	-- getOr def k m: value for key k, or def if absent
+	-- get! k m: the value for k; fails if k is absent
+	get! : k -> HashMap k v -> v,
+	get! = k -> m -> get k m > value!,
 
-getOr : v -> k -> HashMap k v -> v,
-getOr = def -> k -> m -> valueOr def (get k m),
+	getOr : v -> k -> HashMap k v -> v,
+	getOr = def -> k -> m -> valueOr def (get k m),
 
--- set k v m: insert or replace the entry for key k
-set : k -> v -> HashMap k v -> HashMap k v,
-set = k -> v ->
-	let
-		h = hash k,
-		rec = {
-			Tip -> Bin h k v Tip Tip,
-			Bin nh nk nv left right ->
-				if (lt nh h) (Bin nh nk nv (rec left) right)
-				< if (gt nh h) (Bin nh nk nv left (rec right))
-				< if (equal nk k) (Bin nh k v left right)
-				< Bin nh nk nv left (rec right)
-		}
-	in rec,
+	-- set k v m: insert or replace the entry for key k
+	set : k -> v -> HashMap k v -> HashMap k v,
+	set = k -> v ->
+		let
+			h = hash k,
+			rec = {
+				Tip -> Bin h k v Tip Tip,
+				Bin nh nk nv left right ->
+					if (lt nh h) (Bin nh nk nv (rec left) right)
+					< if (gt nh h) (Bin nh nk nv left (rec right))
+					< if (equal nk k) (Bin nh k v left right)
+					< Bin nh nk nv left (rec right)
+			}
+		in rec,
 
--- remove k m: remove the entry for key k (no-op if absent)
-remove : k -> HashMap k v -> HashMap k v,
-remove = k ->
-	let
-		h = hash k,
-		removeNode = left -> {
-			Tip -> left,
-			right -> minNode right > { [mh, mk, mv] -> Bin mh mk mv left (removeMin right) }
-		},
+	-- remove k m: remove the entry for key k (no-op if absent)
+	remove : k -> HashMap k v -> HashMap k v,
+	remove = k ->
+		let
+			h = hash k,
+			removeNode = left -> {
+				Tip -> left,
+				right -> minNode right > { [mh, mk, mv] -> Bin mh mk mv left (removeMin right) }
+			},
 
-		rec = {
-			Tip -> Tip,
-			Bin nh nk nv left right ->
-				if (lt nh h) (Bin nh nk nv (rec left) right)
-				< if (gt nh h) (Bin nh nk nv left (rec right))
-				< if (equal nk k) (removeNode left right)
-				< Bin nh nk nv left (rec right)
-		}
-	in rec,
+			rec = {
+				Tip -> Tip,
+				Bin nh nk nv left right ->
+					if (lt nh h) (Bin nh nk nv (rec left) right)
+					< if (gt nh h) (Bin nh nk nv left (rec right))
+					< if (equal nk k) (removeNode left right)
+					< Bin nh nk nv left (rec right)
+			}
+		in rec,
 
--- update k f m: apply f to the value at key k
-update : k -> (v -> v) -> HashMap k v -> HashMap k v,
-update = k -> f ->
-	let
-		h = hash k,
-		rec = {
-			Tip -> Tip,
-			Bin nh nk nv left right ->
-				if (lt nh h) (Bin nh nk nv (rec left) right)
-				< if (gt nh h) (Bin nh nk nv left (rec right))
-				< if (equal nk k) (Bin nh k (f nv) left right)
-				< Bin nh nk nv left (rec right)
-		}
-	in
-		rec,
+	-- update k f m: apply f to the value at key k
+	update : k -> (v -> v) -> HashMap k v -> HashMap k v,
+	update = k -> f ->
+		let
+			h = hash k,
+			rec = {
+				Tip -> Tip,
+				Bin nh nk nv left right ->
+					if (lt nh h) (Bin nh nk nv (rec left) right)
+					< if (gt nh h) (Bin nh nk nv left (rec right))
+					< if (equal nk k) (Bin nh k (f nv) left right)
+					< Bin nh nk nv left (rec right)
+			}
+		in
+			rec,
 
--- updateOr k f def m: apply f to the value at key k, or insert def if not found
-updateOr : k -> (v -> v) -> v -> HashMap k v -> HashMap k v,
-updateOr = k -> f -> def ->
-	let
-		h = hash k,
-		rec = {
-			Tip -> Bin h k def Tip Tip,
-			Bin nh nk nv left right ->
-				if (lt nh h) (Bin nh nk nv (rec left) right)
-				< if (gt nh h) (Bin nh nk nv left (rec right))
-				< if (equal nk k) (Bin nh k (f nv) left right)
-				< Bin nh nk nv left (rec right)
-		}
-	in
-		rec,
+	-- updateOr k f def m: apply f to the value at key k, or insert def if not found
+	updateOr : k -> (v -> v) -> v -> HashMap k v -> HashMap k v,
+	updateOr = k -> f -> def ->
+		let
+			h = hash k,
+			rec = {
+				Tip -> Bin h k def Tip Tip,
+				Bin nh nk nv left right ->
+					if (lt nh h) (Bin nh nk nv (rec left) right)
+					< if (gt nh h) (Bin nh nk nv left (rec right))
+					< if (equal nk k) (Bin nh k (f nv) left right)
+					< Bin nh nk nv left (rec right)
+			}
+		in
+			rec,
 
--- keys m: list of all keys in hash order
-keys : HashMap k v -> List k,
-keys = {
-	Tip -> [],
-	Bin _ k _ left right -> prepend (keys left) (List k (keys right))
-},
+	-- keys m: list of all keys in hash order
+	keys : HashMap k v -> List k,
+	keys = {
+		Tip -> [],
+		Bin _ k _ left right -> prepend (keys left) (List k (keys right))
+	},
 
--- values m: list of all values in hash order
-values : HashMap k v -> List v,
-values = {
-	Tip -> [],
-	Bin _ _ v left right -> prepend (values left) (List v (values right))
-},
+	-- values m: list of all values in hash order
+	values : HashMap k v -> List v,
+	values = {
+		Tip -> [],
+		Bin _ _ v left right -> prepend (values left) (List v (values right))
+	},
 
--- toList m: the [key, value] pairs, in hash order
-toList : HashMap k v -> List [k, v],
-toList = {
-	Tip -> [],
-	Bin _ k v left right -> prepend (toList left) (List [k, v] (toList right))
-},
+	-- toList m: the [key, value] pairs, in hash order
+	toList : HashMap k v -> List [k, v],
+	toList = {
+		Tip -> [],
+		Bin _ k v left right -> prepend (toList left) (List [k, v] (toList right))
+	},
 
--- mapValues f m: f applied to every value, keys unchanged
-mapValues : (v -> w) -> HashMap k v -> HashMap k w,
-mapValues = f -> {
-	Tip -> Tip,
-	Bin h k v left right -> Bin h k (f v) (mapValues f left) (mapValues f right)
-},
+	-- mapValues f m: f applied to every value, keys unchanged
+	mapValues : (v -> w) -> HashMap k v -> HashMap k w,
+	mapValues = f -> {
+		Tip -> Tip,
+		Bin h k v left right -> Bin h k (f v) (mapValues f left) (mapValues f right)
+	},
 
--- filterKeys p m, filterValues p m: the entries whose key (value) satisfies p;
--- O(n log n)
-filterKeys : (k -> Bool) -> HashMap k v -> HashMap k v,
-filterKeys = p -> m -> toList m > list.filter (kv -> p (first kv)) > fromList,
-filterValues : (v -> Bool) -> HashMap k v -> HashMap k v,
-filterValues = p -> m -> toList m > list.filter (kv -> p (second kv)) > fromList,
+	-- filterKeys p m, filterValues p m: the entries whose key (value) satisfies p;
+	-- O(n log n)
+	filterKeys : (k -> Bool) -> HashMap k v -> HashMap k v,
+	filterKeys = p -> m -> toList m > list.filter (kv -> p (first kv)) > fromList,
+	filterValues : (v -> Bool) -> HashMap k v -> HashMap k v,
+	filterValues = p -> m -> toList m > list.filter (kv -> p (second kv)) > fromList,
 
--- hasValue v m: True if some key maps to v; O(n)
-hasValue : v -> HashMap k v -> Bool,
-hasValue = v -> m -> values m > list.any (equal v),
+	-- hasValue v m: True if some key maps to v; O(n)
+	hasValue : v -> HashMap k v -> Bool,
+	hasValue = v -> m -> values m > list.any (equal v),
 
--- union m1 m2: the entries of both; for a key in both, m1's value
-union : HashMap k v -> HashMap k v -> HashMap k v,
-union = m1 -> m2 -> toList m1 > foldl (m -> [k, v] -> set k v m) m2
+	-- union m1 m2: the entries of both; for a key in both, m1's value
+	union : HashMap k v -> HashMap k v -> HashMap k v,
+	union = m1 -> m2 -> toList m1 > foldl (m -> [k, v] -> set k v m) m2
 
-internal
+where
 
-type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
+	type HashMap k v = Tip | Bin Number k v (HashMap k v) (HashMap k v),
 
--- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
-minNode : HashMap k v -> [Number, k, v],
-minNode = {
-	Bin h k v Tip _ -> [h, k, v],
-	Bin _ _ _ left _ -> minNode left,
-	Tip -> unreachable "hashmap.minNode: empty tree" -- only called on a Bin
-},
+	-- minNode t: [hash, key, value] of the leftmost node of non-empty tree t
+	minNode : HashMap k v -> [Number, k, v],
+	minNode = {
+		Bin h k v Tip _ -> [h, k, v],
+		Bin _ _ _ left _ -> minNode left,
+		Tip -> unreachable "hashmap.minNode: empty tree" -- only called on a Bin
+	},
 
--- removeMin t: tree t with its leftmost node removed
-removeMin : HashMap k v -> HashMap k v,
-removeMin = {
-	Bin _ _ _ Tip right -> right,
-	Bin h k v left right -> Bin h k v (removeMin left) right,
-	Tip -> Tip
-}
+	-- removeMin t: tree t with its leftmost node removed
+	removeMin : HashMap k v -> HashMap k v,
+	removeMin = {
+		Bin _ _ _ Tip right -> right,
+		Bin h k v left right -> Bin h k v (removeMin left) right,
+		Tip -> Tip
+	}

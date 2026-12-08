@@ -1,10 +1,10 @@
 -- A module whose names clash with the builtin module's and list's.
 module
 
-add : [Number, Number] -> [Number, Number] -> [Number, Number],
-add = [a, b] -> [c, d] -> [builtin.add a c, builtin.add b d],
+	add : [Number, Number] -> [Number, Number] -> [Number, Number],
+	add = [a, b] -> [c, d] -> [builtin.add a c, builtin.add b d],
 
-type Stack a = Empty | Push a (Stack a),
+	type Stack a = Empty | Push a (Stack a),
 
-length : Stack a -> Number,
-length = { Empty -> 0, Push _ s -> builtin.add 1 (length s) }
+	length : Stack a -> Number,
+	length = { Empty -> 0, Push _ s -> builtin.add 1 (length s) }

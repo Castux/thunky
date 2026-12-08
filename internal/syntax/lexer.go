@@ -89,7 +89,7 @@ var keywords = map[string]bool{
 	"type":     true,
 	"alias":    true,
 	"as":       true,
-	"internal": true,
+	"where":    true,
 }
 
 var symbols = []string{

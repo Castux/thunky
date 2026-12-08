@@ -2,5 +2,5 @@
 import list in
 module
 
-length : List a -> Number,
-length = foldl (n -> _ -> add 1 n) 0
+	length : List a -> Number,
+	length = foldl (n -> _ -> add 1 n) 0

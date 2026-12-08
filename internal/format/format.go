@@ -1,6 +1,6 @@
 // Package format prints Thunky source in its canonical layout
 // (docs/FMT-PROPOSAL.md): tabs, 100 columns, sorted imports, one blank line
-// after `module` and around `internal`, and per construct a flat form used
+// after `module` and around `where`, declarations indented one level, and per construct a flat form used
 // when it fits and a broken form otherwise.
 //
 // The printer works on the syntax tree, with the comments the lexer collects
@@ -473,17 +473,17 @@ func (p *printer) module(mod *syntax.Module) {
 	p.write("module")
 	p.lastEnd = kw.Pos.Start + kw.Pos.Length
 	p.trailing(p.lastEnd)
-	p.blank(0)
-	p.decls(sorted(&mod.Decls), 0, true)
+	p.blank(1)
+	p.decls(sorted(&mod.Decls), 1, true)
 	if internal := sorted(&mod.Internal); len(internal) > 0 {
-		kw, _ := p.tokenAfter(p.lastEnd, "internal")
-		p.element(kw.Pos.Start, 0, false, false, false)
+		kw, _ := p.tokenAfter(p.lastEnd, "where")
+		p.element(kw.Pos.Start, 1, false, false, false)
 		p.newline(0)
-		p.write("internal")
+		p.write("where")
 		p.lastEnd = kw.Pos.Start + kw.Pos.Length
 		p.trailing(p.lastEnd)
-		p.blank(0)
-		p.decls(internal, 0, true)
+		p.blank(1)
+		p.decls(internal, 1, true)
 	}
 }
 

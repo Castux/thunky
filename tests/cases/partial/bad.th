@@ -1,6 +1,6 @@
 import list in
 module
 
-first = {! List x _ -> x },
-second = l -> head! (tail! l),
-safe! = l -> length l
+	first = {! List x _ -> x },
+	second = l -> head! (tail! l),
+	safe! = l -> length l

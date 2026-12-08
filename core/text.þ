@@ -5,250 +5,250 @@ import core, list, maybe, math in
 
 module
 
--- char s: the code point of the first (or only) character of string s; the
--- character-literal idiom, char "a". Its argument is a non-empty literal, so
--- the empty case is unreachable rather than unhandled, which would mark every
--- user of char partial; char "" stops the program all the same.
-char : String -> Number,
-char = {
-	List c _ -> c,
-	Empty -> unreachable "char of the empty string"
-},
+	-- char s: the code point of the first (or only) character of string s; the
+	-- character-literal idiom, char "a". Its argument is a non-empty literal, so
+	-- the empty case is unreachable rather than unhandled, which would mark every
+	-- user of char partial; char "" stops the program all the same.
+	char : String -> Number,
+	char = {
+		List c _ -> c,
+		Empty -> unreachable "char of the empty string"
+	},
 
--- Named code points for characters that cannot appear in string literals
-nul : Number,
-nul       = 0, -- \0  null
-tab : Number,
-tab       = 9, -- \t  horizontal tab
-lf : Number,
-lf        = 10, -- \n  line feed (newline on Unix)
-cr : Number,
-cr        = 13, -- \r  carriage return
-esc : Number,
-esc       = 27, -- \e  escape
-space : Number,
-space     = 32, --     space
-dquote : Number,
-dquote    = 34, -- \"  double quote
-quote : Number,
-quote     = 39, -- \'  single quote (string delimiter in Thunky)
-backslash : Number,
-backslash = 92, -- \\  backslash
+	-- Named code points for characters that cannot appear in string literals
+	nul : Number,
+	nul       = 0, -- \0  null
+	tab : Number,
+	tab       = 9, -- \t  horizontal tab
+	lf : Number,
+	lf        = 10, -- \n  line feed (newline on Unix)
+	cr : Number,
+	cr        = 13, -- \r  carriage return
+	esc : Number,
+	esc       = 27, -- \e  escape
+	space : Number,
+	space     = 32, --     space
+	dquote : Number,
+	dquote    = 34, -- \"  double quote
+	quote : Number,
+	quote     = 39, -- \'  single quote (string delimiter in Thunky)
+	backslash : Number,
+	backslash = 92, -- \\  backslash
 
--- lines s: split on line feeds, treating a preceding carriage return as part
--- of the same break — so "\n" and "\r\n" both end a line, and a lone "\r" is
--- left alone rather than guessed at. A single trailing newline does not
--- produce a final empty line, so `lines` of a file that ends in a newline
--- gives exactly the lines it contains.
---
--- One-liner equivalent, with
---   dropTrailingEmpty = ls -> if (isEmpty ls) ls (if (isEmpty (last ls)) (init ls) ls):
---   lines = replaceAllSub [cr; lf] [lf] *> split [lf] *> dropTrailingEmpty
--- That is four passes and a full copy of the input — normalise every CRLF,
--- split again, then `last` and `init` to drop the trailing empty line — and
--- every program that reads stdin pays it. The direct recursion is one pass: the
--- empty input yields no lines at all, which is also what drops the final empty
--- line, since the text after a trailing newline is empty and recurses to [].
---
--- The span stops at either break character, so a line never holds the carriage
--- return in the first place and nothing has to look at its end to take one off;
--- what follows the line is what says how long the break is. A carriage return
--- with no line feed after it is not a break at all, and that is the one case
--- that costs anything: the line runs through it, so it has to be joined to
--- whatever the scan after it produces.
-lines : String -> List String,
-lines = {
-	Empty -> [],
-	s -> s > span (c -> and (neq lf c) (neq cr c)) > {
-		[line, Empty]       -> [line],                    -- no break: the last line
-		[line, List c rest] -> if (eq c lf)
-			(List line (lines rest))                      -- LF: a one-character break
-			(rest > {                                     -- the break starts with CR
-				Empty        -> [append [cr] line],       -- at the very end: a lone CR
-				List c2 more -> if (eq c2 lf)
-					(List line (lines more))              -- CRLF: a two-character break
-					(lines rest > {                       -- lone CR: no break here
-						List next others -> List (flatten [line; [cr]; next]) others,
-						Empty -> [append [cr] line]       -- unreachable: rest is not empty
-					})
-			})
-	}
-},
-
--- unlines ls: join a list of lines with line feeds, without a trailing one, so
--- that `unlines (lines s)` returns s for any s not ending in a newline.
-unlines : List String -> String,
-unlines = join [lf],
-
--- words s: split on runs of whitespace, discarding the empty pieces that
--- leading, trailing or repeated whitespace would otherwise leave.
-words : String -> List String,
-words = splitWith isSpace *> filter (isEmpty *> not),
-
--- unwords ws: join a list of words with single spaces.
-unwords : List String -> String,
-unwords = join " ",
-
--- trim s: remove leading and trailing whitespace from string s
-trim : String -> String,
-trim = trimStart *> trimEnd,
-
--- trimStart s, trimEnd s: s without its leading (trailing) whitespace
-trimStart : String -> String,
-trimStart = dropWhile isSpace,
-trimEnd : String -> String,
-trimEnd = dropWhileEnd isSpace,
-
--- format template values: fill a template from a list of strings, left to
--- right: each `%s` takes the next one. Render other values first, with `string`:
--- `format "%s is %s" ["Ada"; string 36]`. `%%s` is those two characters
--- literally, and any other `%` is itself, so "5% of" needs no escaping. A
--- placeholder with no value left is copied through unchanged, and values past
--- the last placeholder are ignored. String literals may span lines, so a
--- template can be a whole block.
-format : String -> List String -> String,
-format = template -> values -> template > {
-	Empty -> [],
-	List c rest ->
-		if (hasPrefix "%%s" template)   (prepend "%s" (format (drop 3 template) values))
-		< if (hasPrefix "%s" template)  (values > {
-			Empty    -> prepend "%s" (format (drop 2 template) []),
-			List v t -> prepend v (format (drop 2 template) t)
-		})
-		< List c (format rest values)
-},
-
--- Character classification — all functions take a Unicode code point (integer)
-
-isDigit : Number -> Bool,
-isDigit    = c -> and (lte c (char '0')) (lte (char '9') c), -- True if c is a digit
-isLower : Number -> Bool,
-isLower    = c -> and (lte c (char 'a')) (lte (char 'z') c), -- True if c is lowercase
-isUpper : Number -> Bool,
-isUpper    = c -> and (lte c (char 'A')) (lte (char 'Z') c), -- True if c is uppercase
-isAlpha : Number -> Bool,
-isAlpha    = c -> or (isLower c) (isUpper c), -- True if c is a letter
-isAlphaNum : Number -> Bool,
-isAlphaNum = c -> or (isAlpha c) (isDigit c), -- True if c is a letter or digit
-isSpace : Number -> Bool,
-isSpace    = c -> eq c space > or (eq c tab) > or (eq c lf) > or (eq c cr), -- True if c is whitespace
-
--- Character conversion
-digitValue : Number -> Number,
-digitValue = c -> sub (char '0') c, -- convert digit character to its numeric value
-digitChar : Number -> Number,
-digitChar = n -> add (char '0') n, -- convert numeric value to its digit character
-toLower : Number -> Number,
-toLower    = c -> if (isUpper c) (add (sub (char 'A') (char 'a')) c) c, -- convert to lowercase
-toUpper : Number -> Number,
-toUpper    = c -> if (isLower c) (sub (sub (char 'A') (char 'a')) c) c, -- convert to uppercase
-
-lowercase : String -> String,
-lowercase = map toLower, -- convert a whole string to lowercase
-uppercase : String -> String,
-uppercase = map toUpper, -- convert a whole string to uppercase
-
--- Numbers
-
--- parseNumber s: Some number written in s, or None if s is not exactly one
--- decimal number: an optional sign, digits, optionally a fraction (`.` and
--- digits) and an exponent (`e` or `E`, an optional sign, digits): "42",
--- "-0.5", "6.02e23". Nothing else is accepted, not even surrounding spaces
--- (trim them first). The digits are read as one integer and scaled by a power
--- of ten once, so "2.0025" is the same number as the literal 2.0025.
-parseNumber : String -> Maybe Number,
-parseNumber = s ->
-	let
-		-- 45 is '-', 43 '+'.
-		sign = { List 45 rest -> [negate, rest], List 43 rest -> [id, rest], other -> [id, other] },
-		natural = foldl (acc -> c -> add (mul 10 acc) (digitValue c)) 0,
-		-- An exponent: nothing at all, or e/E (101, 69), a sign and digits that
-		-- end the string.
-		exponent = {
-			Empty -> Some 0,
-			List c rest -> if (or (eq 101 c) (eq 69 c))
-				(sign rest > ([f, t] -> span isDigit t > {
-					[Empty, _] -> None,
-					[ds, Empty] -> Some (f (natural ds)),
-					_ -> None
-				}))
-				None
-		},
-		scale = m -> e -> if (lt 0 e) (fdiv (pow (negate e) 10) m) (mul (pow e 10) m),
-		-- 46 is '.'.
-		unsigned = t -> span isDigit t > {
-			[Empty, _] -> None,
-			[whole, List 46 afterDot] -> span isDigit afterDot > {
-				[Empty, _] -> None,
-				[frac, rest] -> exponent rest > map (e ->
-					scale (natural (prepend whole frac)) (sub (length frac) e))
-			},
-			[whole, rest] -> exponent rest > map (scale (natural whole))
+	-- lines s: split on line feeds, treating a preceding carriage return as part
+	-- of the same break — so "\n" and "\r\n" both end a line, and a lone "\r" is
+	-- left alone rather than guessed at. A single trailing newline does not
+	-- produce a final empty line, so `lines` of a file that ends in a newline
+	-- gives exactly the lines it contains.
+	--
+	-- One-liner equivalent, with
+	--   dropTrailingEmpty = ls -> if (isEmpty ls) ls (if (isEmpty (last ls)) (init ls) ls):
+	--   lines = replaceAllSub [cr; lf] [lf] *> split [lf] *> dropTrailingEmpty
+	-- That is four passes and a full copy of the input — normalise every CRLF,
+	-- split again, then `last` and `init` to drop the trailing empty line — and
+	-- every program that reads stdin pays it. The direct recursion is one pass: the
+	-- empty input yields no lines at all, which is also what drops the final empty
+	-- line, since the text after a trailing newline is empty and recurses to [].
+	--
+	-- The span stops at either break character, so a line never holds the carriage
+	-- return in the first place and nothing has to look at its end to take one off;
+	-- what follows the line is what says how long the break is. A carriage return
+	-- with no line feed after it is not a break at all, and that is the one case
+	-- that costs anything: the line runs through it, so it has to be joined to
+	-- whatever the scan after it produces.
+	lines : String -> List String,
+	lines = {
+		Empty -> [],
+		s -> s > span (c -> and (neq lf c) (neq cr c)) > {
+			[line, Empty]       -> [line],                    -- no break: the last line
+			[line, List c rest] -> if (eq c lf)
+				(List line (lines rest))                      -- LF: a one-character break
+				(rest > {                                     -- the break starts with CR
+					Empty        -> [append [cr] line],       -- at the very end: a lone CR
+					List c2 more -> if (eq c2 lf)
+						(List line (lines more))              -- CRLF: a two-character break
+						(lines rest > {                       -- lone CR: no break here
+							List next others -> List (flatten [line; [cr]; next]) others,
+							Empty -> [append [cr] line]       -- unreachable: rest is not empty
+						})
+				})
 		}
-	in
-		sign s > ([f, t] -> unsigned t > map f),
+	},
 
--- parseNumber! s: the number written in s; fails if it is not one
-parseNumber! : String -> Number,
-parseNumber! = parseNumber *> value!,
+	-- unlines ls: join a list of lines with line feeds, without a trailing one, so
+	-- that `unlines (lines s)` returns s for any s not ending in a newline.
+	unlines : List String -> String,
+	unlines = join [lf],
 
--- Ordering
+	-- words s: split on runs of whitespace, discarding the empty pieces that
+	-- leading, trailing or repeated whitespace would otherwise leave.
+	words : String -> List String,
+	words = splitWith isSpace *> filter (isEmpty *> not),
 
--- compare a b: how string b compares to string a, code point by code point;
--- a string that another extends comes first ("ab" before "abc"). Threshold
--- first, like core.compare, which it overloads: `sortBy compare` sorts strings
--- or numbers, by type.
-compare : String -> String -> Ordering,
-compare = a -> b -> [a, b] > {
-	[Empty, Empty]           -> Equal,
-	[Empty, _]               -> Greater,
-	[_, Empty]               -> Less,
-	[List ha ta, List hb tb] -> if (eq ha hb) (compare ta tb) (core.compare ha hb)
-},
+	-- unwords ws: join a list of words with single spaces.
+	unwords : List String -> String,
+	unwords = join " ",
 
--- sort l: strings in ascending order (list.sort for numbers)
-sort : List String -> List String,
-sort = sortBy compare,
+	-- trim s: remove leading and trailing whitespace from string s
+	trim : String -> String,
+	trim = trimStart *> trimEnd,
 
--- Output ---------------------------------------------------------------------
---
--- These print text: lists of strings, or rows of strings. Render other values
--- with `string` first: `xs > map string > writeList`.
+	-- trimStart s, trimEnd s: s without its leading (trailing) whitespace
+	trimStart : String -> String,
+	trimStart = dropWhile isSpace,
+	trimEnd : String -> String,
+	trimEnd = dropWhileEnd isSpace,
 
--- writeList l: print one string of l per line. Returns l, so it drops into a
--- pipeline. This is `map write > eval` without the `eval`: one write instead of
--- one per element, and no forcing hack to make the effects run.
-writeList : List String -> List String,
-writeList = {
-	Empty -> [],
-	l     -> seq (l > unlines > write) l
-},
+	-- format template values: fill a template from a list of strings, left to
+	-- right: each `%s` takes the next one. Render other values first, with `string`:
+	-- `format "%s is %s" ["Ada"; string 36]`. `%%s` is those two characters
+	-- literally, and any other `%` is itself, so "5% of" needs no escaping. A
+	-- placeholder with no value left is copied through unchanged, and values past
+	-- the last placeholder are ignored. String literals may span lines, so a
+	-- template can be a whole block.
+	format : String -> List String -> String,
+	format = template -> values -> template > {
+		Empty -> [],
+		List c rest ->
+			if (hasPrefix "%%s" template)   (prepend "%s" (format (drop 3 template) values))
+			< if (hasPrefix "%s" template)  (values > {
+				Empty    -> prepend "%s" (format (drop 2 template) []),
+				List v t -> prepend v (format (drop 2 template) t)
+			})
+			< List c (format rest values)
+	},
 
--- tableLines rows: rows of cells as a list of aligned lines, columns separated by
--- two spaces. Short rows are padded with empty cells; columns whose every cell
--- is a number's rendering are right-aligned; no line carries trailing spaces.
-tableLines : List (List String) -> List String,
-tableLines = {
-	Empty -> [],
-	rows  -> let
-		columns = rows > map length > maximumOr 0,
-		square  = rows > map (r -> append (replicate (sub (length r) columns) []) r),
-		cells   = transpose square,
-		-- a column whose every cell is a number's rendering (digits, at
-		-- most one leading '-', dots) is right-aligned
-		numericColumn = all (c -> let digits = c > dropWhile (eq (char '-')) in
-			and (isEmpty digits > not) (digits > all (d -> or (isDigit d) (eq (char '.') d)))),
-		specs   = zip (cells > map (map length *> maximumOr 0)) (cells > map numericColumn),
-		pad     = [width, numeric] -> c -> if numeric (padLeft width space c) (padRight width space c)
-	in
-		square > map (r -> zipWith pad specs r
-			> join "  "
-			> reverse > dropWhile isSpace > reverse)
-},
+	-- Character classification — all functions take a Unicode code point (integer)
 
--- writeTable rows: print rows of strings as an aligned table. Returns rows.
-writeTable : List (List String) -> List (List String),
-writeTable = {
-	Empty -> [],
-	rows  -> seq (rows > tableLines > unlines > write) rows
-}
+	isDigit : Number -> Bool,
+	isDigit    = c -> and (lte c (char '0')) (lte (char '9') c), -- True if c is a digit
+	isLower : Number -> Bool,
+	isLower    = c -> and (lte c (char 'a')) (lte (char 'z') c), -- True if c is lowercase
+	isUpper : Number -> Bool,
+	isUpper    = c -> and (lte c (char 'A')) (lte (char 'Z') c), -- True if c is uppercase
+	isAlpha : Number -> Bool,
+	isAlpha    = c -> or (isLower c) (isUpper c), -- True if c is a letter
+	isAlphaNum : Number -> Bool,
+	isAlphaNum = c -> or (isAlpha c) (isDigit c), -- True if c is a letter or digit
+	isSpace : Number -> Bool,
+	isSpace    = c -> eq c space > or (eq c tab) > or (eq c lf) > or (eq c cr), -- True if c is whitespace
+
+	-- Character conversion
+	digitValue : Number -> Number,
+	digitValue = c -> sub (char '0') c, -- convert digit character to its numeric value
+	digitChar : Number -> Number,
+	digitChar = n -> add (char '0') n, -- convert numeric value to its digit character
+	toLower : Number -> Number,
+	toLower    = c -> if (isUpper c) (add (sub (char 'A') (char 'a')) c) c, -- convert to lowercase
+	toUpper : Number -> Number,
+	toUpper    = c -> if (isLower c) (sub (sub (char 'A') (char 'a')) c) c, -- convert to uppercase
+
+	lowercase : String -> String,
+	lowercase = map toLower, -- convert a whole string to lowercase
+	uppercase : String -> String,
+	uppercase = map toUpper, -- convert a whole string to uppercase
+
+	-- Numbers
+
+	-- parseNumber s: Some number written in s, or None if s is not exactly one
+	-- decimal number: an optional sign, digits, optionally a fraction (`.` and
+	-- digits) and an exponent (`e` or `E`, an optional sign, digits): "42",
+	-- "-0.5", "6.02e23". Nothing else is accepted, not even surrounding spaces
+	-- (trim them first). The digits are read as one integer and scaled by a power
+	-- of ten once, so "2.0025" is the same number as the literal 2.0025.
+	parseNumber : String -> Maybe Number,
+	parseNumber = s ->
+		let
+			-- 45 is '-', 43 '+'.
+			sign = { List 45 rest -> [negate, rest], List 43 rest -> [id, rest], other -> [id, other] },
+			natural = foldl (acc -> c -> add (mul 10 acc) (digitValue c)) 0,
+			-- An exponent: nothing at all, or e/E (101, 69), a sign and digits that
+			-- end the string.
+			exponent = {
+				Empty -> Some 0,
+				List c rest -> if (or (eq 101 c) (eq 69 c))
+					(sign rest > ([f, t] -> span isDigit t > {
+						[Empty, _] -> None,
+						[ds, Empty] -> Some (f (natural ds)),
+						_ -> None
+					}))
+					None
+			},
+			scale = m -> e -> if (lt 0 e) (fdiv (pow (negate e) 10) m) (mul (pow e 10) m),
+			-- 46 is '.'.
+			unsigned = t -> span isDigit t > {
+				[Empty, _] -> None,
+				[whole, List 46 afterDot] -> span isDigit afterDot > {
+					[Empty, _] -> None,
+					[frac, rest] -> exponent rest > map (e ->
+						scale (natural (prepend whole frac)) (sub (length frac) e))
+				},
+				[whole, rest] -> exponent rest > map (scale (natural whole))
+			}
+		in
+			sign s > ([f, t] -> unsigned t > map f),
+
+	-- parseNumber! s: the number written in s; fails if it is not one
+	parseNumber! : String -> Number,
+	parseNumber! = parseNumber *> value!,
+
+	-- Ordering
+
+	-- compare a b: how string b compares to string a, code point by code point;
+	-- a string that another extends comes first ("ab" before "abc"). Threshold
+	-- first, like core.compare, which it overloads: `sortBy compare` sorts strings
+	-- or numbers, by type.
+	compare : String -> String -> Ordering,
+	compare = a -> b -> [a, b] > {
+		[Empty, Empty]           -> Equal,
+		[Empty, _]               -> Greater,
+		[_, Empty]               -> Less,
+		[List ha ta, List hb tb] -> if (eq ha hb) (compare ta tb) (core.compare ha hb)
+	},
+
+	-- sort l: strings in ascending order (list.sort for numbers)
+	sort : List String -> List String,
+	sort = sortBy compare,
+
+	-- Output ---------------------------------------------------------------------
+	--
+	-- These print text: lists of strings, or rows of strings. Render other values
+	-- with `string` first: `xs > map string > writeList`.
+
+	-- writeList l: print one string of l per line. Returns l, so it drops into a
+	-- pipeline. This is `map write > eval` without the `eval`: one write instead of
+	-- one per element, and no forcing hack to make the effects run.
+	writeList : List String -> List String,
+	writeList = {
+		Empty -> [],
+		l     -> seq (l > unlines > write) l
+	},
+
+	-- tableLines rows: rows of cells as a list of aligned lines, columns separated by
+	-- two spaces. Short rows are padded with empty cells; columns whose every cell
+	-- is a number's rendering are right-aligned; no line carries trailing spaces.
+	tableLines : List (List String) -> List String,
+	tableLines = {
+		Empty -> [],
+		rows  -> let
+			columns = rows > map length > maximumOr 0,
+			square  = rows > map (r -> append (replicate (sub (length r) columns) []) r),
+			cells   = transpose square,
+			-- a column whose every cell is a number's rendering (digits, at
+			-- most one leading '-', dots) is right-aligned
+			numericColumn = all (c -> let digits = c > dropWhile (eq (char '-')) in
+				and (isEmpty digits > not) (digits > all (d -> or (isDigit d) (eq (char '.') d)))),
+			specs   = zip (cells > map (map length *> maximumOr 0)) (cells > map numericColumn),
+			pad     = [width, numeric] -> c -> if numeric (padLeft width space c) (padRight width space c)
+		in
+			square > map (r -> zipWith pad specs r
+				> join "  "
+				> reverse > dropWhile isSpace > reverse)
+	},
+
+	-- writeTable rows: print rows of strings as an aligned table. Returns rows.
+	writeTable : List (List String) -> List (List String),
+	writeTable = {
+		Empty -> [],
+		rows  -> seq (rows > tableLines > unlines > write) rows
+	}

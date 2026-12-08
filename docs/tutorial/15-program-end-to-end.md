@@ -308,25 +308,25 @@ import core, list, maybe, text in
 
 module
 
-alias Stack = List Number,
+  alias Stack = List Number,
 
-operators : List [String, Number -> Number -> Number],
-operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
+  operators : List [String, Number -> Number -> Number],
+  operators = [["+", add]; ["-", flip sub]; ["*", mul]; ["/", flip fdiv]],
 
-isNumber : String -> Bool,
-isNumber = tok -> all text.isDigit tok,
+  isNumber : String -> Bool,
+  isNumber = tok -> all text.isDigit tok,
 
-apply! : String -> Stack -> Stack,
-apply! = tok -> {!
-  List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest
-},
+  apply! : String -> Stack -> Stack,
+  apply! = tok -> {!
+    List b (List a rest) -> List ((lookup tok operators > maybe.value!) a b) rest
+  },
 
-step! : Stack -> String -> Stack,
-step! = stack -> tok ->
-  if (isNumber tok) (List (text.parseNumber! tok) stack) (apply! tok stack),
+  step! : Stack -> String -> Stack,
+  step! = stack -> tok ->
+    if (isNumber tok) (List (text.parseNumber! tok) stack) (apply! tok stack),
 
-evalLine! : String -> Number,
-evalLine! = line -> line > list.split " " > foldl step! [] > head!
+  evalLine! : String -> Number,
+  evalLine! = line -> line > list.split " " > foldl step! [] > head!
 ```
 
 ```thunky-static

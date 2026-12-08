@@ -149,9 +149,9 @@ in
 ```
 
 ```text
-core/list.þ:45:12: head!: unhandled case: []
-head! = {! List h _ -> h },
-           ^^^^^^^^
+core/list.þ:45:13: head!: unhandled case: []
+	head! = {! List h _ -> h },
+	           ^^^^^^^^
 while reducing: priciest!
 ```
 
@@ -183,9 +183,9 @@ show (head! (filter (gt 100) [10; 20]))
 ```
 
 ```text
-core/list.þ:45:12: head!: unhandled case: []
-head! = {! List h _ -> h },
-           ^^^^^^^^
+core/list.þ:45:13: head!: unhandled case: []
+	head! = {! List h _ -> h },
+	           ^^^^^^^^
 ```
 
 Everything here is an anonymous subexpression, so there is nothing to name. An empty trace is itself a hint — the failing value was constructed inline, in the expression you are looking at. Naming your intermediate steps with `let` is therefore not just a readability choice; it is what makes runtime errors legible.
@@ -560,9 +560,9 @@ in
 <summary>Solution</summary>
 
 ```text
-core/maybe.þ:35:13: value!: unhandled case: None
-value! = {! Some x -> x },
-            ^^^^^^
+core/maybe.þ:35:14: value!: unhandled case: None
+	value! = {! Some x -> x },
+	            ^^^^^^
 while reducing: peak!
 ```
 

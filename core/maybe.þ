@@ -1,85 +1,85 @@
 -- maybe.þ: optional values.
 module
 
--- A Maybe a is either None, or Some x holding one value x.
-type Maybe a = None | Some a,
+	-- A Maybe a is either None, or Some x holding one value x.
+	type Maybe a = None | Some a,
 
-isSome : Maybe a -> Bool,
-isSome = {
-	Some _ -> True,
-	None -> False
-},
+	isSome : Maybe a -> Bool,
+	isSome = {
+		Some _ -> True,
+		None -> False
+	},
 
-isNone : Maybe a -> Bool,
-isNone = {
-	None -> True,
-	Some _ -> False
-},
+	isNone : Maybe a -> Bool,
+	isNone = {
+		None -> True,
+		Some _ -> False
+	},
 
-map : (a -> b) -> Maybe a -> Maybe b,
-map = f -> {
-	None -> None,
-	Some x -> Some (f x)
-},
+	map : (a -> b) -> Maybe a -> Maybe b,
+	map = f -> {
+		None -> None,
+		Some x -> Some (f x)
+	},
 
--- andThen f m: if m is Some x, apply f to x and return the result; propagate
--- None. f returns a Maybe, so andThen chains operations that may each fail.
-andThen : (a -> Maybe b) -> Maybe a -> Maybe b,
-andThen = f -> {
-	None -> None,
-	Some x -> f x
-},
+	-- andThen f m: if m is Some x, apply f to x and return the result; propagate
+	-- None. f returns a Maybe, so andThen chains operations that may each fail.
+	andThen : (a -> Maybe b) -> Maybe a -> Maybe b,
+	andThen = f -> {
+		None -> None,
+		Some x -> f x
+	},
 
--- value! m: the value in Some x; fails on None.
-value! : Maybe a -> a,
-value! = {! Some x -> x },
+	-- value! m: the value in Some x; fails on None.
+	value! : Maybe a -> a,
+	value! = {! Some x -> x },
 
--- orAbort message m: the value in Some x; for None, the program stops with
--- message (abort): a handled case, for input a program validates and refuses,
--- so the caller is not partial.
-orAbort : String -> Maybe a -> a,
-orAbort = message -> { Some x -> x, None -> abort message },
+	-- orAbort message m: the value in Some x; for None, the program stops with
+	-- message (abort): a handled case, for input a program validates and refuses,
+	-- so the caller is not partial.
+	orAbort : String -> Maybe a -> a,
+	orAbort = message -> { Some x -> x, None -> abort message },
 
--- withDefault def m: the value in Some x, or def for None
-valueOr : a -> Maybe a -> a,
-valueOr = def -> {
-	None -> def,
-	Some x -> x
-},
+	-- withDefault def m: the value in Some x, or def for None
+	valueOr : a -> Maybe a -> a,
+	valueOr = def -> {
+		None -> def,
+		Some x -> x
+	},
 
--- when cond x: Some x if cond holds, None otherwise.
--- For several branches, chain `if` with the left pipe instead:
--- `if c1 (Some x1) < if c2 (Some x2) < None`.
-when : Bool -> a -> Maybe a,
-when = cond -> x -> cond > { True -> Some x, False -> None },
+	-- when cond x: Some x if cond holds, None otherwise.
+	-- For several branches, chain `if` with the left pipe instead:
+	-- `if c1 (Some x1) < if c2 (Some x2) < None`.
+	when : Bool -> a -> Maybe a,
+	when = cond -> x -> cond > { True -> Some x, False -> None },
 
--- orElse other m: return m if it is Some, otherwise other. Both are Maybes and
--- so is the result, which is what distinguishes it from `withDefault`: orElse
--- picks the first of two Maybes and stays inside Maybe, where withDefault
--- leaves it.
-orElse : Maybe a -> Maybe a -> Maybe a,
-orElse = other -> {
-	None -> other,
-	Some x as m -> m
-},
+	-- orElse other m: return m if it is Some, otherwise other. Both are Maybes and
+	-- so is the result, which is what distinguishes it from `withDefault`: orElse
+	-- picks the first of two Maybes and stays inside Maybe, where withDefault
+	-- leaves it.
+	orElse : Maybe a -> Maybe a -> Maybe a,
+	orElse = other -> {
+		None -> other,
+		Some x as m -> m
+	},
 
--- fold def f m: f applied to the value in Some x, or def for None. The
--- general way out of a Maybe: withDefault def is fold def id.
-fold : a -> (b -> a) -> Maybe b -> a,
-fold = def -> f -> {
-	None -> def,
-	Some x -> f x
-},
+	-- fold def f m: f applied to the value in Some x, or def for None. The
+	-- general way out of a Maybe: withDefault def is fold def id.
+	fold : a -> (b -> a) -> Maybe b -> a,
+	fold = def -> f -> {
+		None -> def,
+		Some x -> f x
+	},
 
--- toList m: [x] for Some x, [] for None
-toList : Maybe a -> List a,
-toList = { None -> [], Some x -> [x] },
+	-- toList m: [x] for Some x, [] for None
+	toList : Maybe a -> List a,
+	toList = { None -> [], Some x -> [x] },
 
 
--- cat ms: the values of the Somes in ms, in order
-somes : List (Maybe a) -> List a,
-somes = {
-	Empty -> [],
-	List None rest -> somes rest,
-	List (Some x) rest -> List x (somes rest)
-}
+	-- cat ms: the values of the Somes in ms, in order
+	somes : List (Maybe a) -> List a,
+	somes = {
+		Empty -> [],
+		List None rest -> somes rest,
+		List (Some x) rest -> List x (somes rest)
+	}

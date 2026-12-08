@@ -13,79 +13,79 @@ import core, math, maybe, vec2 in
 
 module
 
-alias Mat2 = [Vec2, Vec2],
+	alias Mat2 = [Vec2, Vec2],
 
-identity : Mat2,
-identity = [[1, 0], [0, 1]],
+	identity : Mat2,
+	identity = [[1, 0], [0, 1]],
 
-zero : Mat2,
-zero = [[0, 0], [0, 0]],
+	zero : Mat2,
+	zero = [[0, 0], [0, 0]],
 
--- fromCols a b: the matrix whose columns are a and b
-fromCols : Vec2 -> Vec2 -> Mat2,
-fromCols = [a, c] -> [b, d] -> eval [[a, b], [c, d]],
+	-- fromCols a b: the matrix whose columns are a and b
+	fromCols : Vec2 -> Vec2 -> Mat2,
+	fromCols = [a, c] -> [b, d] -> eval [[a, b], [c, d]],
 
-transpose : Mat2 -> Mat2,
-transpose = [[a, b], [c, d]] -> eval [[a, c], [b, d]],
+	transpose : Mat2 -> Mat2,
+	transpose = [[a, b], [c, d]] -> eval [[a, c], [b, d]],
 
-add : Mat2 -> Mat2 -> Mat2,
-add = [r1, r2] -> [s1, s2] -> eval [vec2.add r1 s1, vec2.add r2 s2],
+	add : Mat2 -> Mat2 -> Mat2,
+	add = [r1, r2] -> [s1, s2] -> eval [vec2.add r1 s1, vec2.add r2 s2],
 
--- sub k m: m - k
-sub : Mat2 -> Mat2 -> Mat2,
-sub = [r1, r2] -> [s1, s2] -> eval [vec2.sub r1 s1, vec2.sub r2 s2],
+	-- sub k m: m - k
+	sub : Mat2 -> Mat2 -> Mat2,
+	sub = [r1, r2] -> [s1, s2] -> eval [vec2.sub r1 s1, vec2.sub r2 s2],
 
-negate : Mat2 -> Mat2,
-negate = [r1, r2] -> eval [vec2.negate r1, vec2.negate r2],
+	negate : Mat2 -> Mat2,
+	negate = [r1, r2] -> eval [vec2.negate r1, vec2.negate r2],
 
-scale : Number -> Mat2 -> Mat2,
-scale = k -> [r1, r2] -> eval [vec2.scale k r1, vec2.scale k r2],
+	scale : Number -> Mat2 -> Mat2,
+	scale = k -> [r1, r2] -> eval [vec2.scale k r1, vec2.scale k r2],
 
--- mul a b: the product a·b
-mul : Mat2 -> Mat2 -> Mat2,
-mul = [r1, r2] -> b -> transpose b > ([c1, c2] -> eval [
-	[vec2.dot r1 c1, vec2.dot r1 c2],
-	[vec2.dot r2 c1, vec2.dot r2 c2]
-]),
-
--- mulVec m v: m·v
-mulVec : Mat2 -> Vec2 -> Vec2,
-mulVec = [r1, r2] -> v -> eval [vec2.dot r1 v, vec2.dot r2 v],
-
--- pow e m: m^e for an integer e >= 0, by repeated squaring
-pow : Number -> Mat2 -> Mat2,
-pow = e -> m -> let
-	h = pow (div 2 e) m,
-	h2 = mul h h
-in
-	if (lte 0 e) identity < if (isEven e) h2 (mul m h2),
-
-det : Mat2 -> Number,
-det = [r1, r2] -> vec2.cross r1 r2,
-
--- adjugate m: the transposed cofactor matrix, m · adjugate m = det m · I
-adjugate : Mat2 -> Mat2,
-adjugate = [[a, b], [c, d]] -> eval [[d, math.negate b], [math.negate c, a]],
-
-trace : Mat2 -> Number,
-trace = [[a, _], [_, d]] -> builtin.add a d,
-
--- inverse m: Some m⁻¹, or None when det m is zero
-inverse : Mat2 -> Maybe Mat2,
-inverse = [[a, b], [c, d]] -> let
-	dt = det [[a, b], [c, d]]
-in
-	when (neq 0 dt) (eval [
-		[fdiv dt d, fdiv dt (math.negate b)],
-		[fdiv dt (math.negate c), fdiv dt a]
+	-- mul a b: the product a·b
+	mul : Mat2 -> Mat2 -> Mat2,
+	mul = [r1, r2] -> b -> transpose b > ([c1, c2] -> eval [
+		[vec2.dot r1 c1, vec2.dot r1 c2],
+		[vec2.dot r2 c1, vec2.dot r2 c2]
 	]),
 
--- solve m v: Some x with m·x = v, or None when det m is zero (Cramer's rule)
-solve : Mat2 -> Vec2 -> Maybe Vec2,
-solve = [[a, b], [c, d]] -> [x, y] -> let
-	dt = det [[a, b], [c, d]]
-in
-	when (neq 0 dt) (eval [
-		fdiv dt (det [[x, b], [y, d]]),
-		fdiv dt (det [[a, x], [c, y]])
-	])
+	-- mulVec m v: m·v
+	mulVec : Mat2 -> Vec2 -> Vec2,
+	mulVec = [r1, r2] -> v -> eval [vec2.dot r1 v, vec2.dot r2 v],
+
+	-- pow e m: m^e for an integer e >= 0, by repeated squaring
+	pow : Number -> Mat2 -> Mat2,
+	pow = e -> m -> let
+		h = pow (div 2 e) m,
+		h2 = mul h h
+	in
+		if (lte 0 e) identity < if (isEven e) h2 (mul m h2),
+
+	det : Mat2 -> Number,
+	det = [r1, r2] -> vec2.cross r1 r2,
+
+	-- adjugate m: the transposed cofactor matrix, m · adjugate m = det m · I
+	adjugate : Mat2 -> Mat2,
+	adjugate = [[a, b], [c, d]] -> eval [[d, math.negate b], [math.negate c, a]],
+
+	trace : Mat2 -> Number,
+	trace = [[a, _], [_, d]] -> builtin.add a d,
+
+	-- inverse m: Some m⁻¹, or None when det m is zero
+	inverse : Mat2 -> Maybe Mat2,
+	inverse = [[a, b], [c, d]] -> let
+		dt = det [[a, b], [c, d]]
+	in
+		when (neq 0 dt) (eval [
+			[fdiv dt d, fdiv dt (math.negate b)],
+			[fdiv dt (math.negate c), fdiv dt a]
+		]),
+
+	-- solve m v: Some x with m·x = v, or None when det m is zero (Cramer's rule)
+	solve : Mat2 -> Vec2 -> Maybe Vec2,
+	solve = [[a, b], [c, d]] -> [x, y] -> let
+		dt = det [[a, b], [c, d]]
+	in
+		when (neq 0 dt) (eval [
+			fdiv dt (det [[x, b], [y, d]]),
+			fdiv dt (det [[a, x], [c, y]])
+		])

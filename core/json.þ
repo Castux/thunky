@@ -31,205 +31,205 @@ import core, list, maybe, math, parser, text, result in
 
 module
 
-type Json = JNull | JBool Bool | JNumber Number | JString String
-	| JArray (List Json) | JObject (List [String, Json]),
+	type Json = JNull | JBool Bool | JNumber Number | JString String
+		| JArray (List Json) | JObject (List [String, Json]),
 
--- A Step of a path: an object key or an array index.
-type Step = Key String | Index Number,
+	-- A Step of a path: an object key or an array index.
+	type Step = Key String | Index Number,
 
--- --- inspection -----------------------------------------------------------
+	-- --- inspection -----------------------------------------------------------
 
-isNull : Json -> Bool,
-isNull = { JNull -> True, _ -> False },
+	isNull : Json -> Bool,
+	isNull = { JNull -> True, _ -> False },
 
--- get key value: the value for a key of an object, or None.
-get : String -> Json -> Maybe Json,
-get = key -> {
-	JObject pairs -> pairs > find ([k, _] -> equal k key) > map second,
-	_ -> None
-},
+	-- get key value: the value for a key of an object, or None.
+	get : String -> Json -> Maybe Json,
+	get = key -> {
+		JObject pairs -> pairs > find ([k, _] -> equal k key) > map second,
+		_ -> None
+	},
 
--- at index value: the element at a zero-based index of an array, or None.
-at : Number -> Json -> Maybe Json,
-at = index -> {
-	JArray items -> if (gte 0 index) (items > drop index > head) None,
-	_ -> None
-},
+	-- at index value: the element at a zero-based index of an array, or None.
+	at : Number -> Json -> Maybe Json,
+	at = index -> {
+		JArray items -> if (gte 0 index) (items > drop index > head) None,
+		_ -> None
+	},
 
--- path steps value: follow a chain of object keys and array indices.
-path : List Step -> Json -> Maybe Json,
-path = steps -> value -> foldl (current -> step ->
-	current > andThen (v -> step > { Key k -> get k v, Index i -> at i v }))
-	(Some value) steps,
+	-- path steps value: follow a chain of object keys and array indices.
+	path : List Step -> Json -> Maybe Json,
+	path = steps -> value -> foldl (current -> step ->
+		current > andThen (v -> step > { Key k -> get k v, Index i -> at i v }))
+		(Some value) steps,
 
--- Extractors, each None if the value is not of that type.
-asNumber : Json -> Maybe Number,
-asNumber = { JNumber n -> Some n, _ -> None },
-asString : Json -> Maybe String,
-asString = { JString s -> Some s, _ -> None },
-asBool : Json -> Maybe Bool,
-asBool   = { JBool b -> Some b, _ -> None },
-asArray : Json -> Maybe (List Json),
-asArray  = { JArray items -> Some items, _ -> None },
-asObject : Json -> Maybe (List [String, Json]),
-asObject = { JObject pairs -> Some pairs, _ -> None },
+	-- Extractors, each None if the value is not of that type.
+	asNumber : Json -> Maybe Number,
+	asNumber = { JNumber n -> Some n, _ -> None },
+	asString : Json -> Maybe String,
+	asString = { JString s -> Some s, _ -> None },
+	asBool : Json -> Maybe Bool,
+	asBool   = { JBool b -> Some b, _ -> None },
+	asArray : Json -> Maybe (List Json),
+	asArray  = { JArray items -> Some items, _ -> None },
+	asObject : Json -> Maybe (List [String, Json]),
+	asObject = { JObject pairs -> Some pairs, _ -> None },
 
 
--- --- parsing --------------------------------------------------------------
+	-- --- parsing --------------------------------------------------------------
 
--- parse text: Ok value if the whole of text is one JSON document, or Err
--- "invalid JSON at line L, column C: expected …" for the first error.
-parse : String -> Result Json String,
-parse = text -> parser.parse document text > result.mapErr (prepend "invalid JSON at "),
+	-- parse text: Ok value if the whole of text is one JSON document, or Err
+	-- "invalid JSON at line L, column C: expected …" for the first error.
+	parse : String -> Result Json String,
+	parse = text -> parser.parse document text > result.mapErr (prepend "invalid JSON at "),
 
--- parse! text: the JSON document in text; fails, showing parse's reason, if it is
--- not one.
-parse! : String -> Json,
-parse! = parse *> value!,
+	-- parse! text: the JSON document in text; fails, showing parse's reason, if it is
+	-- not one.
+	parse! : String -> Json,
+	parse! = parse *> value!,
 
--- --- printing -------------------------------------------------------------
+	-- --- printing -------------------------------------------------------------
 
--- stringify value: compact, no spaces.
-stringify : Json -> String,
-stringify = {
-	JNull         -> "null",
-	JBool b       -> if b "true" "false",
-	JNumber n     -> string n,
-	JString s     -> quote s,
-	JArray items  -> flatten ["["; items > map stringify > join ","; "]"],
-	JObject pairs -> flatten ["{";
-		pairs > map ([k, v] -> flatten [quote k; ":"; stringify v]) > join ",";
-		"}"]
-},
+	-- stringify value: compact, no spaces.
+	stringify : Json -> String,
+	stringify = {
+		JNull         -> "null",
+		JBool b       -> if b "true" "false",
+		JNumber n     -> string n,
+		JString s     -> quote s,
+		JArray items  -> flatten ["["; items > map stringify > join ","; "]"],
+		JObject pairs -> flatten ["{";
+			pairs > map ([k, v] -> flatten [quote k; ":"; stringify v]) > join ",";
+			"}"]
+	},
 
--- stringifyPretty indent value: one member or element per line, indented by
--- `indent` spaces per level. prettyAt indent depth value does the work.
-stringifyPretty : Number -> Json -> String,
-stringifyPretty = indent -> prettyAt indent 0
+	-- stringifyPretty indent value: one member or element per line, indented by
+	-- `indent` spaces per level. prettyAt indent depth value does the work.
+	stringifyPretty : Number -> Json -> String,
+	stringifyPretty = indent -> prettyAt indent 0
 
-internal
+where
 
--- The grammar. Every value is followed by any whitespace (token), so that
--- what comes after it starts at a meaningful character.
-document : Parser Json,
-document = parser.succeed id > parser.skip parser.spaces > parser.keep value,
+	-- The grammar. Every value is followed by any whitespace (token), so that
+	-- what comes after it starts at a meaningful character.
+	document : Parser Json,
+	document = parser.succeed id > parser.skip parser.spaces > parser.keep value,
 
-value : Parser Json,
-value = parser.label "a value" (parser.token (parser.oneOf [
-	stringLiteral > parser.map JString;
-	parser.number > parser.map JNumber;
-	keyword "true" (JBool True);
-	keyword "false" (JBool False);
-	keyword "null" JNull;
-	array;
-	object
-])),
-
-keyword : String -> Json -> Parser Json,
-keyword = word -> v -> parser.literal word > parser.map (const v),
-
--- symbol s: the punctuation s, and any whitespace after it
-symbol : String -> Parser String,
-symbol = s -> parser.token (parser.literal s),
-
-array : Parser Json,
-array = parser.between (symbol "[") (parser.literal "]") (parser.sepBy (symbol ",") value)
-	> parser.map JArray,
-
-object : Parser Json,
-object = parser.between (symbol "{") (parser.literal "}") (parser.sepBy (symbol ",") member)
-	> parser.map JObject,
-
-member : Parser [String, Json],
-member = parser.succeed (k -> v -> [k, v])
-	> parser.keep (parser.token stringLiteral)
-	> parser.skip (symbol ":")
-	> parser.keep value,
-
--- stringLiteral: a quoted string, its escapes decoded. Runs without escapes
--- are read whole. Where neither a run nor an escape starts, the string should
--- end: labelling them "a closing quote" too makes that the whole message at
--- the end of the text, while a malformed escape, which fails further in,
--- keeps its own.
-stringLiteral : Parser String,
-stringLiteral = parser.label "a string" (parser.succeed flatten
-	> parser.skip (parser.literal [dquote])
-	> parser.keep (parser.many (parser.label "a closing quote" (parser.oneOf [plainRun; escape])))
-	> parser.skip (parser.label "a closing quote" (parser.literal [dquote]))),
-
-plainRun : Parser String,
-plainRun = parser.takeWhile1 (c -> and (neq dquote c) (neq backslash c)),
-
--- escape: a backslash and what follows, as the one character it stands for
-escape : Parser String,
-escape = parser.succeed (c -> [c])
-	> parser.skip (parser.literal [backslash])
-	> parser.keep (parser.label "an escape" (parser.oneOf [
-		parser.charIn '"\/' ;
-		parser.charIn "bfnrt" > parser.map controlChar;
-		parser.succeed id > parser.skip (parser.literal "u") > parser.keep hex4
+	value : Parser Json,
+	value = parser.label "a value" (parser.token (parser.oneOf [
+		stringLiteral > parser.map JString;
+		parser.number > parser.map JNumber;
+		keyword "true" (JBool True);
+		keyword "false" (JBool False);
+		keyword "null" JNull;
+		array;
+		object
 	])),
 
--- controlChar c: the character of the escape \c, c one of "bfnrt"
-controlChar : Number -> Number,
-controlChar = c ->
-	if (eq c (char 'b')) 8
-	< if (eq c (char 'f')) 12
-	< if (eq c (char 'n')) lf
-	< if (eq c (char 'r')) cr
-	< tab,
+	keyword : String -> Json -> Parser Json,
+	keyword = word -> v -> parser.literal word > parser.map (const v),
 
--- hex4: four hexadecimal digits, as the number they write
-hex4 : Parser Number,
-hex4 = parser.succeed (a -> b -> c -> d -> foldl (acc -> x -> add x (mul 16 acc)) 0 [a; b; c; d])
-	> parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit,
+	-- symbol s: the punctuation s, and any whitespace after it
+	symbol : String -> Parser String,
+	symbol = s -> parser.token (parser.literal s),
 
-hexDigit : Parser Number,
-hexDigit = parser.label "a hexadecimal digit" (parser.charIn "0123456789abcdefABCDEF")
-	> parser.map (c ->
-		if (isDigit c) (digitValue c)
-		< if (lte c (char 'a')) (add 10 (sub (char 'a') c))
-		< add 10 (sub (char 'A') c)),
+	array : Parser Json,
+	array = parser.between (symbol "[") (parser.literal "]") (parser.sepBy (symbol ",") value)
+		> parser.map JArray,
 
--- quote s: s as a quoted JSON string. escapeOne c: one character, escaped.
-quote : String -> String,
-quote = s -> flatten [[dquote]; flatMap escapeOne s; [dquote]],
+	object : Parser Json,
+	object = parser.between (symbol "{") (parser.literal "}") (parser.sepBy (symbol ",") member)
+		> parser.map JObject,
 
-escapeOne : Number -> String,
-escapeOne = c ->
-	if (eq c dquote)      [backslash; dquote]
-	< if (eq c backslash) [backslash; backslash]
-	< if (eq c lf)        (List backslash "n")
-	< if (eq c cr)        (List backslash "r")
-	< if (eq c tab)       (List backslash "t")
-	< if (lt 32 c)        (flatten [[backslash]; "u"; padLeft 4 (char '0') (toHex4 c)])
-	< [c],
+	member : Parser [String, Json],
+	member = parser.succeed (k -> v -> [k, v])
+		> parser.keep (parser.token stringLiteral)
+		> parser.skip (symbol ":")
+		> parser.keep value,
 
-hexDigits : String,
-hexDigits = "0123456789abcdef",
-toHex4 : Number -> String,
-toHex4 = n -> if (eq n 0) "0" (toHexGo n),
--- `mod 16` is always in [0, 15], so nthOr's default is unreachable.
-toHexGo : Number -> String,
-toHexGo = n -> if (eq n 0) [] (append [nthOr 0 (mod 16 n) hexDigits] (toHexGo (div 16 n))),
+	-- stringLiteral: a quoted string, its escapes decoded. Runs without escapes
+	-- are read whole. Where neither a run nor an escape starts, the string should
+	-- end: labelling them "a closing quote" too makes that the whole message at
+	-- the end of the text, while a malformed escape, which fails further in,
+	-- keeps its own.
+	stringLiteral : Parser String,
+	stringLiteral = parser.label "a string" (parser.succeed flatten
+		> parser.skip (parser.literal [dquote])
+		> parser.keep (parser.many (parser.label "a closing quote" (parser.oneOf [plainRun; escape])))
+		> parser.skip (parser.label "a closing quote" (parser.literal [dquote]))),
 
-prettyAt : Number -> Number -> Json -> String,
-prettyAt = indent -> depth ->
-	let
-		pad   = n -> replicate (mul indent n) space,
-		inner = succ depth
-	in {
-		JArray items -> if (isEmpty items) "[]" (flatten [
-			"["; [lf];
-			items
-				> map (v -> flatten [pad inner; prettyAt indent inner v])
-				> join (flatten [","; [lf]]);
-			[lf]; pad depth; "]"]),
-		JObject pairs -> if (isEmpty pairs) "{}" (flatten [
-			"{"; [lf];
-			pairs
-				> map ([k, v] -> flatten [pad inner; quote k; ": "; prettyAt indent inner v])
-				> join (flatten [","; [lf]]);
-			[lf]; pad depth; "}"]),
-		v -> stringify v
-	}
+	plainRun : Parser String,
+	plainRun = parser.takeWhile1 (c -> and (neq dquote c) (neq backslash c)),
+
+	-- escape: a backslash and what follows, as the one character it stands for
+	escape : Parser String,
+	escape = parser.succeed (c -> [c])
+		> parser.skip (parser.literal [backslash])
+		> parser.keep (parser.label "an escape" (parser.oneOf [
+			parser.charIn '"\/' ;
+			parser.charIn "bfnrt" > parser.map controlChar;
+			parser.succeed id > parser.skip (parser.literal "u") > parser.keep hex4
+		])),
+
+	-- controlChar c: the character of the escape \c, c one of "bfnrt"
+	controlChar : Number -> Number,
+	controlChar = c ->
+		if (eq c (char 'b')) 8
+		< if (eq c (char 'f')) 12
+		< if (eq c (char 'n')) lf
+		< if (eq c (char 'r')) cr
+		< tab,
+
+	-- hex4: four hexadecimal digits, as the number they write
+	hex4 : Parser Number,
+	hex4 = parser.succeed (a -> b -> c -> d -> foldl (acc -> x -> add x (mul 16 acc)) 0 [a; b; c; d])
+		> parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit > parser.keep hexDigit,
+
+	hexDigit : Parser Number,
+	hexDigit = parser.label "a hexadecimal digit" (parser.charIn "0123456789abcdefABCDEF")
+		> parser.map (c ->
+			if (isDigit c) (digitValue c)
+			< if (lte c (char 'a')) (add 10 (sub (char 'a') c))
+			< add 10 (sub (char 'A') c)),
+
+	-- quote s: s as a quoted JSON string. escapeOne c: one character, escaped.
+	quote : String -> String,
+	quote = s -> flatten [[dquote]; flatMap escapeOne s; [dquote]],
+
+	escapeOne : Number -> String,
+	escapeOne = c ->
+		if (eq c dquote)      [backslash; dquote]
+		< if (eq c backslash) [backslash; backslash]
+		< if (eq c lf)        (List backslash "n")
+		< if (eq c cr)        (List backslash "r")
+		< if (eq c tab)       (List backslash "t")
+		< if (lt 32 c)        (flatten [[backslash]; "u"; padLeft 4 (char '0') (toHex4 c)])
+		< [c],
+
+	hexDigits : String,
+	hexDigits = "0123456789abcdef",
+	toHex4 : Number -> String,
+	toHex4 = n -> if (eq n 0) "0" (toHexGo n),
+	-- `mod 16` is always in [0, 15], so nthOr's default is unreachable.
+	toHexGo : Number -> String,
+	toHexGo = n -> if (eq n 0) [] (append [nthOr 0 (mod 16 n) hexDigits] (toHexGo (div 16 n))),
+
+	prettyAt : Number -> Number -> Json -> String,
+	prettyAt = indent -> depth ->
+		let
+			pad   = n -> replicate (mul indent n) space,
+			inner = succ depth
+		in {
+			JArray items -> if (isEmpty items) "[]" (flatten [
+				"["; [lf];
+				items
+					> map (v -> flatten [pad inner; prettyAt indent inner v])
+					> join (flatten [","; [lf]]);
+				[lf]; pad depth; "]"]),
+			JObject pairs -> if (isEmpty pairs) "{}" (flatten [
+				"{"; [lf];
+				pairs
+					> map ([k, v] -> flatten [pad inner; quote k; ": "; prettyAt indent inner v])
+					> join (flatten [","; [lf]]);
+				[lf]; pad depth; "}"]),
+			v -> stringify v
+		}

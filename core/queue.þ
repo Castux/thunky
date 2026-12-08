@@ -9,100 +9,100 @@ import core, list, math, maybe in
 
 module
 
--- empty: the queue with no elements
-empty : Queue a,
-empty = Queue 0 [] 0 [],
+	-- empty: the queue with no elements
+	empty : Queue a,
+	empty = Queue 0 [] 0 [],
 
--- singleton x: the queue holding x alone
-singleton : a -> Queue a,
-singleton = x -> Queue 1 [x] 0 [],
+	-- singleton x: the queue holding x alone
+	singleton : a -> Queue a,
+	singleton = x -> Queue 1 [x] 0 [],
 
--- fromList l: the elements of the finite list l, its head at the front; O(n)
-fromList : List a -> Queue a,
-fromList = l -> rebalance (Queue (length l) l 0 []),
+	-- fromList l: the elements of the finite list l, its head at the front; O(n)
+	fromList : List a -> Queue a,
+	fromList = l -> rebalance (Queue (length l) l 0 []),
 
--- toList q: the elements of q, from front to back
-toList : Queue a -> List a,
-toList = { Queue _ f _ r -> prepend f (reverse r) },
+	-- toList q: the elements of q, from front to back
+	toList : Queue a -> List a,
+	toList = { Queue _ f _ r -> prepend f (reverse r) },
 
-isEmpty : Queue a -> Bool,
-isEmpty = q -> eq 0 (size q),
+	isEmpty : Queue a -> Bool,
+	isEmpty = q -> eq 0 (size q),
 
--- size q: the number of elements; O(1)
-size : Queue a -> Number,
-size = { Queue lf _ lr _ -> add lf lr },
+	-- size q: the number of elements; O(1)
+	size : Queue a -> Number,
+	size = { Queue lf _ lr _ -> add lf lr },
 
--- pushFront x q, pushBack x q: q with x added at the front (back)
-pushFront : a -> Queue a -> Queue a,
-pushFront = x -> { Queue lf f lr r -> rebalance (Queue (succ lf) (List x f) lr r) },
-pushBack : a -> Queue a -> Queue a,
-pushBack = x -> { Queue lf f lr r -> rebalance (Queue lf f (succ lr) (List x r)) },
+	-- pushFront x q, pushBack x q: q with x added at the front (back)
+	pushFront : a -> Queue a -> Queue a,
+	pushFront = x -> { Queue lf f lr r -> rebalance (Queue (succ lf) (List x f) lr r) },
+	pushBack : a -> Queue a -> Queue a,
+	pushBack = x -> { Queue lf f lr r -> rebalance (Queue lf f (succ lr) (List x r)) },
 
--- uncons q: Some [front element, the rest], or None if q is empty
-uncons : Queue a -> Maybe [a, Queue a],
-uncons = {
-	Queue lf (List x f) lr r -> Some [x, rebalance (Queue (pred lf) f lr r)],
-	Queue _ Empty _ (List x _) -> Some [x, empty], -- the back holds one element at most
-	Queue _ Empty _ Empty -> None
-},
+	-- uncons q: Some [front element, the rest], or None if q is empty
+	uncons : Queue a -> Maybe [a, Queue a],
+	uncons = {
+		Queue lf (List x f) lr r -> Some [x, rebalance (Queue (pred lf) f lr r)],
+		Queue _ Empty _ (List x _) -> Some [x, empty], -- the back holds one element at most
+		Queue _ Empty _ Empty -> None
+	},
 
--- unsnoc q: Some [the rest, back element], or None if q is empty
-unsnoc : Queue a -> Maybe [Queue a, a],
-unsnoc = {
-	Queue lf f lr (List x r) -> Some [rebalance (Queue lf f (pred lr) r), x],
-	Queue _ (List x _) _ Empty -> Some [empty, x], -- the front holds one element at most
-	Queue _ Empty _ Empty -> None
-},
+	-- unsnoc q: Some [the rest, back element], or None if q is empty
+	unsnoc : Queue a -> Maybe [Queue a, a],
+	unsnoc = {
+		Queue lf f lr (List x r) -> Some [rebalance (Queue lf f (pred lr) r), x],
+		Queue _ (List x _) _ Empty -> Some [empty, x], -- the front holds one element at most
+		Queue _ Empty _ Empty -> None
+	},
 
--- front q, back q: Some front (back) element, or None if q is empty
-front : Queue a -> Maybe a,
-front = uncons *> map first,
-back : Queue a -> Maybe a,
-back = unsnoc *> map second,
+	-- front q, back q: Some front (back) element, or None if q is empty
+	front : Queue a -> Maybe a,
+	front = uncons *> map first,
+	back : Queue a -> Maybe a,
+	back = unsnoc *> map second,
 
--- front! q, back! q: the same; fail on an empty queue
-front! : Queue a -> a,
-front! = front *> value!,
-back! : Queue a -> a,
-back! = back *> value!,
+	-- front! q, back! q: the same; fail on an empty queue
+	front! : Queue a -> a,
+	front! = front *> value!,
+	back! : Queue a -> a,
+	back! = back *> value!,
 
--- frontOr def q, backOr def q: the front (back) element, or def if q is empty
-frontOr : a -> Queue a -> a,
-frontOr = def -> front *> valueOr def,
-backOr : a -> Queue a -> a,
-backOr = def -> back *> valueOr def,
+	-- frontOr def q, backOr def q: the front (back) element, or def if q is empty
+	frontOr : a -> Queue a -> a,
+	frontOr = def -> front *> valueOr def,
+	backOr : a -> Queue a -> a,
+	backOr = def -> back *> valueOr def,
 
--- popFront q, popBack q: Some q without its front (back) element, or None if
--- q is empty
-popFront : Queue a -> Maybe (Queue a),
-popFront = uncons *> map second,
-popBack : Queue a -> Maybe (Queue a),
-popBack = unsnoc *> map first,
+	-- popFront q, popBack q: Some q without its front (back) element, or None if
+	-- q is empty
+	popFront : Queue a -> Maybe (Queue a),
+	popFront = uncons *> map second,
+	popBack : Queue a -> Maybe (Queue a),
+	popBack = unsnoc *> map first,
 
--- popFront! q, popBack! q: the same; fail on an empty queue
-popFront! : Queue a -> Queue a,
-popFront! = popFront *> value!,
-popBack! : Queue a -> Queue a,
-popBack! = popBack *> value!
+	-- popFront! q, popBack! q: the same; fail on an empty queue
+	popFront! : Queue a -> Queue a,
+	popFront! = popFront *> value!,
+	popBack! : Queue a -> Queue a,
+	popBack! = popBack *> value!
 
-internal
+where
 
--- A Queue holds the length and the elements of its front half, front first,
--- and the length and the elements of its back half, back first. Neither half
--- is longer than 3 times the other plus one, so an empty half leaves one
--- element at most in the other; rebalance restores this by moving half the
--- elements, lazily, which the operations that follow pay for.
-type Queue a = Queue Number (List a) Number (List a),
+	-- A Queue holds the length and the elements of its front half, front first,
+	-- and the length and the elements of its back half, back first. Neither half
+	-- is longer than 3 times the other plus one, so an empty half leaves one
+	-- element at most in the other; rebalance restores this by moving half the
+	-- elements, lazily, which the operations that follow pay for.
+	type Queue a = Queue Number (List a) Number (List a),
 
-rebalance : Queue a -> Queue a,
-rebalance = { Queue lf f lr r as q ->
-	let
-		n = add lf lr,
-		half = div 2 n
-	in
-		if (gt (succ (mul 3 lr)) lf)
-			(Queue half (take half f) (sub half n) (prepend r (reverse (drop half f)))) <
-		if (gt (succ (mul 3 lf)) lr)
-			(Queue (sub half n) (prepend f (reverse (drop half r))) half (take half r)) <
-		q
-}
+	rebalance : Queue a -> Queue a,
+	rebalance = { Queue lf f lr r as q ->
+		let
+			n = add lf lr,
+			half = div 2 n
+		in
+			if (gt (succ (mul 3 lr)) lf)
+				(Queue half (take half f) (sub half n) (prepend r (reverse (drop half f)))) <
+			if (gt (succ (mul 3 lf)) lr)
+				(Queue (sub half n) (prepend f (reverse (drop half r))) half (take half r)) <
+			q
+	}

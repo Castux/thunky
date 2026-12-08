@@ -21,21 +21,21 @@ import list in
 
 module
 
-mean   = xs -> fdiv (length xs) (sum xs),
-median! = xs ->
-  let
-    sorted = sort xs,
-    n      = length sorted,
-    mid    = div 2 n
-  in nth! mid sorted,
-variance = xs ->
-  let
-    m  = mean xs,
-    ds = map (x -> pow 2 (sub m x)) xs
-  in mean ds
+  mean   = xs -> fdiv (length xs) (sum xs),
+  median! = xs ->
+    let
+      sorted = sort xs,
+      n      = length sorted,
+      mid    = div 2 n
+    in nth! mid sorted,
+  variance = xs ->
+    let
+      m  = mean xs,
+      ds = map (x -> pow 2 (sub m x)) xs
+    in mean ds
 ```
 
-Every declaration after `module` is **public**: an importer can use it. Helpers that are not part of the interface go in an `internal` section ([below](#internal-declarations)).
+Every declaration after `module` is **public**: an importer can use it. Helpers that are not part of the interface go in a `where` section ([below](#internal-declarations)).
 
 ---
 
@@ -53,13 +53,13 @@ Create a file `vec2.þ` (a 2D vector library):
 -- vec2.þ
 module
 
-zero      = [0, 0],
-add       = [ax, ay] -> [bx, by] -> [add ax bx, add ay by],
-scale     = s -> [x, y] -> [mul s x, mul s y],
-dot       = [ax, ay] -> [bx, by] -> add (mul ax bx) (mul ay by),
-lengthSq  = v -> dot v v,
-length    = v -> sqrt (lengthSq v),
-normalize = v -> let l = length v in scale (fdiv l 1) v
+  zero      = [0, 0],
+  add       = [ax, ay] -> [bx, by] -> [add ax bx, add ay by],
+  scale     = s -> [x, y] -> [mul s x, mul s y],
+  dot       = [ax, ay] -> [bx, by] -> add (mul ax bx) (mul ay by),
+  lengthSq  = v -> dot v v,
+  length    = v -> sqrt (lengthSq v),
+  normalize = v -> let l = length v in scale (fdiv l 1) v
 ```
 
 This does not compile. The module-level binding `add` shadows the builtin `add` for every other binding in the module, including itself, so `add ax bx` inside `vec2.add` is a recursive call on the fields of a pair — which would have to be pairs themselves, and pairs of pairs, forever:
@@ -77,13 +77,13 @@ Use a name that does not clash with any builtin:
 -- vec2.þ
 module
 
-zero      = [0, 0],
-vadd      = [ax, ay] -> [bx, by] -> [add ax bx, add ay by],
-scale     = s -> [x, y] -> [mul s x, mul s y],
-dot       = [ax, ay] -> [bx, by] -> add (mul ax bx) (mul ay by),
-lengthSq  = v -> dot v v,
-length    = v -> sqrt (lengthSq v),
-normalize = v -> let l = length v in scale (fdiv l 1) v
+  zero      = [0, 0],
+  vadd      = [ax, ay] -> [bx, by] -> [add ax bx, add ay by],
+  scale     = s -> [x, y] -> [mul s x, mul s y],
+  dot       = [ax, ay] -> [bx, by] -> add (mul ax bx) (mul ay by),
+  lengthSq  = v -> dot v v,
+  length    = v -> sqrt (lengthSq v),
+  normalize = v -> let l = length v in scale (fdiv l 1) v
 ```
 
 Now `vadd` does not shadow anything, and `add` inside `vadd`'s body refers to the builtin.
@@ -145,14 +145,14 @@ A module's declaration list may also hold type declarations, aliases and signatu
 -- shape.þ
 module
 
-type Shape = Circle Number | Rect Number Number,
-alias Point = [Number, Number],
+  type Shape = Circle Number | Rect Number Number,
+  alias Point = [Number, Number],
 
-area : Shape -> Number,
-area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h },
+  area : Shape -> Number,
+  area = { Circle r -> mul 3.14159 (mul r r), Rect w h -> mul w h },
 
-origin : Point,
-origin = [0, 0]
+  origin : Point,
+  origin = [0, 0]
 ```
 
 An importer gets the types and constructors exactly as it gets the bindings: unqualified (`Circle 2`, `Shape` in a signature) or qualified (`shape.Circle 2`, `shape.Shape`):
@@ -177,25 +177,25 @@ Signatures are optional: `shape.þ` type-checks without them, and `thunky --dump
 
 ## Internal declarations
 
-Helpers that are not part of a module's interface go in an `internal` section after the public declarations:
+Helpers that are not part of a module's interface go in a `where` section after the public declarations. Both sections are indented one level:
 
 ```thunky-static
 -- stack.þ
 module
 
-empty : Stack a,
-empty = wrap [],
+  empty : Stack a,
+  empty = wrap [],
 
-push : a -> Stack a -> Stack a,
-push = x -> { Stack l -> wrap (List x l) },
+  push : a -> Stack a -> Stack a,
+  push = x -> { Stack l -> wrap (List x l) },
 
-toList : Stack a -> List a,
-toList = { Stack l -> l }
+  toList : Stack a -> List a,
+  toList = { Stack l -> l }
 
-internal
+where
 
-type Stack a = Stack (List a),
-wrap = Stack
+  type Stack a = Stack (List a),
+  wrap = Stack
 ```
 
 An importer sees `empty`, `push` and `toList`, and nothing of the `internal` section: `stack.wrap` is the error "wrap is internal to module stack". The type `Stack` is internal too, but the public signatures name it, so it is exported **abstract**: an importer can write `stack.Stack Number` in a signature, but cannot build a `Stack` or match on its constructor. Only `empty` and `push` make stacks, so the representation can change without breaking any importer.
@@ -240,7 +240,7 @@ Because the runtime checks the program's directory and the current directory fir
 -- comb.þ   (in your project directory)
 module
 
-choose = n -> xs -> ...     -- your custom version
+  choose = n -> xs -> ...     -- your custom version
 ```
 
 This replaces the built-in `comb` module for that run — it does not extend it, so anything your file does not define is simply gone. Useful for experimentation, debugging, or providing an optimized version. Exercise 14.4 walks through what that looks like in practice.
@@ -259,34 +259,34 @@ import core, list in
 
 module
 
-mean : List Number -> Number,
-mean = xs ->
-  fdiv (length xs) (sum xs),
+  mean : List Number -> Number,
+  mean = xs ->
+    fdiv (length xs) (sum xs),
 
-variance : List Number -> Number,
-variance = xs ->
-  let m = mean xs in
-    map (x -> pow 2 (sub m x)) xs > mean,
+  variance : List Number -> Number,
+  variance = xs ->
+    let m = mean xs in
+      map (x -> pow 2 (sub m x)) xs > mean,
 
-stddev : List Number -> Number,
-stddev = xs -> sqrt (variance xs),
+  stddev : List Number -> Number,
+  stddev = xs -> sqrt (variance xs),
 
-median! : List Number -> Number,
-median! = xs ->
-  let
-    sorted = sort xs,
-    n      = length sorted,
-    mid    = div 2 n
-  in
-    nth! mid sorted,
+  median! : List Number -> Number,
+  median! = xs ->
+    let
+      sorted = sort xs,
+      n      = length sorted,
+      mid    = div 2 n
+    in
+      nth! mid sorted,
 
-mode! : List a -> a,
-mode! = xs ->
-  let
-    withCounts = nub xs > map (x -> [count (equal x) xs, x]),
-    better     = [bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx]
-  in
-    foldl better (head! withCounts) (tail! withCounts) > second
+  mode! : List a -> a,
+  mode! = xs ->
+    let
+      withCounts = nub xs > map (x -> [count (equal x) xs, x]),
+      better     = [bc, bx] -> [c, x] -> if (gt bc c) [c, x] [bc, bx]
+    in
+      foldl better (head! withCounts) (tail! withCounts) > second
 ```
 
 `mode!` works on any list, since it only compares elements with `equal`; its signature says so with the type variable `a`.
@@ -337,31 +337,31 @@ import core, list in
 
 module
 
--- A matrix is a list of rows, where each row is a list of numbers.
-alias Matrix = List (List Number),
+  -- A matrix is a list of rows, where each row is a list of numbers.
+  alias Matrix = List (List Number),
 
-make      : List (List Number) -> Matrix,
-make      = rows -> rows,
-rows      = m -> length m,
-cols      = m -> m > headOr [] > length,
-get!      = r -> c -> m -> nth! c (nth! r m),
-row!      = r -> nth! r,
-col!      = c -> map (nth! c),
+  make      : List (List Number) -> Matrix,
+  make      = rows -> rows,
+  rows      = m -> length m,
+  cols      = m -> m > headOr [] > length,
+  get!      = r -> c -> m -> nth! c (nth! r m),
+  row!      = r -> nth! r,
+  col!      = c -> map (nth! c),
 
-transpose = list.transpose,
+  transpose = list.transpose,
 
-addMat = zipWith (zipWith add),
+  addMat = zipWith (zipWith add),
 
-mulMat : Matrix -> Matrix -> Matrix,
-mulMat = a -> b ->
-  let bt = transpose b in
-    map (rowA -> map (rowB -> zipWith mul rowA rowB > sum) bt) a,
+  mulMat : Matrix -> Matrix -> Matrix,
+  mulMat = a -> b ->
+    let bt = transpose b in
+      map (rowA -> map (rowB -> zipWith mul rowA rowB > sum) bt) a,
 
-identity : Number -> Matrix,
-identity = n ->
-  range 0 n > map (i -> range 0 n > map (j -> if (eq i j) 1 0)),
+  identity : Number -> Matrix,
+  identity = n ->
+    range 0 n > map (i -> range 0 n > map (j -> if (eq i j) 1 0)),
 
-scalarMul = s -> map (map (mul s))
+  scalarMul = s -> map (map (mul s))
 ```
 
 `transpose = list.transpose` is qualified on purpose: the module's own `transpose` shadows the imported one, so an unqualified `transpose` on the right would be the binding itself.
@@ -385,7 +385,7 @@ Output: `[[[19; 22]; [43; 50]], [[1; 3]; [2; 4]], [[1; 0]; [0; 1]]]`
 ## Summary
 
 - A module file is an optional import clause, then `module` and a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
-- Declarations after `module` are public; those after `internal` are visible only inside the module. An internal type named by the public signatures is exported abstract.
+- Declarations after `module` are public; those after `where` are internal: visible only inside the module. An internal type named by the public signatures is exported abstract.
 - Import with `import name1, name2, ... in`, standard library modules included. Only the builtin module (`Bool`, `List`, `String`, the builtins) is imported implicitly.
 - Names, types and constructors are available unqualified and as `module.name` / `module.Name`.
 - The program's directory, then the current directory, are searched before the embedded stdlib.
@@ -414,10 +414,10 @@ Then write a program that imports and uses all four.
 ```thunky-static
 module
 
-circleArea   = r -> mul (mul r r) 3.14159265,
-rectArea     = w -> h -> mul w h,
-triangleArea = b -> h -> fdiv 2 (mul b h),
-hypot        = a -> b -> sqrt (add (mul a a) (mul b b))
+  circleArea   = r -> mul (mul r r) 3.14159265,
+  rectArea     = w -> h -> mul w h,
+  triangleArea = b -> h -> fdiv 2 (mul b h),
+  hypot        = a -> b -> sqrt (add (mul a a) (mul b b))
 ```
 
 `main.þ`:
@@ -451,24 +451,24 @@ Write a `roman.þ` module that converts positive integers to Roman numerals. The
 import list in
 module
 
-toRoman : Number -> String,
-toRoman = n -> convert n table > flatten
+  toRoman : Number -> String,
+  toRoman = n -> convert n table > flatten
 
-internal
+where
 
-table = [
-  [1000, "M"]; [900, "CM"]; [500, "D"]; [400, "CD"];
-  [100, "C"]; [90, "XC"]; [50, "L"]; [40, "XL"];
-  [10, "X"]; [9, "IX"]; [5, "V"]; [4, "IV"]; [1, "I"]
-],
+  table = [
+    [1000, "M"]; [900, "CM"]; [500, "D"]; [400, "CD"];
+    [100, "C"]; [90, "XC"]; [50, "L"]; [40, "XL"];
+    [10, "X"]; [9, "IX"]; [5, "V"]; [4, "IV"]; [1, "I"]
+  ],
 
-convert = remaining -> {
-  Empty -> [],
-  List [val, sym] rest ->
-    prepend
-      (replicate (div val remaining) sym)
-      (convert (mod val remaining) rest)
-}
+  convert = remaining -> {
+    Empty -> [],
+    List [val, sym] rest ->
+      prepend
+        (replicate (div val remaining) sym)
+        (convert (mod val remaining) rest)
+  }
 ```
 
 `main.þ`:
@@ -512,13 +512,13 @@ import list, math in
 
 module
 
-sumSquares = xs -> xs > map (x -> mul x x) > sum,
-average    = xs -> fdiv (length xs) (sum xs),
-chunk      = n -> {
-  Empty -> [],
-  xs -> List (take n xs) (chunk n (drop n xs))
-},
-evens      = filter math.isEven
+  sumSquares = xs -> xs > map (x -> mul x x) > sum,
+  average    = xs -> fdiv (length xs) (sum xs),
+  chunk      = n -> {
+    Empty -> [],
+    xs -> List (take n xs) (chunk n (drop n xs))
+  },
+  evens      = filter math.isEven
 ```
 
 The program above fails, and it is worth seeing exactly how:
@@ -564,7 +564,7 @@ The runtime searches the program's directory before the embedded stdlib, so a lo
 -- comb.þ
 module
 
-permutations = l -> [l]
+  permutations = l -> [l]
 ```
 
 `main.þ`:
@@ -612,14 +612,14 @@ Then write a program that constructs and evaluates a few expressions.
 ```thunky-static
 module
 
-type Expr = Num Number | Add Expr Expr | Mul Expr Expr,
+  type Expr = Num Number | Add Expr Expr | Mul Expr Expr,
 
-evaluate : Expr -> Number,
-evaluate = {
-  Num n            -> n,
-  Add left right   -> add (evaluate left) (evaluate right),
-  Mul left right   -> mul (evaluate left) (evaluate right)
-}
+  evaluate : Expr -> Number,
+  evaluate = {
+    Num n            -> n,
+    Add left right   -> add (evaluate left) (evaluate right),
+    Mul left right   -> mul (evaluate left) (evaluate right)
+  }
 ```
 
 `main.þ`:

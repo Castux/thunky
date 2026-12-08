@@ -15,7 +15,7 @@ color green "\"(\\.|[^\"\\])*\""
 color green "'[^']*'"
 
 # Keywords
-color cyan "\<(let|in|module|internal|import|type|alias|as)\>"
+color cyan "\<(let|in|module|where|import|type|alias|as)\>"
 
 # Types and constructors: an uppercase initial
 color brightblue "\<[A-Z][A-Za-z0-9_]*\>"

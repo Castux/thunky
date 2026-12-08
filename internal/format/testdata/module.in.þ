@@ -1,4 +1,4 @@
--- A module: sorted imports, one blank line after module and around internal,
+-- A module: sorted imports, one blank line after module and around where,
 -- blank lines between declarations kept (collapsed to one), none between a
 -- signature and its binding.
 import text,   list, core in
@@ -16,6 +16,6 @@ type   Shape = Circle Number | Rect Number Number | Polygon (List [Number, Numbe
 alias Pair a = [a, a],
 longSignature : (a -> b -> Maybe a) -> a -> List b -> Maybe a -> HashMap String (List [Number, Number]) -> Bool,
 longSignature = f -> x -> l -> m -> h -> True
-internal
+where
 type Stack a = Stack (List a),
 wrap = Stack

@@ -3,50 +3,50 @@ import core, list, math in
 
 module
 
--- pairs l: every two-element tuple [a, b], a appearing before b in l.
-pairs : List a -> List [a, a],
-pairs = {
-	Empty -> [],
-	List h t -> map (x -> [h, x]) t > append (pairs t)
-},
-
--- subsets l: power set — all subsets of l (including empty, shortest first)
-subsets : List a -> List (List a),
-subsets = {
-	Empty -> [[]],
-	List h t -> let ss = subsets t in prepend ss (map (List h) ss)
-},
-
--- subsetsWithRest n l: all ways to choose n elements, each result as [chosen, rest]
-subsetsWithRest : Number -> List a -> List [List a, List a],
-subsetsWithRest = {
-	0 -> l -> [[[], l]],
-	n -> {
+	-- pairs l: every two-element tuple [a, b], a appearing before b in l.
+	pairs : List a -> List [a, a],
+	pairs = {
 		Empty -> [],
-		List h t ->
-			prepend
-				(map ([ch, r] -> [List h ch, r]) (subsetsWithRest (pred n) t))
-				(subsetsWithRest n t)
+		List h t -> map (x -> [h, x]) t > append (pairs t)
+	},
+
+	-- subsets l: power set — all subsets of l (including empty, shortest first)
+	subsets : List a -> List (List a),
+	subsets = {
+		Empty -> [[]],
+		List h t -> let ss = subsets t in prepend ss (map (List h) ss)
+	},
+
+	-- subsetsWithRest n l: all ways to choose n elements, each result as [chosen, rest]
+	subsetsWithRest : Number -> List a -> List [List a, List a],
+	subsetsWithRest = {
+		0 -> l -> [[[], l]],
+		n -> {
+			Empty -> [],
+			List h t ->
+				prepend
+					(map ([ch, r] -> [List h ch, r]) (subsetsWithRest (pred n) t))
+					(subsetsWithRest n t)
+		}
+	},
+
+	-- choose n l: all n-element subsets of l
+	choose : Number -> List a -> List (List a),
+	choose = n -> l -> map first (subsetsWithRest n l),
+
+	-- cross a b: Cartesian product — all tuples [x, y] with x from a, y from b
+	cartesian : List a -> List b -> List [a, b],
+	cartesian = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
+
+	-- sequences k l: all lists of length k drawn from l, repetition allowed
+	-- (|l|^k of them, in lexicographic order of l). Each step puts every element
+	-- in front of every sequence built so far, so the first position changes slowest.
+	sequences : Number -> List a -> List (List a),
+	sequences = k -> l -> times k (acc -> flatMap (x -> map (List x) acc) l) [[]],
+
+	-- permutations l: all permutations of l
+	permutations : List a -> List (List a),
+	permutations = {
+		Empty -> [[]],
+		l -> flatten (map (x -> map (List x) (permutations (remove x l))) l)
 	}
-},
-
--- choose n l: all n-element subsets of l
-choose : Number -> List a -> List (List a),
-choose = n -> l -> map first (subsetsWithRest n l),
-
--- cross a b: Cartesian product — all tuples [x, y] with x from a, y from b
-cartesian : List a -> List b -> List [a, b],
-cartesian = a -> b -> flatten (map (x -> map (y -> [x, y]) b) a),
-
--- sequences k l: all lists of length k drawn from l, repetition allowed
--- (|l|^k of them, in lexicographic order of l). Each step puts every element
--- in front of every sequence built so far, so the first position changes slowest.
-sequences : Number -> List a -> List (List a),
-sequences = k -> l -> times k (acc -> flatMap (x -> map (List x) acc) l) [[]],
-
--- permutations l: all permutations of l
-permutations : List a -> List (List a),
-permutations = {
-	Empty -> [[]],
-	l -> flatten (map (x -> map (List x) (permutations (remove x l))) l)
-}

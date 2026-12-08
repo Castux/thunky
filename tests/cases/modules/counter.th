@@ -7,26 +7,26 @@ import list in
 
 module
 
-start : Counter,
-start = Counter 0 [],
+	start : Counter,
+	start = Counter 0 [],
 
-tick : Counter -> Counter,
-tick = { Counter n cells -> Counter (bump n) (List (Cell n) cells) },
+	tick : Counter -> Counter,
+	tick = { Counter n cells -> Counter (bump n) (List (Cell n) cells) },
 
-total : Counter -> Number,
-total = { Counter n _ -> n },
+	total : Counter -> Number,
+	total = { Counter n _ -> n },
 
-history : Counter -> List Number,
-history = { Counter _ cells -> map { Cell n -> n } cells },
+	history : Counter -> List Number,
+	history = { Counter _ cells -> map { Cell n -> n } cells },
 
--- an internal declaration may use a public one
-size : Counter -> Number,
-size = c -> length (recorded c)
+	-- an internal declaration may use a public one
+	size : Counter -> Number,
+	size = c -> length (recorded c)
 
-internal
+where
 
-type Counter = Counter Number (List Cell),
-type Cell = Cell Number,
+	type Counter = Counter Number (List Cell),
+	type Cell = Cell Number,
 
-bump = n -> add 1 n,
-recorded = c -> history c
+	bump = n -> add 1 n,
+	recorded = c -> history c

@@ -30,9 +30,9 @@ type Decls struct {
 	Aliases    []*AliasDecl
 }
 
-// A Module is `module decls`, optionally followed by `internal decls`. Decls
-// is its interface: what an import sees. Internal is visible only to the
-// module. Both lists are one scope: every declaration sees every other. An
+// A Module is `module decls`, optionally followed by `where decls`, its
+// internal declarations. Decls is its interface: what an import sees.
+// Internal is visible only to the module. Both lists are one scope: every declaration sees every other. An
 // internal type or alias that the public declarations name is exported by
 // name only (abstract: its constructors stay internal).
 type Module struct {

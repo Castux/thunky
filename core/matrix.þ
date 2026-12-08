@@ -19,274 +19,274 @@ import core, list, math, maybe, vector in
 
 module
 
-alias Matrix = List (List Number),
+	alias Matrix = List (List Number),
 
--- Construction and shape
+	-- Construction and shape
 
--- identity n: the n×n identity matrix
-identity : Number -> Matrix,
-identity = n -> range 0 n > map (vector.basis n),
+	-- identity n: the n×n identity matrix
+	identity : Number -> Matrix,
+	identity = n -> range 0 n > map (vector.basis n),
 
--- zeros r c: the r×c zero matrix
-zeros : Number -> Number -> Matrix,
-zeros = r -> c -> replicate r (vector.zeros c),
+	-- zeros r c: the r×c zero matrix
+	zeros : Number -> Number -> Matrix,
+	zeros = r -> c -> replicate r (vector.zeros c),
 
--- diagonal v: the square matrix with v on its diagonal
-diagonal : Vector -> Matrix,
-diagonal = v -> let n = length v in
-	v > mapIndex (i -> x -> range 0 n > map (j -> if (eq i j) x 0)),
+	-- diagonal v: the square matrix with v on its diagonal
+	diagonal : Vector -> Matrix,
+	diagonal = v -> let n = length v in
+		v > mapIndex (i -> x -> range 0 n > map (j -> if (eq i j) x 0)),
 
--- fromRows l: Some l when its rows all have the same length, None otherwise.
--- Validates input once, so the arithmetic need not.
-fromRows : List (List Number) -> Maybe Matrix,
-fromRows = l -> when (isRect l) l,
+	-- fromRows l: Some l when its rows all have the same length, None otherwise.
+	-- Validates input once, so the arithmetic need not.
+	fromRows : List (List Number) -> Maybe Matrix,
+	fromRows = l -> when (isRect l) l,
 
--- rows m, cols m: the dimensions (cols reads the first row)
-rowCount : Matrix -> Number,
-rowCount = length,
+	-- rows m, cols m: the dimensions (cols reads the first row)
+	rowCount : Matrix -> Number,
+	rowCount = length,
 
-colCount : Matrix -> Number,
-colCount = { Empty -> 0, List r _ -> length r },
+	colCount : Matrix -> Number,
+	colCount = { Empty -> 0, List r _ -> length r },
 
--- isRect m: True when every row has the same length
-isRect : Matrix -> Bool,
-isRect = m -> let c = colCount m in all (r -> length r > eq c) m,
+	-- isRect m: True when every row has the same length
+	isRect : Matrix -> Bool,
+	isRect = m -> let c = colCount m in all (r -> length r > eq c) m,
 
-isSquare : Matrix -> Bool,
-isSquare = m -> and (isRect m) (eq (rowCount m) (colCount m)),
+	isSquare : Matrix -> Bool,
+	isSquare = m -> and (isRect m) (eq (rowCount m) (colCount m)),
 
--- col j m: Some column j (from 0), or None when a row is too short
-col : Number -> Matrix -> Maybe Vector,
-col = j -> m -> m > map (nth j) > allOrNone,
+	-- col j m: Some column j (from 0), or None when a row is too short
+	col : Number -> Matrix -> Maybe Vector,
+	col = j -> m -> m > map (nth j) > allOrNone,
 
--- diag m: the main diagonal, as long as the shorter dimension
-diag : Matrix -> Vector,
-diag = {
-	Empty -> [],
-	List r rs -> r > {
+	-- diag m: the main diagonal, as long as the shorter dimension
+	diag : Matrix -> Vector,
+	diag = {
 		Empty -> [],
-		List x _ -> List x (diag (map (drop 1) rs))
-	}
-},
+		List r rs -> r > {
+			Empty -> [],
+			List x _ -> List x (diag (map (drop 1) rs))
+		}
+	},
 
--- Arithmetic
+	-- Arithmetic
 
-add : Matrix -> Matrix -> Matrix,
-add = a -> b -> eval (zipWith vector.add a b),
+	add : Matrix -> Matrix -> Matrix,
+	add = a -> b -> eval (zipWith vector.add a b),
 
--- sub k m: m - k
-sub : Matrix -> Matrix -> Matrix,
-sub = k -> m -> eval (zipWith vector.sub k m),
+	-- sub k m: m - k
+	sub : Matrix -> Matrix -> Matrix,
+	sub = k -> m -> eval (zipWith vector.sub k m),
 
-negate : Matrix -> Matrix,
-negate = m -> eval (map vector.negate m),
+	negate : Matrix -> Matrix,
+	negate = m -> eval (map vector.negate m),
 
-scale : Number -> Matrix -> Matrix,
-scale = k -> m -> eval (map (vector.scale k) m),
+	scale : Number -> Matrix -> Matrix,
+	scale = k -> m -> eval (map (vector.scale k) m),
 
--- mul a b: the product a·b
-mul : Matrix -> Matrix -> Matrix,
-mul = a -> b -> let bt = transpose b in eval (map (r -> map (vector.dot r) bt) a),
+	-- mul a b: the product a·b
+	mul : Matrix -> Matrix -> Matrix,
+	mul = a -> b -> let bt = transpose b in eval (map (r -> map (vector.dot r) bt) a),
 
--- mulVec m v: m·v
-mulVec : Matrix -> Vector -> Vector,
-mulVec = m -> v -> eval (map (r -> vector.dot r v) m),
+	-- mulVec m v: m·v
+	mulVec : Matrix -> Vector -> Vector,
+	mulVec = m -> v -> eval (map (r -> vector.dot r v) m),
 
--- pow e m: m^e for a square m and an integer e >= 0, by repeated squaring
-pow : Number -> Matrix -> Matrix,
-pow = e -> m -> let
-	h = pow (div 2 e) m,
-	h2 = mul h h
-in
-	if (lte 0 e) (identity (rowCount m)) < if (isEven e) h2 (mul m h2),
-
-trace : Matrix -> Number,
-trace = m -> diag m > sum,
-
--- Elimination
-
--- tolerance m: the default threshold below which an entry counts as zero,
--- max(rows, cols) · 2⁻⁵² · the largest magnitude in m (the usual rank
--- tolerance). 0 for the zero matrix, so exact zeros are still recognized.
-tolerance : Matrix -> Number,
-tolerance = m -> let
-	big = m > foldl (acc -> r -> foldl (b -> x -> max b (abs x)) acc r) 0
-in
-	builtin.mul (max (rowCount m) (colCount m)) (builtin.mul (builtin.pow 52 0.5) big),
-
--- rrefWith tol m: the reduced row echelon form of m
-rrefWith : Number -> Matrix -> Matrix,
-rrefWith = tol -> m -> gaussJordan tol (colCount m) m
-	> ([done, rest, _, _] -> append (map (r -> vector.zeros (length r)) rest) done),
-
-rref : Matrix -> Matrix,
-rref = m -> rrefWith (tolerance m) m,
-
--- rankWith tol m: the number of independent rows (or columns)
-rankWith : Number -> Matrix -> Number,
-rankWith = tol -> m -> gaussJordan tol (colCount m) m > ([_, _, pivots, _] -> length pivots),
-
-rank : Matrix -> Number,
-rank = m -> rankWith (tolerance m) m,
-
--- det m: Some determinant of a square m (0 when singular within the
--- tolerance), None when m is not square
-det : Matrix -> Maybe Number,
-det = m -> when (isSquare m) (gaussJordan (tolerance m) (colCount m) m > ([_, _, _, d] -> d)),
-
--- inverse m: Some m⁻¹, or None when m is not square or is singular
-inverse : Matrix -> Maybe Matrix,
-inverse = m -> let n = rowCount m in
-	if (not (isSquare m)) None
-	< (gaussJordan (tolerance m) n (zipWith prepend m (identity n))
-		> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > eval))),
-
--- solveMany a bs: Some xs with a·x = b for each b of bs, sharing one
--- elimination; None when a is not square, is singular, or a b has the wrong
--- dimension
-solveMany : Matrix -> List Vector -> Maybe (List Vector),
-solveMany = a -> bs -> let
-	n = rowCount a,
-	rhs = if (isEmpty bs) (replicate n []) (transpose bs)
-in
-	if (not (and (isSquare a) (all (b -> length b > eq n) bs))) None
-	< (gaussJordan (tolerance a) n (zipWith prepend a rhs)
-		> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > transpose > eval))),
-
--- solve a b: Some x with a·x = b, for a square non-singular a
-solve : Matrix -> Vector -> Maybe Vector,
-solve = a -> b -> solveMany a [b;] > andThen head,
-
--- solveGeneral a b: for a of any shape, Some [x, basis] where x is one
--- solution (its free unknowns at 0) and basis spans the null space of a: the
--- solutions are x plus the combinations of basis. None when the system is
--- inconsistent or b does not have one entry per row.
-solveGeneral : Matrix -> Vector -> Maybe [Vector, List Vector],
-solveGeneral = a -> b -> let
-	n = colCount a,
-	augmented = zipWith (r -> x -> append [x;] r) a b,
-	tol = tolerance augmented
-in
-	if (not (and (isRect a) (eq (rowCount a) (length b)))) None
-	< (gaussJordan tol n augmented
-		> ([done, rest, pivots, _] ->
-			when (all (r -> lastOr 0 r > abs > lte tol) rest)
-				[particular n pivots done, nullBasis n pivots done])),
-
--- nullSpaceWith tol m: a basis of the vectors x with m·x = 0, one per free
--- column (empty when the columns are independent)
-nullSpaceWith : Number -> Matrix -> List Vector,
-nullSpaceWith = tol -> m -> let n = colCount m in
-	gaussJordan tol n m > ([done, _, pivots, _] -> nullBasis n pivots done),
-
-nullSpace : Matrix -> List Vector,
-nullSpace = m -> nullSpaceWith (tolerance m) m,
-
--- Exact integer routines
-
--- detInt m: Some determinant of a square integer matrix, computed exactly by
--- Bareiss's fraction-free elimination; None when m is not square or has a
--- non-integer entry. Every intermediate value is a minor of m, so the result
--- is exact while those stay below 2^53.
-detInt : Matrix -> Maybe Number,
-detInt = m -> when (and (isSquare m) (all (all isInteger) m)) (bareiss 1 1 m),
-
--- solveInt a b: for a square integer a with a non-zero determinant and an
--- integer b, Some [nums, den] where the solution is nums / den exactly, in
--- lowest terms over all components and with den > 0: the solution is
--- integral exactly when den is 1. None otherwise. Cramer's rule over detInt,
--- O(n^4), and exact under the same 2^53 bound.
-solveInt : Matrix -> Vector -> Maybe [Vector, Number],
-solveInt = a -> b -> detInt a > andThen (d -> let
-	nums = range 0 (rowCount a) > map (i -> zipWith (bi -> r -> replaceAt i bi r) b a > bareiss 1 1),
-	g = foldl gcd (abs d) nums,
-	s = if (lt 0 d) (math.negate g) g     -- carries d's sign, so den > 0
-in
-	if (or (eq 0 d) (not (and (eq (rowCount a) (length b)) (all isInteger b)))) None
-		(Some (eval [map (div s) nums, div s d])))
-
-internal
-
--- gaussJordan tol k m: Gauss–Jordan elimination with partial pivoting, the
--- pivots chosen among the first k columns only: the others are carried along
--- (right-hand sides, an identity to invert). Returns [pivotRows, rest,
--- pivotCols, det]:
---   pivotRows: one row per pivot, in column order, scaled to 1 at its pivot,
---     with that column eliminated from every other row;
---   rest: the rows left without a pivot, whose first k entries are all within
---     tol of zero (a non-zero entry after them is an inconsistent equation);
---   pivotCols: the pivot columns, ascending;
---   det: for a square coefficient part, its determinant, 0 when singular.
--- Each step picks the largest candidate in its column and forces the rows it
--- produces: left lazy, each entry would become a chain of one thunk per step.
-gaussJordan : Number -> Number -> Matrix -> [Matrix, Matrix, List Number, Number],
-gaussJordan = tol -> k -> m -> let
-	step = j -> done -> rest -> pivots -> d -> let
-		best = rest
-			> mapIndex (i -> r -> [i, abs (nthOr 0 j r)])
-			> foldl (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
-		i = first best
+	-- pow e m: m^e for a square m and an integer e >= 0, by repeated squaring
+	pow : Number -> Matrix -> Matrix,
+	pow = e -> m -> let
+		h = pow (div 2 e) m,
+		h2 = mul h h
 	in
-		if (or (gte k j) (isEmpty rest)) [done, rest, reverse pivots, if (isEmpty rest) d 0]
-		< if (lte tol (second best)) (step (succ j) done rest pivots d)
-		< (splitAt i rest > ([before, after] -> after > {
-				Empty -> unreachable "gaussJordan: the pivot row is in range",
-				List p tl -> let
-					pj = nthOr 0 j p,
-					pivot = p > map (fdiv pj) > replaceAt j 1 > eval,
-					eliminate = r -> let c = nthOr 0 j r in
-						if (eq 0 c) r (vector.sub (vector.scale c pivot) r),
-					done2 = done > map eliminate > append [pivot;] > eval,
-					rest2 = prepend before tl > map eliminate > eval,
-					-- bringing row i to the top is a cycle of i + 1 rows
-					d2 = builtin.mul d (if (isEven i) pj (math.negate pj))
-				in
-					seq d2 < seq done2 < step (succ j) done2 rest2 (List j pivots) d2
-			}))
-in
-	step 0 [] m [] 1,
+		if (lte 0 e) (identity (rowCount m)) < if (isEven e) h2 (mul m h2),
 
--- particular n pivots done: the solution of reduced pivot rows (augmented by
--- one right-hand side) with every free unknown at 0
-particular : Number -> List Number -> Matrix -> Vector,
-particular = n -> pivots -> done -> let
-	byCol = zip pivots (map (lastOr 0) done)
-in
-	range 0 n > map (c -> byCol > find (p -> first p > eq c) > maybe.fold 0 second) > eval,
+	trace : Matrix -> Number,
+	trace = m -> diag m > sum,
 
--- nullBasis n pivots done: for each free column f, the solution of the
--- homogeneous system with x_f = 1 and the other free unknowns at 0
-nullBasis : Number -> List Number -> Matrix -> List Vector,
-nullBasis = n -> pivots -> done -> let
-	byCol = zip pivots done,
-	entry = f -> c -> if (eq c f) 1
-		(byCol > find (p -> first p > eq c) > maybe.fold 0 (p -> second p > nthOr 0 f > math.negate))
-in
-	range 0 n
-	> filter (c -> not (has c pivots))
-	> map (f -> range 0 n > map (entry f))
-	> eval,
+	-- Elimination
 
--- bareiss prev sign rows: the determinant of the remaining rows, prev being
--- the previous pivot, which divides every updated entry exactly
-bareiss : Number -> Number -> Matrix -> Number,
-bareiss = prev -> sign -> {
-	Empty -> builtin.mul sign prev,
-	rs -> rs > findIndex (r -> headOr 0 r > neq 0) > {
-		None -> 0,
-		Some i -> splitAt i rs > ([before, after] -> after > {
-			Empty -> unreachable "bareiss: the pivot row is in range",
-			List p tl -> p > {
-				Empty -> unreachable "bareiss: a square matrix has a column per row",
-				List pk pt -> let
-					update = {
-						Empty -> unreachable "bareiss: a square matrix has a column per row",
-						List r0 rt -> eval (zipWith (pij -> rij ->
-							div prev (builtin.sub (builtin.mul r0 pij) (builtin.mul pk rij))) pt rt)
-					}
-				in
-					bareiss pk (if (isEven i) sign (math.negate sign)) (prepend before tl > map update)
-			}
-		})
+	-- tolerance m: the default threshold below which an entry counts as zero,
+	-- max(rows, cols) · 2⁻⁵² · the largest magnitude in m (the usual rank
+	-- tolerance). 0 for the zero matrix, so exact zeros are still recognized.
+	tolerance : Matrix -> Number,
+	tolerance = m -> let
+		big = m > foldl (acc -> r -> foldl (b -> x -> max b (abs x)) acc r) 0
+	in
+		builtin.mul (max (rowCount m) (colCount m)) (builtin.mul (builtin.pow 52 0.5) big),
+
+	-- rrefWith tol m: the reduced row echelon form of m
+	rrefWith : Number -> Matrix -> Matrix,
+	rrefWith = tol -> m -> gaussJordan tol (colCount m) m
+		> ([done, rest, _, _] -> append (map (r -> vector.zeros (length r)) rest) done),
+
+	rref : Matrix -> Matrix,
+	rref = m -> rrefWith (tolerance m) m,
+
+	-- rankWith tol m: the number of independent rows (or columns)
+	rankWith : Number -> Matrix -> Number,
+	rankWith = tol -> m -> gaussJordan tol (colCount m) m > ([_, _, pivots, _] -> length pivots),
+
+	rank : Matrix -> Number,
+	rank = m -> rankWith (tolerance m) m,
+
+	-- det m: Some determinant of a square m (0 when singular within the
+	-- tolerance), None when m is not square
+	det : Matrix -> Maybe Number,
+	det = m -> when (isSquare m) (gaussJordan (tolerance m) (colCount m) m > ([_, _, _, d] -> d)),
+
+	-- inverse m: Some m⁻¹, or None when m is not square or is singular
+	inverse : Matrix -> Maybe Matrix,
+	inverse = m -> let n = rowCount m in
+		if (not (isSquare m)) None
+		< (gaussJordan (tolerance m) n (zipWith prepend m (identity n))
+			> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > eval))),
+
+	-- solveMany a bs: Some xs with a·x = b for each b of bs, sharing one
+	-- elimination; None when a is not square, is singular, or a b has the wrong
+	-- dimension
+	solveMany : Matrix -> List Vector -> Maybe (List Vector),
+	solveMany = a -> bs -> let
+		n = rowCount a,
+		rhs = if (isEmpty bs) (replicate n []) (transpose bs)
+	in
+		if (not (and (isSquare a) (all (b -> length b > eq n) bs))) None
+		< (gaussJordan (tolerance a) n (zipWith prepend a rhs)
+			> ([done, rest, _, _] -> when (isEmpty rest) (done > map (drop n) > transpose > eval))),
+
+	-- solve a b: Some x with a·x = b, for a square non-singular a
+	solve : Matrix -> Vector -> Maybe Vector,
+	solve = a -> b -> solveMany a [b;] > andThen head,
+
+	-- solveGeneral a b: for a of any shape, Some [x, basis] where x is one
+	-- solution (its free unknowns at 0) and basis spans the null space of a: the
+	-- solutions are x plus the combinations of basis. None when the system is
+	-- inconsistent or b does not have one entry per row.
+	solveGeneral : Matrix -> Vector -> Maybe [Vector, List Vector],
+	solveGeneral = a -> b -> let
+		n = colCount a,
+		augmented = zipWith (r -> x -> append [x;] r) a b,
+		tol = tolerance augmented
+	in
+		if (not (and (isRect a) (eq (rowCount a) (length b)))) None
+		< (gaussJordan tol n augmented
+			> ([done, rest, pivots, _] ->
+				when (all (r -> lastOr 0 r > abs > lte tol) rest)
+					[particular n pivots done, nullBasis n pivots done])),
+
+	-- nullSpaceWith tol m: a basis of the vectors x with m·x = 0, one per free
+	-- column (empty when the columns are independent)
+	nullSpaceWith : Number -> Matrix -> List Vector,
+	nullSpaceWith = tol -> m -> let n = colCount m in
+		gaussJordan tol n m > ([done, _, pivots, _] -> nullBasis n pivots done),
+
+	nullSpace : Matrix -> List Vector,
+	nullSpace = m -> nullSpaceWith (tolerance m) m,
+
+	-- Exact integer routines
+
+	-- detInt m: Some determinant of a square integer matrix, computed exactly by
+	-- Bareiss's fraction-free elimination; None when m is not square or has a
+	-- non-integer entry. Every intermediate value is a minor of m, so the result
+	-- is exact while those stay below 2^53.
+	detInt : Matrix -> Maybe Number,
+	detInt = m -> when (and (isSquare m) (all (all isInteger) m)) (bareiss 1 1 m),
+
+	-- solveInt a b: for a square integer a with a non-zero determinant and an
+	-- integer b, Some [nums, den] where the solution is nums / den exactly, in
+	-- lowest terms over all components and with den > 0: the solution is
+	-- integral exactly when den is 1. None otherwise. Cramer's rule over detInt,
+	-- O(n^4), and exact under the same 2^53 bound.
+	solveInt : Matrix -> Vector -> Maybe [Vector, Number],
+	solveInt = a -> b -> detInt a > andThen (d -> let
+		nums = range 0 (rowCount a) > map (i -> zipWith (bi -> r -> replaceAt i bi r) b a > bareiss 1 1),
+		g = foldl gcd (abs d) nums,
+		s = if (lt 0 d) (math.negate g) g     -- carries d's sign, so den > 0
+	in
+		if (or (eq 0 d) (not (and (eq (rowCount a) (length b)) (all isInteger b)))) None
+			(Some (eval [map (div s) nums, div s d])))
+
+where
+
+	-- gaussJordan tol k m: Gauss–Jordan elimination with partial pivoting, the
+	-- pivots chosen among the first k columns only: the others are carried along
+	-- (right-hand sides, an identity to invert). Returns [pivotRows, rest,
+	-- pivotCols, det]:
+	--   pivotRows: one row per pivot, in column order, scaled to 1 at its pivot,
+	--     with that column eliminated from every other row;
+	--   rest: the rows left without a pivot, whose first k entries are all within
+	--     tol of zero (a non-zero entry after them is an inconsistent equation);
+	--   pivotCols: the pivot columns, ascending;
+	--   det: for a square coefficient part, its determinant, 0 when singular.
+	-- Each step picks the largest candidate in its column and forces the rows it
+	-- produces: left lazy, each entry would become a chain of one thunk per step.
+	gaussJordan : Number -> Number -> Matrix -> [Matrix, Matrix, List Number, Number],
+	gaussJordan = tol -> k -> m -> let
+		step = j -> done -> rest -> pivots -> d -> let
+			best = rest
+				> mapIndex (i -> r -> [i, abs (nthOr 0 j r)])
+				> foldl (b -> c -> if (lt (second c) (second b)) c b) [0, math.negate 1],
+			i = first best
+		in
+			if (or (gte k j) (isEmpty rest)) [done, rest, reverse pivots, if (isEmpty rest) d 0]
+			< if (lte tol (second best)) (step (succ j) done rest pivots d)
+			< (splitAt i rest > ([before, after] -> after > {
+					Empty -> unreachable "gaussJordan: the pivot row is in range",
+					List p tl -> let
+						pj = nthOr 0 j p,
+						pivot = p > map (fdiv pj) > replaceAt j 1 > eval,
+						eliminate = r -> let c = nthOr 0 j r in
+							if (eq 0 c) r (vector.sub (vector.scale c pivot) r),
+						done2 = done > map eliminate > append [pivot;] > eval,
+						rest2 = prepend before tl > map eliminate > eval,
+						-- bringing row i to the top is a cycle of i + 1 rows
+						d2 = builtin.mul d (if (isEven i) pj (math.negate pj))
+					in
+						seq d2 < seq done2 < step (succ j) done2 rest2 (List j pivots) d2
+				}))
+	in
+		step 0 [] m [] 1,
+
+	-- particular n pivots done: the solution of reduced pivot rows (augmented by
+	-- one right-hand side) with every free unknown at 0
+	particular : Number -> List Number -> Matrix -> Vector,
+	particular = n -> pivots -> done -> let
+		byCol = zip pivots (map (lastOr 0) done)
+	in
+		range 0 n > map (c -> byCol > find (p -> first p > eq c) > maybe.fold 0 second) > eval,
+
+	-- nullBasis n pivots done: for each free column f, the solution of the
+	-- homogeneous system with x_f = 1 and the other free unknowns at 0
+	nullBasis : Number -> List Number -> Matrix -> List Vector,
+	nullBasis = n -> pivots -> done -> let
+		byCol = zip pivots done,
+		entry = f -> c -> if (eq c f) 1
+			(byCol > find (p -> first p > eq c) > maybe.fold 0 (p -> second p > nthOr 0 f > math.negate))
+	in
+		range 0 n
+		> filter (c -> not (has c pivots))
+		> map (f -> range 0 n > map (entry f))
+		> eval,
+
+	-- bareiss prev sign rows: the determinant of the remaining rows, prev being
+	-- the previous pivot, which divides every updated entry exactly
+	bareiss : Number -> Number -> Matrix -> Number,
+	bareiss = prev -> sign -> {
+		Empty -> builtin.mul sign prev,
+		rs -> rs > findIndex (r -> headOr 0 r > neq 0) > {
+			None -> 0,
+			Some i -> splitAt i rs > ([before, after] -> after > {
+				Empty -> unreachable "bareiss: the pivot row is in range",
+				List p tl -> p > {
+					Empty -> unreachable "bareiss: a square matrix has a column per row",
+					List pk pt -> let
+						update = {
+							Empty -> unreachable "bareiss: a square matrix has a column per row",
+							List r0 rt -> eval (zipWith (pij -> rij ->
+								div prev (builtin.sub (builtin.mul r0 pij) (builtin.mul pk rij))) pt rt)
+						}
+					in
+						bareiss pk (if (isEven i) sign (math.negate sign)) (prepend before tl > map update)
+				}
+			})
+		}
 	}
-}

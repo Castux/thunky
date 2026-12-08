@@ -28,242 +28,242 @@ import core, list, maybe, result, text in
 
 module
 
--- parse p s: Ok the value p reads from all of s, or Err "line L, column C:
--- expected …" where it fails, or where text is left over
-parse : Parser a -> String -> Result a String,
-parse = p -> s -> runParser (p > skip end) s 0 > result.fold
-	([expected, at] -> Err (failureMessage s expected at))
-	([x, _, _, _] -> Ok x),
+	-- parse p s: Ok the value p reads from all of s, or Err "line L, column C:
+	-- expected …" where it fails, or where text is left over
+	parse : Parser a -> String -> Result a String,
+	parse = p -> s -> runParser (p > skip end) s 0 > result.fold
+		([expected, at] -> Err (failureMessage s expected at))
+		([x, _, _, _] -> Ok x),
 
--- parse! p s: the value p reads from all of s; fails, showing parse's reason,
--- if it cannot
-parse! : Parser a -> String -> a,
-parse! = p -> parse p *> result.value!,
+	-- parse! p s: the value p reads from all of s; fails, showing parse's reason,
+	-- if it cannot
+	parse! : Parser a -> String -> a,
+	parse! = p -> parse p *> result.value!,
 
--- parsePrefix p s: Ok [the value p reads from the head of s, the rest of s],
--- or Err as parse
-parsePrefix : Parser a -> String -> Result [a, String] String,
-parsePrefix = p -> s -> runParser p s 0 > result.fold
-	([expected, at] -> Err (failureMessage s expected at))
-	([x, rest, _, _] -> Ok [x, rest]),
+	-- parsePrefix p s: Ok [the value p reads from the head of s, the rest of s],
+	-- or Err as parse
+	parsePrefix : Parser a -> String -> Result [a, String] String,
+	parsePrefix = p -> s -> runParser p s 0 > result.fold
+		([expected, at] -> Err (failureMessage s expected at))
+		([x, rest, _, _] -> Ok [x, rest]),
 
--- --- primitives ------------------------------------------------------------
+	-- --- primitives ------------------------------------------------------------
 
--- succeed x: reads nothing, and gives x
-succeed : a -> Parser a,
-succeed = x -> Parser (s -> pos -> Ok [x, s, pos, noFailure]),
+	-- succeed x: reads nothing, and gives x
+	succeed : a -> Parser a,
+	succeed = x -> Parser (s -> pos -> Ok [x, s, pos, noFailure]),
 
--- fail what: reads nothing, and fails, expecting what ("a positive number")
-fail : String -> Parser a,
-fail = what -> Parser (s -> pos -> Err [[what], pos]),
+	-- fail what: reads nothing, and fails, expecting what ("a positive number")
+	fail : String -> Parser a,
+	fail = what -> Parser (s -> pos -> Err [[what], pos]),
 
--- satisfy p: one character for which p holds
-satisfy : (Number -> Bool) -> Parser Number,
-satisfy = character "a character",
+	-- satisfy p: one character for which p holds
+	satisfy : (Number -> Bool) -> Parser Number,
+	satisfy = character "a character",
 
--- anyChar: one character, whatever it is
-anyChar : Parser Number,
-anyChar = character "a character" (const True),
+	-- anyChar: one character, whatever it is
+	anyChar : Parser Number,
+	anyChar = character "a character" (const True),
 
--- charIn chars, charNotIn chars: one character that is (is not) in chars
-charIn : String -> Parser Number,
-charIn = chars -> character (prepend "one of " (quoted chars)) (c -> list.has c chars),
-charNotIn : String -> Parser Number,
-charNotIn = chars -> character (prepend "none of " (quoted chars)) (c -> not (list.has c chars)),
+	-- charIn chars, charNotIn chars: one character that is (is not) in chars
+	charIn : String -> Parser Number,
+	charIn = chars -> character (prepend "one of " (quoted chars)) (c -> list.has c chars),
+	charNotIn : String -> Parser Number,
+	charNotIn = chars -> character (prepend "none of " (quoted chars)) (c -> not (list.has c chars)),
 
--- literal w: exactly the string w, which it gives back
-literal : String -> Parser String,
-literal = w -> Parser (s -> pos -> stripPrefix w s > {
-	Some rest -> Ok [w, rest, add (length w) pos, noFailure],
-	None -> Err [[quoted w], pos]
-}),
+	-- literal w: exactly the string w, which it gives back
+	literal : String -> Parser String,
+	literal = w -> Parser (s -> pos -> stripPrefix w s > {
+		Some rest -> Ok [w, rest, add (length w) pos, noFailure],
+		None -> Err [[quoted w], pos]
+	}),
 
--- takeWhile p: the longest run of characters for which p holds, maybe empty;
--- takeWhile1 p: the same, at least one character
-takeWhile : (Number -> Bool) -> Parser String,
-takeWhile = p -> Parser (s -> pos -> list.span p s > { [run, rest] -> Ok [run, rest, add (length run) pos, noFailure] }),
-takeWhile1 : (Number -> Bool) -> Parser String,
-takeWhile1 = p -> Parser (s -> pos -> list.span p s > {
-	[Empty, _] -> Err [["a character"], pos],
-	[run, rest] -> Ok [run, rest, add (length run) pos, noFailure]
-}),
+	-- takeWhile p: the longest run of characters for which p holds, maybe empty;
+	-- takeWhile1 p: the same, at least one character
+	takeWhile : (Number -> Bool) -> Parser String,
+	takeWhile = p -> Parser (s -> pos -> list.span p s > { [run, rest] -> Ok [run, rest, add (length run) pos, noFailure] }),
+	takeWhile1 : (Number -> Bool) -> Parser String,
+	takeWhile1 = p -> Parser (s -> pos -> list.span p s > {
+		[Empty, _] -> Err [["a character"], pos],
+		[run, rest] -> Ok [run, rest, add (length run) pos, noFailure]
+	}),
 
--- spaces: any whitespace, maybe none
-spaces : Parser String,
-spaces = takeWhile isSpace,
+	-- spaces: any whitespace, maybe none
+	spaces : Parser String,
+	spaces = takeWhile isSpace,
 
--- end: the end of the string; gives ""
-end : Parser String,
-end = Parser (s -> pos -> s > { Empty -> Ok [[], [], pos, noFailure], _ -> Err [["the end of the text"], pos] }),
+	-- end: the end of the string; gives ""
+	end : Parser String,
+	end = Parser (s -> pos -> s > { Empty -> Ok [[], [], pos, noFailure], _ -> Err [["the end of the text"], pos] }),
 
--- integer: an optional - and decimal digits, as a number
-integer : Parser Number,
-integer = label "an integer" (
-	succeed prepend
-	> keep (literal "-" > or (succeed ""))
-	> keep digits
-	> andThen toNumber),
-
--- number: a decimal number as text.parseNumber reads it: an optional -,
--- digits, optionally a fraction (. and digits) and an exponent (e or E, an
--- optional sign, digits)
-number : Parser Number,
-number = label "a number" (
-	succeed (sign -> whole -> fraction -> exponent -> flatten [sign; whole; fraction; exponent])
-	> keep (literal "-" > or (succeed ""))
-	> keep digits
-	> keep (succeed prepend > keep (literal ".") > keep digits > or (succeed ""))
-	> keep (succeed (e -> sign -> digits -> flatten [[e]; sign; digits])
-		> keep (charIn "eE")
-		> keep (charIn "+-" > map (c -> [c]) > or (succeed ""))
+	-- integer: an optional - and decimal digits, as a number
+	integer : Parser Number,
+	integer = label "an integer" (
+		succeed prepend
+		> keep (literal "-" > or (succeed ""))
 		> keep digits
-		> or (succeed ""))
-	> andThen toNumber),
+		> andThen toNumber),
 
--- --- sequence --------------------------------------------------------------
+	-- number: a decimal number as text.parseNumber reads it: an optional -,
+	-- digits, optionally a fraction (. and digits) and an exponent (e or E, an
+	-- optional sign, digits)
+	number : Parser Number,
+	number = label "a number" (
+		succeed (sign -> whole -> fraction -> exponent -> flatten [sign; whole; fraction; exponent])
+		> keep (literal "-" > or (succeed ""))
+		> keep digits
+		> keep (succeed prepend > keep (literal ".") > keep digits > or (succeed ""))
+		> keep (succeed (e -> sign -> digits -> flatten [[e]; sign; digits])
+			> keep (charIn "eE")
+			> keep (charIn "+-" > map (c -> [c]) > or (succeed ""))
+			> keep digits
+			> or (succeed ""))
+		> andThen toNumber),
 
--- map f p: p, its value transformed by f
-map : (a -> b) -> Parser a -> Parser b,
-map = f -> p -> Parser (s -> pos -> runParser p s pos > result.map ([x, rest, at, hint] -> [f x, rest, at, hint])),
+	-- --- sequence --------------------------------------------------------------
 
--- andThen f p: p, then the parser f makes of its value
-andThen : (a -> Parser b) -> Parser a -> Parser b,
-andThen = f -> p -> Parser (s -> pos -> runParser p s pos > result.andThen ([x, rest, at, hint] ->
-	runParser (f x) rest at > withFailure hint)),
+	-- map f p: p, its value transformed by f
+	map : (a -> b) -> Parser a -> Parser b,
+	map = f -> p -> Parser (s -> pos -> runParser p s pos > result.map ([x, rest, at, hint] -> [f x, rest, at, hint])),
 
--- keep p pf: pf, then p, giving pf's function applied to p's value, so that
--- succeed f > keep p > keep q gives f x y
-keep : Parser a -> Parser (a -> b) -> Parser b,
-keep = p -> pf -> pf > andThen (f -> p > map f),
+	-- andThen f p: p, then the parser f makes of its value
+	andThen : (a -> Parser b) -> Parser a -> Parser b,
+	andThen = f -> p -> Parser (s -> pos -> runParser p s pos > result.andThen ([x, rest, at, hint] ->
+		runParser (f x) rest at > withFailure hint)),
 
--- skip q p: p, then q, giving p's value: succeed f > skip q reads q and
--- ignores it
-skip : Parser b -> Parser a -> Parser a,
-skip = q -> p -> p > andThen (x -> q > map (const x)),
+	-- keep p pf: pf, then p, giving pf's function applied to p's value, so that
+	-- succeed f > keep p > keep q gives f x y
+	keep : Parser a -> Parser (a -> b) -> Parser b,
+	keep = p -> pf -> pf > andThen (f -> p > map f),
 
--- between open close p: open, p, close, giving p's value
-between : Parser x -> Parser y -> Parser a -> Parser a,
-between = open -> close -> p -> succeed id > skip open > keep p > skip close,
+	-- skip q p: p, then q, giving p's value: succeed f > skip q reads q and
+	-- ignores it
+	skip : Parser b -> Parser a -> Parser a,
+	skip = q -> p -> p > andThen (x -> q > map (const x)),
 
--- token p: p, then any whitespace
-token : Parser a -> Parser a,
-token = skip spaces,
+	-- between open close p: open, p, close, giving p's value
+	between : Parser x -> Parser y -> Parser a -> Parser a,
+	between = open -> close -> p -> succeed id > skip open > keep p > skip close,
 
--- --- choice ----------------------------------------------------------------
+	-- token p: p, then any whitespace
+	token : Parser a -> Parser a,
+	token = skip spaces,
 
--- or q p: p, or q on the same input if p fails, so that p > or q tries p
--- first
-or : Parser a -> Parser a -> Parser a,
-or = q -> p -> Parser (s -> pos -> runParser p s pos > {
-	Ok done -> Ok done,
-	Err failed -> runParser q s pos > withFailure failed
-}),
+	-- --- choice ----------------------------------------------------------------
 
--- oneOf ps: the first of the parsers ps that succeeds
-oneOf : List (Parser a) -> Parser a,
-oneOf = list.foldr (p -> rest -> p > or rest) (Parser (s -> pos -> Err [[], pos])),
+	-- or q p: p, or q on the same input if p fails, so that p > or q tries p
+	-- first
+	or : Parser a -> Parser a -> Parser a,
+	or = q -> p -> Parser (s -> pos -> runParser p s pos > {
+		Ok done -> Ok done,
+		Err failed -> runParser q s pos > withFailure failed
+	}),
 
--- optional p: Some value of p, or None, reading nothing, if p fails
-optional : Parser a -> Parser (Maybe a),
-optional = p -> p > map Some > or (succeed None),
+	-- oneOf ps: the first of the parsers ps that succeeds
+	oneOf : List (Parser a) -> Parser a,
+	oneOf = list.foldr (p -> rest -> p > or rest) (Parser (s -> pos -> Err [[], pos])),
 
--- label what p: p, named what in failures: when p fails without reading
--- anything, the failure expects what instead of p's own expectations, and
--- when it succeeds, what it could have read further is not mentioned
-label : String -> Parser a -> Parser a,
-label = what -> p -> Parser (s -> pos -> runParser p s pos > {
-	Ok [x, rest, at, _] -> Ok [x, rest, at, noFailure],
-	Err [expected, at] -> Err (if (eq pos at) [[what], at] [expected, at])
-}),
+	-- optional p: Some value of p, or None, reading nothing, if p fails
+	optional : Parser a -> Parser (Maybe a),
+	optional = p -> p > map Some > or (succeed None),
 
--- --- repetition ------------------------------------------------------------
+	-- label what p: p, named what in failures: when p fails without reading
+	-- anything, the failure expects what instead of p's own expectations, and
+	-- when it succeeds, what it could have read further is not mentioned
+	label : String -> Parser a -> Parser a,
+	label = what -> p -> Parser (s -> pos -> runParser p s pos > {
+		Ok [x, rest, at, _] -> Ok [x, rest, at, noFailure],
+		Err [expected, at] -> Err (if (eq pos at) [[what], at] [expected, at])
+	}),
 
--- many p: p as many times as it succeeds, maybe none; many1 p: at least once
-many : Parser a -> Parser (List a),
-many = p -> many1 p > or (succeed []),
-many1 : Parser a -> Parser (List a),
-many1 = p -> succeed List > keep p > keep (many p),
+	-- --- repetition ------------------------------------------------------------
 
--- sepBy sep p: p any number of times, maybe none, separated by sep;
--- sepBy1 sep p: at least once
-sepBy : Parser x -> Parser a -> Parser (List a),
-sepBy = sep -> p -> sepBy1 sep p > or (succeed []),
-sepBy1 : Parser x -> Parser a -> Parser (List a),
-sepBy1 = sep -> p -> succeed List > keep p > keep (many (succeed id > skip sep > keep p)),
+	-- many p: p as many times as it succeeds, maybe none; many1 p: at least once
+	many : Parser a -> Parser (List a),
+	many = p -> many1 p > or (succeed []),
+	many1 : Parser a -> Parser (List a),
+	many1 = p -> succeed List > keep p > keep (many p),
 
--- chainLeft op p: p, then any number of op and p, combined left to right
--- with the functions op gives: 1-2-3 as (1-2)-3
-chainLeft : Parser (a -> a -> a) -> Parser a -> Parser a,
-chainLeft = op -> p -> succeed (x -> rest -> foldl (acc -> [f, y] -> f acc y) x rest)
-	> keep p
-	> keep (many (succeed (f -> y -> [f, y]) > keep op > keep p)),
+	-- sepBy sep p: p any number of times, maybe none, separated by sep;
+	-- sepBy1 sep p: at least once
+	sepBy : Parser x -> Parser a -> Parser (List a),
+	sepBy = sep -> p -> sepBy1 sep p > or (succeed []),
+	sepBy1 : Parser x -> Parser a -> Parser (List a),
+	sepBy1 = sep -> p -> succeed List > keep p > keep (many (succeed id > skip sep > keep p)),
 
--- chainRight op p: the same, combined right to left: 2^3^2 as 2^(3^2)
-chainRight : Parser (a -> a -> a) -> Parser a -> Parser a,
-chainRight = op -> p -> p > andThen (x ->
-	succeed (f -> y -> f x y) > keep op > keep (chainRight op p) > or (succeed x))
+	-- chainLeft op p: p, then any number of op and p, combined left to right
+	-- with the functions op gives: 1-2-3 as (1-2)-3
+	chainLeft : Parser (a -> a -> a) -> Parser a -> Parser a,
+	chainLeft = op -> p -> succeed (x -> rest -> foldl (acc -> [f, y] -> f acc y) x rest)
+		> keep p
+		> keep (many (succeed (f -> y -> [f, y]) > keep op > keep p)),
 
-internal
+	-- chainRight op p: the same, combined right to left: 2^3^2 as 2^(3^2)
+	chainRight : Parser (a -> a -> a) -> Parser a -> Parser a,
+	chainRight = op -> p -> p > andThen (x ->
+		succeed (f -> y -> f x y) > keep op > keep (chainRight op p) > or (succeed x))
 
--- A Parser is a function of the text left and its offset in the whole text,
--- to an Outcome. A Failure is what was expected and the offset where it was
--- not found. A success holds the value, the text left after it and its
--- offset, and the furthest failure it recovered from (an alternative not
--- taken, the repetition that ended many): when what follows fails, that
--- failure may have got further, and is the one to report. Offsets make
--- comparing two failures O(1).
-type Parser a = Parser (String -> Number -> Outcome a),
-alias Failure = [List String, Number],
-alias Outcome a = Result [a, String, Number, Failure] Failure,
+where
 
--- noFailure: the hint of a success that recovered from nothing
-noFailure : Failure,
-noFailure = [[], -1],
+	-- A Parser is a function of the text left and its offset in the whole text,
+	-- to an Outcome. A Failure is what was expected and the offset where it was
+	-- not found. A success holds the value, the text left after it and its
+	-- offset, and the furthest failure it recovered from (an alternative not
+	-- taken, the repetition that ended many): when what follows fails, that
+	-- failure may have got further, and is the one to report. Offsets make
+	-- comparing two failures O(1).
+	type Parser a = Parser (String -> Number -> Outcome a),
+	alias Failure = [List String, Number],
+	alias Outcome a = Result [a, String, Number, Failure] Failure,
 
--- withFailure f outcome: outcome, knowing that f happened before it
-withFailure : Failure -> Outcome a -> Outcome a,
-withFailure = f -> {
-	Ok [x, rest, at, hint] -> Ok [x, rest, at, furthest f hint],
-	Err failed -> Err (furthest f failed)
-},
+	-- noFailure: the hint of a success that recovered from nothing
+	noFailure : Failure,
+	noFailure = [[], -1],
 
-runParser : Parser a -> String -> Number -> Outcome a,
-runParser = { Parser run -> run },
+	-- withFailure f outcome: outcome, knowing that f happened before it
+	withFailure : Failure -> Outcome a -> Outcome a,
+	withFailure = f -> {
+		Ok [x, rest, at, hint] -> Ok [x, rest, at, furthest f hint],
+		Err failed -> Err (furthest f failed)
+	},
 
--- character what p: one character for which p holds, expecting what
-character : String -> (Number -> Bool) -> Parser Number,
-character = what -> p -> Parser (s -> pos -> s > {
-	List c rest -> if (p c) (Ok [c, rest, add 1 pos, noFailure]) (Err [[what], pos]),
-	Empty -> Err [[what], pos]
-}),
+	runParser : Parser a -> String -> Number -> Outcome a,
+	runParser = { Parser run -> run },
 
-digits : Parser String,
-digits = label "a digit" (takeWhile1 isDigit),
+	-- character what p: one character for which p holds, expecting what
+	character : String -> (Number -> Bool) -> Parser Number,
+	character = what -> p -> Parser (s -> pos -> s > {
+		List c rest -> if (p c) (Ok [c, rest, add 1 pos, noFailure]) (Err [[what], pos]),
+		Empty -> Err [[what], pos]
+	}),
 
--- toNumber s: a parser giving the number s is, as text.parseNumber reads it
-toNumber : String -> Parser Number,
-toNumber = s -> text.parseNumber s > { Some n -> succeed n, None -> fail "a number" },
+	digits : Parser String,
+	digits = label "a digit" (takeWhile1 isDigit),
 
--- furthest a b: the failure that got further into the text; at the same
--- offset, one expecting what either expected
-furthest : Failure -> Failure -> Failure,
-furthest = a -> b -> [a, b] > { [[ea, at], [eb, bt]] ->
-	if (gt at bt) [eb, bt] <
-	if (gt bt at) [ea, at] <
-	[list.nub (prepend ea eb), at]
-},
+	-- toNumber s: a parser giving the number s is, as text.parseNumber reads it
+	toNumber : String -> Parser Number,
+	toNumber = s -> text.parseNumber s > { Some n -> succeed n, None -> fail "a number" },
 
-quoted : String -> String,
-quoted = s -> flatten [[dquote]; s; [dquote]],
+	-- furthest a b: the failure that got further into the text; at the same
+	-- offset, one expecting what either expected
+	furthest : Failure -> Failure -> Failure,
+	furthest = a -> b -> [a, b] > { [[ea, at], [eb, bt]] ->
+		if (gt at bt) [eb, bt] <
+		if (gt bt at) [ea, at] <
+		[list.nub (prepend ea eb), at]
+	},
 
--- failureMessage s expected at: "line L, column C: expected …", for a failure
--- at offset at in s
-failureMessage : String -> List String -> Number -> String,
-failureMessage = s -> expected -> at ->
-	let
-		before = take at s,
-		line = before > list.filter (eq lf) > length > add 1,
-		column = before > reverse > list.takeWhile (neq lf) > length > add 1,
-		what = expected > { Empty -> "nothing", _ -> join " or " expected }
-	in
-		flatten ["line "; string line; ", column "; string column; ": expected "; what]
+	quoted : String -> String,
+	quoted = s -> flatten [[dquote]; s; [dquote]],
+
+	-- failureMessage s expected at: "line L, column C: expected …", for a failure
+	-- at offset at in s
+	failureMessage : String -> List String -> Number -> String,
+	failureMessage = s -> expected -> at ->
+		let
+			before = take at s,
+			line = before > list.filter (eq lf) > length > add 1,
+			column = before > reverse > list.takeWhile (neq lf) > length > add 1,
+			what = expected > { Empty -> "nothing", _ -> join " or " expected }
+		in
+			flatten ["line "; string line; ", column "; string column; ": expected "; what]

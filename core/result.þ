@@ -5,57 +5,57 @@ import maybe in
 
 module
 
--- A Result a e is Ok x, holding a value, or Err e, holding the reason.
-type Result a e = Ok a | Err e,
+	-- A Result a e is Ok x, holding a value, or Err e, holding the reason.
+	type Result a e = Ok a | Err e,
 
-isOk : Result a e -> Bool,
-isOk = { Ok _ -> True, Err _ -> False },
+	isOk : Result a e -> Bool,
+	isOk = { Ok _ -> True, Err _ -> False },
 
-isErr : Result a e -> Bool,
-isErr = { Ok _ -> False, Err _ -> True },
+	isErr : Result a e -> Bool,
+	isErr = { Ok _ -> False, Err _ -> True },
 
--- fmap f r: f applied to the value of Ok; Err passes through
-map : (a -> b) -> Result a e -> Result b e,
-map = f -> { Ok x -> Ok (f x), Err e -> Err e },
+	-- fmap f r: f applied to the value of Ok; Err passes through
+	map : (a -> b) -> Result a e -> Result b e,
+	map = f -> { Ok x -> Ok (f x), Err e -> Err e },
 
--- mapErr f r: f applied to the reason of Err; Ok passes through
-mapErr : (e -> f) -> Result a e -> Result a f,
-mapErr = f -> { Ok x -> Ok x, Err e -> Err (f e) },
+	-- mapErr f r: f applied to the reason of Err; Ok passes through
+	mapErr : (e -> f) -> Result a e -> Result a f,
+	mapErr = f -> { Ok x -> Ok x, Err e -> Err (f e) },
 
--- andThen f r: f applied to the value of Ok, for steps that may each fail;
--- the first Err passes through
-andThen : (a -> Result b e) -> Result a e -> Result b e,
-andThen = f -> { Ok x -> f x, Err e -> Err e },
+	-- andThen f r: f applied to the value of Ok, for steps that may each fail;
+	-- the first Err passes through
+	andThen : (a -> Result b e) -> Result a e -> Result b e,
+	andThen = f -> { Ok x -> f x, Err e -> Err e },
 
--- withDefault def r: the value of Ok, or def for Err
-valueOr : a -> Result a e -> a,
-valueOr = def -> { Ok x -> x, Err _ -> def },
+	-- withDefault def r: the value of Ok, or def for Err
+	valueOr : a -> Result a e -> a,
+	valueOr = def -> { Ok x -> x, Err _ -> def },
 
--- fold onErr onOk r: onOk applied to the value, or onErr to the reason
-fold : (e -> b) -> (a -> b) -> Result a e -> b,
-fold = onErr -> onOk -> { Ok x -> onOk x, Err e -> onErr e },
+	-- fold onErr onOk r: onOk applied to the value, or onErr to the reason
+	fold : (e -> b) -> (a -> b) -> Result a e -> b,
+	fold = onErr -> onOk -> { Ok x -> onOk x, Err e -> onErr e },
 
--- toMaybe r: Some value of Ok, None for Err (the reason is dropped)
-toMaybe : Result a e -> Maybe a,
-toMaybe = { Ok x -> Some x, Err _ -> None },
+	-- toMaybe r: Some value of Ok, None for Err (the reason is dropped)
+	toMaybe : Result a e -> Maybe a,
+	toMaybe = { Ok x -> Some x, Err _ -> None },
 
--- fromMaybe e m: Ok of the value in Some, or Err e for None
-fromMaybe : e -> Maybe a -> Result a e,
-fromMaybe = e -> { Some x -> Ok x, None -> Err e },
+	-- fromMaybe e m: Ok of the value in Some, or Err e for None
+	fromMaybe : e -> Maybe a -> Result a e,
+	fromMaybe = e -> { Some x -> Ok x, None -> Err e },
 
--- orAbort r: the value of Ok; for Err, the program stops with the reason
--- (abort): a handled case, so the caller is not partial
-orAbort : Result a String -> a,
-orAbort = { Ok x -> x, Err e -> abort e },
+	-- orAbort r: the value of Ok; for Err, the program stops with the reason
+	-- (abort): a handled case, so the caller is not partial
+	orAbort : Result a String -> a,
+	orAbort = { Ok x -> x, Err e -> abort e },
 
--- value! r: the value of Ok; fails on Err, showing it with its reason
-value! : Result a String -> a,
-value! = {! Ok x -> x },
+	-- value! r: the value of Ok; fails on Err, showing it with its reason
+	value! : Result a String -> a,
+	value! = {! Ok x -> x },
 
--- allOk rs: Ok of every value, or the first Err; the counterpart of
--- list.allOrNone
-allOk : List (Result a e) -> Result (List a) e,
-allOk = {
-	Empty -> Ok [],
-	List r rest -> r > { Err e -> Err e, Ok x -> allOk rest > map (List x) }
-}
+	-- allOk rs: Ok of every value, or the first Err; the counterpart of
+	-- list.allOrNone
+	allOk : List (Result a e) -> Result (List a) e,
+	allOk = {
+		Empty -> Ok [],
+		List r rest -> r > { Err e -> Err e, Ok x -> allOk rest > map (List x) }
+	}

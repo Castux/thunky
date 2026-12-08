@@ -30,253 +30,253 @@ import core, list, maybe, hashmap, parse, value in
 
 module
 
--- --- environments ---------------------------------------------------------
---
--- A lookup in the table walks a tree of hashes, and an insertion copies a path
--- of it: both cost about as much as the evaluation of a small expression. The
--- names a pattern binds are few and short-lived, and most of what a function
--- body refers to besides them is defined once and looked up many times. So a
--- pattern's names go on a list, which costs nothing to extend and little to
--- search while it is short, and the names of a `let`, a module or an import
--- clause go into the table — with the list ahead of them, so that they shadow
--- it, as an inner scope does.
+	-- --- environments ---------------------------------------------------------
+	--
+	-- A lookup in the table walks a tree of hashes, and an insertion copies a path
+	-- of it: both cost about as much as the evaluation of a small expression. The
+	-- names a pattern binds are few and short-lived, and most of what a function
+	-- body refers to besides them is defined once and looked up many times. So a
+	-- pattern's names go on a list, which costs nothing to extend and little to
+	-- search while it is short, and the names of a `let`, a module or an import
+	-- clause go into the table — with the list ahead of them, so that they shadow
+	-- it, as an inner scope does.
 
-emptyEnv : Env,
-emptyEnv = Env [] hashmap.empty,
+	emptyEnv : Env,
+	emptyEnv = Env [] hashmap.empty,
 
-bind : String -> Value -> Env -> Env,
-bind = name -> item -> { Env locals table -> Env (List [name, item] locals) table },
+	bind : String -> Value -> Env -> Env,
+	bind = name -> item -> { Env locals table -> Env (List [name, item] locals) table },
 
-bindAll : List [String, Value] -> Env -> Env,
-bindAll = pairs -> { Env locals table ->
-	Env [] (foldl insert (foldr (flip insert) table locals) pairs) },
+	bindAll : List [String, Value] -> Env -> Env,
+	bindAll = pairs -> { Env locals table ->
+		Env [] (foldl insert (foldr (flip insert) table locals) pairs) },
 
-insert : hashmap.HashMap String Value -> [String, Value] -> hashmap.HashMap String Value,
-insert = table -> [name, item] -> hashmap.set name item table,
+	insert : hashmap.HashMap String Value -> [String, Value] -> hashmap.HashMap String Value,
+	insert = table -> [name, item] -> hashmap.set name item table,
 
--- Constructors live in the same map as values: an uppercase initial keeps the
--- two apart. `module.name` is bound under that very name alongside the
--- unqualified one, so a qualified reference is an ordinary lookup too.
-lookupIn : Env -> String -> Value,
-lookupIn = env -> name -> env > { Env locals table ->
-	locals > find ([bound, _] -> equal bound name) > {
-		Some [_, item] -> item,
-		None -> hashmap.get name table > valueOr (abort (prepend "unbound name " name))
-	}
-},
+	-- Constructors live in the same map as values: an uppercase initial keeps the
+	-- two apart. `module.name` is bound under that very name alongside the
+	-- unqualified one, so a qualified reference is an ordinary lookup too.
+	lookupIn : Env -> String -> Value,
+	lookupIn = env -> name -> env > { Env locals table ->
+		locals > find ([bound, _] -> equal bound name) > {
+			Some [_, item] -> item,
+			None -> hashmap.get name table > valueOr (abort (prepend "unbound name " name))
+		}
+	},
 
--- --- pattern matching -----------------------------------------------------
---
--- match pattern subject env: the extended environment, or None. A name pattern
--- forces nothing; the others force only as far as the shape they test.
+	-- --- pattern matching -----------------------------------------------------
+	--
+	-- match pattern subject env: the extended environment, or None. A name pattern
+	-- forces nothing; the others force only as far as the shape they test.
 
-match : Pattern -> Value -> Env -> Maybe Env,
-match = pattern -> subject -> env -> pattern > {
-	PVar name -> Some (bind name subject env),
-	PWildcard -> Some env,
-	PNumber n -> if (isNumber n subject) (Some env) None,
-	PTuple patterns -> subject > {
-		VTuple items -> matchAll patterns items env,
+	match : Pattern -> Value -> Env -> Maybe Env,
+	match = pattern -> subject -> env -> pattern > {
+		PVar name -> Some (bind name subject env),
+		PWildcard -> Some env,
+		PNumber n -> if (isNumber n subject) (Some env) None,
+		PTuple patterns -> subject > {
+			VTuple items -> matchAll patterns items env,
+			_ -> None
+		},
+		PAs inner name -> match inner subject (bind name subject env),
+		PCon name patterns -> matchConstructor (lookupIn env name) patterns subject env
+	},
+
+	isNumber : Number -> Value -> Bool,
+	isNumber = wanted -> { VNumber n -> eq wanted n, _ -> False },
+
+	matchAll : List Pattern -> List Value -> Env -> Maybe Env,
+	matchAll = patterns -> items -> env -> [patterns, items] > {
+		[List pattern morePatterns, List item moreItems] ->
+			match pattern item env > maybe.andThen (matchAll morePatterns moreItems),
+		[Empty, Empty] -> Some env,
 		_ -> None
 	},
-	PAs inner name -> match inner subject (bind name subject env),
-	PCon name patterns -> matchConstructor (lookupIn env name) patterns subject env
-},
 
-isNumber : Number -> Value -> Bool,
-isNumber = wanted -> { VNumber n -> eq wanted n, _ -> False },
+	-- A constructor pattern is resolved by looking its name up, in the scope the
+	-- lambda was written in: what the name is bound to says how to match it. The
+	-- builtin module's list constructors are the list cells, and any other constructor
+	-- (booleans included) is recognised by its identity.
+	matchConstructor : Value -> List Pattern -> Value -> Env -> Maybe Env,
+	matchConstructor = constructor -> patterns -> subject -> env -> constructor > {
+		VNumber n -> if (isNumber n subject) (Some env) None,
+		VEmpty -> subject > { VEmpty -> Some env, _ -> None },
+		VListCell _ -> subject > {
+			VCons h t -> matchAll patterns [h; t] env,
+			_ -> None
+		},
+		VData wanted _ -> matchData wanted patterns subject env,
+		VConstructor wanted _ -> matchData wanted patterns subject env,
+		_ -> abort "a constructor pattern names something that is not a constructor"
+	},
 
-matchAll : List Pattern -> List Value -> Env -> Maybe Env,
-matchAll = patterns -> items -> env -> [patterns, items] > {
-	[List pattern morePatterns, List item moreItems] ->
-		match pattern item env > maybe.andThen (matchAll morePatterns moreItems),
-	[Empty, Empty] -> Some env,
-	_ -> None
-},
-
--- A constructor pattern is resolved by looking its name up, in the scope the
--- lambda was written in: what the name is bound to says how to match it. The
--- builtin module's list constructors are the list cells, and any other constructor
--- (booleans included) is recognised by its identity.
-matchConstructor : Value -> List Pattern -> Value -> Env -> Maybe Env,
-matchConstructor = constructor -> patterns -> subject -> env -> constructor > {
-	VNumber n -> if (isNumber n subject) (Some env) None,
-	VEmpty -> subject > { VEmpty -> Some env, _ -> None },
-	VListCell _ -> subject > {
-		VCons h t -> matchAll patterns [h; t] env,
+	matchData : Constructor -> List Pattern -> Value -> Env -> Maybe Env,
+	matchData = wanted -> patterns -> subject -> env -> [wanted, subject] > {
+		[Constructor _ _ identity, VData (Constructor _ _ found) fields] ->
+			if (eq identity found) (matchAll patterns fields env) None,
 		_ -> None
 	},
-	VData wanted _ -> matchData wanted patterns subject env,
-	VConstructor wanted _ -> matchData wanted patterns subject env,
-	_ -> abort "a constructor pattern names something that is not a constructor"
-},
 
-matchData : Constructor -> List Pattern -> Value -> Env -> Maybe Env,
-matchData = wanted -> patterns -> subject -> env -> [wanted, subject] > {
-	[Constructor _ _ identity, VData (Constructor _ _ found) fields] ->
-		if (eq identity found) (matchAll patterns fields env) None,
-	_ -> None
-},
+	-- --- application ----------------------------------------------------------
 
--- --- application ----------------------------------------------------------
-
-apply! : Value -> Value -> Value,
-apply! = function -> argument -> function > {
-	VClosure cases env -> applyCases! cases env argument,
-	VPrimitive primitive arity collected ->
-		gather arity collected argument (runPrimitive! primitive) (VPrimitive primitive arity),
-	VConstructor constructor collected -> constructor > { Constructor _ arity _ ->
-		gather arity collected argument (VData constructor) (VConstructor constructor) },
-	VListCell collected ->
-		gather 2 collected argument (fields -> VCons (head! fields) (nth! 1 fields)) VListCell,
-	_ -> abort "applied a value that is not a function"
-},
-
--- gather arity collected argument saturated partial: one more argument, and
--- either the result, once there are as many as the arity, or a value waiting
--- for the rest. `append` keeps the arguments in source order.
-gather : Number -> List Value -> Value -> (List Value -> Value) -> (List Value -> Value) -> Value,
-gather = arity -> collected -> argument -> saturated -> partial ->
-	let gathered = append [argument] collected in
-		if (eq arity (length gathered)) (saturated gathered) (partial gathered),
-
-applyCases! : List [Pattern, Expr] -> Env -> Value -> Value,
-applyCases! = cases -> env -> argument -> cases > {
-	Empty -> abort "no case of the lambda matched its argument",
-	List [pattern, body] rest -> match pattern argument env
-		> fold (applyCases! rest env argument) (extended -> expression! extended body)
-},
-
--- --- evaluation -----------------------------------------------------------
---
--- Named `expression`, not `eval`: an unqualified import puts every binding of
--- this module into the importer's scope, and a binding called `eval` shadows
--- the builtin of that name. The driver's own `… > eval` then built a partial
--- application of *this* function and silently did nothing — no output, no
--- error. Finding 12 again, reached through a module this time.
-
-expression! : Env -> Expr -> Value,
-expression! = env -> {
-	ENumber n -> VNumber n,
-	EString s -> listValue! env (map VNumber s),
-	EVar name -> lookupIn env name,
-	EQualified unit name -> lookupIn env (flatten [unit; "."; name]),
-	ECon name -> lookupIn env name,
-	ETuple items -> VTuple (map (expression! env) items),
-	EList items -> listValue! env (map (expression! env) items),
-	ELambda cases -> VClosure cases env,
-	-- The argument is passed unevaluated: this single line is where the
-	-- object language's laziness comes from.
-	EApply f a -> apply! (expression! env f) (expression! env a),
-	ELet decls body -> expression! (letEnv! env decls) body,
-	EWildcard -> abort "_ is a pattern, not an expression",
-	EAs _ name -> abort (prepend "as is only for patterns: as " name)
-},
-
--- A list or string literal means the builtin module's `List` and `Empty`
--- wherever it is written: the qualified names, which no declaration shadows.
-listValue! : Env -> List Value -> Value,
-listValue! = env -> items -> let cell = lookupIn env "builtin.List" in
-	foldr (item -> rest -> apply! (apply! cell item) rest) (lookupIn env "builtin.Empty") items,
-
--- The knot: every binding is evaluated in the environment that contains them
--- all, including itself. Laziness makes the definition legal and memoisation
--- makes it efficient.
-letEnv! : Env -> List Decl -> Env,
-letEnv! = outer -> decls ->
-	let inner! = bindAll (declarations! "" inner! decls) outer
-	in inner!,
-
--- declarations unit env decls: what a binding list binds, evaluated in env. The
--- names come from the parse alone, so the list can be built — and bound —
--- before env exists, which is what lets env be the environment it goes into.
-declarations! : String -> Env -> List Decl -> List [String, Value],
-declarations! = unit -> env -> flatMap {
-	Binding name expr -> [[name, expression! env expr]],
-	TypeDecl typeName constructors -> constructorValues unit typeName constructors
-},
-
--- The value of each constructor of a declared type, by the unit (the module,
--- or "" in a let) that declares it. Two types are special, as they are in the
--- compiler: builtin.Bool's constructors are the two the builtins build, in
--- their order, and builtin.List's are the list cells that `stdin`, `write` and
--- `show` know.
-constructorValues : String -> String -> List Constructor -> List [String, Value],
-constructorValues = unit -> typeName -> constructors ->
-	if (and (equal unit "builtin") (equal typeName "Bool"))
-		(zipWith (constructor -> builtin -> constructor > { Constructor name _ _ -> [name, VData builtin []] })
-			constructors [falseConstructor; trueConstructor])
-	< if (and (equal unit "builtin") (equal typeName "List"))
-		(constructors > map { Constructor name arity _ ->
-			[name, if (eq 0 arity) VEmpty (VListCell [])] })
-	< map (constructor -> constructor > { Constructor name arity _ ->
-		[name, if (eq 0 arity) (VData constructor []) (VConstructor constructor [])] })
-		constructors,
-
--- --- primitives -----------------------------------------------------------
-
-primitives : List [String, Primitive, Number],
-primitives = [
-	["add", Add, 2]; ["sub", Sub, 2]; ["mul", Mul, 2]; ["div", Div, 2];
-	["fdiv", Fdiv, 2]; ["mod", Mod, 2]; ["fmod", Fmod, 2]; ["pow", Pow, 2];
-	["sqrt", Sqrt, 1]; ["eq", Eq, 2]; ["lt", Lt, 2]; ["lte", Lte, 2];
-	["gte", Gte, 2]; ["gt", Gt, 2]; ["neq", Neq, 2]; ["equal", Equal, 2];
-	["seq", Seq, 2]; ["eval", Eval, 1]; ["peek", Peek, 1]; ["show", Show, 1];
-	["write", Write, 1]; ["bwrite", Bwrite, 1]; ["string", ToString, 1];
-	["hash", Hash, 1]; ["unreachable", Unreachable, 1]
-],
-
--- builtins: each builtin's name and its value, with no arguments gathered yet.
-builtins : List [String, Value],
-builtins = primitives > map ([name, primitive, arity] -> [name, VPrimitive primitive arity []]),
-
--- `gather` appends each argument as it arrives, so they are in source order. An
--- earlier version reversed them here, and every commutative primitive hid it:
--- `add 1 2` was right, while `sub 1 n` quietly computed 1 - n, so a countdown
--- ran away from its base case instead of toward it. It surfaced as 92,000
--- evaluations of a three-step recursion.
-runPrimitive! : Primitive -> List Value -> Value,
-runPrimitive! = primitive -> arguments ->
-	let
-		one! = head! arguments,
-		two! = nth! 1 arguments,
-		arithmetic! = operation -> number (operation (numberOf one!) (numberOf two!)),
-		comparison! = operation -> truth (operation (numberOf one!) (numberOf two!))
-	in primitive > {
-		Add      -> arithmetic! add,
-		Sub      -> arithmetic! sub,
-		Mul      -> arithmetic! mul,
-		Div      -> arithmetic! div,
-		Fdiv     -> arithmetic! fdiv,
-		Mod      -> arithmetic! mod,
-		Fmod     -> arithmetic! fmod,
-		Pow      -> arithmetic! pow,
-		Sqrt     -> number (sqrt (numberOf one!)),
-		Eq       -> comparison! eq,
-		Lt       -> comparison! lt,
-		Lte      -> comparison! lte,
-		Gte      -> comparison! gte,
-		Gt       -> comparison! gt,
-		Neq      -> comparison! neq,
-		Equal    -> truth (deepEqual one! two!),
-		-- Forcing a value forces what it stands for, to weak head normal form:
-		-- exactly the object language's `seq`.
-		Seq      -> seq one! two!,
-		-- `show` and `peek` render the whole value before they print any of
-		-- it, so output that rendering causes comes first, not mid-line.
-		Eval     -> seq (eval (renderFull one!)) one!,
-		Peek     -> seq (write (eval (renderPeek one!))) one!,
-		Show     -> seq (write (eval (renderFull one!))) one!,
-		Write    -> seq (write (textOf one!)) one!,
-		Bwrite   -> seq (bwrite (textOf one!)) one!,
-		ToString -> fromText (renderFull one!),
-		Hash     -> number (hash (renderFull one!)),
-		Unreachable -> unreachable (textOf one!)
+	apply! : Value -> Value -> Value,
+	apply! = function -> argument -> function > {
+		VClosure cases env -> applyCases! cases env argument,
+		VPrimitive primitive arity collected ->
+			gather arity collected argument (runPrimitive! primitive) (VPrimitive primitive arity),
+		VConstructor constructor collected -> constructor > { Constructor _ arity _ ->
+			gather arity collected argument (VData constructor) (VConstructor constructor) },
+		VListCell collected ->
+			gather 2 collected argument (fields -> VCons (head! fields) (nth! 1 fields)) VListCell,
+		_ -> abort "applied a value that is not a function"
 	},
 
-numberOf : Value -> Number,
-numberOf = { VNumber n -> n, _ -> abort "expected a number" },
+	-- gather arity collected argument saturated partial: one more argument, and
+	-- either the result, once there are as many as the arity, or a value waiting
+	-- for the rest. `append` keeps the arguments in source order.
+	gather : Number -> List Value -> Value -> (List Value -> Value) -> (List Value -> Value) -> Value,
+	gather = arity -> collected -> argument -> saturated -> partial ->
+		let gathered = append [argument] collected in
+			if (eq arity (length gathered)) (saturated gathered) (partial gathered),
 
--- textOf: a list value of code points, as host text, for `write`.
-textOf : Value -> String,
-textOf = listItems *> map numberOf
+	applyCases! : List [Pattern, Expr] -> Env -> Value -> Value,
+	applyCases! = cases -> env -> argument -> cases > {
+		Empty -> abort "no case of the lambda matched its argument",
+		List [pattern, body] rest -> match pattern argument env
+			> fold (applyCases! rest env argument) (extended -> expression! extended body)
+	},
+
+	-- --- evaluation -----------------------------------------------------------
+	--
+	-- Named `expression`, not `eval`: an unqualified import puts every binding of
+	-- this module into the importer's scope, and a binding called `eval` shadows
+	-- the builtin of that name. The driver's own `… > eval` then built a partial
+	-- application of *this* function and silently did nothing — no output, no
+	-- error. Finding 12 again, reached through a module this time.
+
+	expression! : Env -> Expr -> Value,
+	expression! = env -> {
+		ENumber n -> VNumber n,
+		EString s -> listValue! env (map VNumber s),
+		EVar name -> lookupIn env name,
+		EQualified unit name -> lookupIn env (flatten [unit; "."; name]),
+		ECon name -> lookupIn env name,
+		ETuple items -> VTuple (map (expression! env) items),
+		EList items -> listValue! env (map (expression! env) items),
+		ELambda cases -> VClosure cases env,
+		-- The argument is passed unevaluated: this single line is where the
+		-- object language's laziness comes from.
+		EApply f a -> apply! (expression! env f) (expression! env a),
+		ELet decls body -> expression! (letEnv! env decls) body,
+		EWildcard -> abort "_ is a pattern, not an expression",
+		EAs _ name -> abort (prepend "as is only for patterns: as " name)
+	},
+
+	-- A list or string literal means the builtin module's `List` and `Empty`
+	-- wherever it is written: the qualified names, which no declaration shadows.
+	listValue! : Env -> List Value -> Value,
+	listValue! = env -> items -> let cell = lookupIn env "builtin.List" in
+		foldr (item -> rest -> apply! (apply! cell item) rest) (lookupIn env "builtin.Empty") items,
+
+	-- The knot: every binding is evaluated in the environment that contains them
+	-- all, including itself. Laziness makes the definition legal and memoisation
+	-- makes it efficient.
+	letEnv! : Env -> List Decl -> Env,
+	letEnv! = outer -> decls ->
+		let inner! = bindAll (declarations! "" inner! decls) outer
+		in inner!,
+
+	-- declarations unit env decls: what a binding list binds, evaluated in env. The
+	-- names come from the parse alone, so the list can be built — and bound —
+	-- before env exists, which is what lets env be the environment it goes into.
+	declarations! : String -> Env -> List Decl -> List [String, Value],
+	declarations! = unit -> env -> flatMap {
+		Binding name expr -> [[name, expression! env expr]],
+		TypeDecl typeName constructors -> constructorValues unit typeName constructors
+	},
+
+	-- The value of each constructor of a declared type, by the unit (the module,
+	-- or "" in a let) that declares it. Two types are special, as they are in the
+	-- compiler: builtin.Bool's constructors are the two the builtins build, in
+	-- their order, and builtin.List's are the list cells that `stdin`, `write` and
+	-- `show` know.
+	constructorValues : String -> String -> List Constructor -> List [String, Value],
+	constructorValues = unit -> typeName -> constructors ->
+		if (and (equal unit "builtin") (equal typeName "Bool"))
+			(zipWith (constructor -> builtin -> constructor > { Constructor name _ _ -> [name, VData builtin []] })
+				constructors [falseConstructor; trueConstructor])
+		< if (and (equal unit "builtin") (equal typeName "List"))
+			(constructors > map { Constructor name arity _ ->
+				[name, if (eq 0 arity) VEmpty (VListCell [])] })
+		< map (constructor -> constructor > { Constructor name arity _ ->
+			[name, if (eq 0 arity) (VData constructor []) (VConstructor constructor [])] })
+			constructors,
+
+	-- --- primitives -----------------------------------------------------------
+
+	primitives : List [String, Primitive, Number],
+	primitives = [
+		["add", Add, 2]; ["sub", Sub, 2]; ["mul", Mul, 2]; ["div", Div, 2];
+		["fdiv", Fdiv, 2]; ["mod", Mod, 2]; ["fmod", Fmod, 2]; ["pow", Pow, 2];
+		["sqrt", Sqrt, 1]; ["eq", Eq, 2]; ["lt", Lt, 2]; ["lte", Lte, 2];
+		["gte", Gte, 2]; ["gt", Gt, 2]; ["neq", Neq, 2]; ["equal", Equal, 2];
+		["seq", Seq, 2]; ["eval", Eval, 1]; ["peek", Peek, 1]; ["show", Show, 1];
+		["write", Write, 1]; ["bwrite", Bwrite, 1]; ["string", ToString, 1];
+		["hash", Hash, 1]; ["unreachable", Unreachable, 1]
+	],
+
+	-- builtins: each builtin's name and its value, with no arguments gathered yet.
+	builtins : List [String, Value],
+	builtins = primitives > map ([name, primitive, arity] -> [name, VPrimitive primitive arity []]),
+
+	-- `gather` appends each argument as it arrives, so they are in source order. An
+	-- earlier version reversed them here, and every commutative primitive hid it:
+	-- `add 1 2` was right, while `sub 1 n` quietly computed 1 - n, so a countdown
+	-- ran away from its base case instead of toward it. It surfaced as 92,000
+	-- evaluations of a three-step recursion.
+	runPrimitive! : Primitive -> List Value -> Value,
+	runPrimitive! = primitive -> arguments ->
+		let
+			one! = head! arguments,
+			two! = nth! 1 arguments,
+			arithmetic! = operation -> number (operation (numberOf one!) (numberOf two!)),
+			comparison! = operation -> truth (operation (numberOf one!) (numberOf two!))
+		in primitive > {
+			Add      -> arithmetic! add,
+			Sub      -> arithmetic! sub,
+			Mul      -> arithmetic! mul,
+			Div      -> arithmetic! div,
+			Fdiv     -> arithmetic! fdiv,
+			Mod      -> arithmetic! mod,
+			Fmod     -> arithmetic! fmod,
+			Pow      -> arithmetic! pow,
+			Sqrt     -> number (sqrt (numberOf one!)),
+			Eq       -> comparison! eq,
+			Lt       -> comparison! lt,
+			Lte      -> comparison! lte,
+			Gte      -> comparison! gte,
+			Gt       -> comparison! gt,
+			Neq      -> comparison! neq,
+			Equal    -> truth (deepEqual one! two!),
+			-- Forcing a value forces what it stands for, to weak head normal form:
+			-- exactly the object language's `seq`.
+			Seq      -> seq one! two!,
+			-- `show` and `peek` render the whole value before they print any of
+			-- it, so output that rendering causes comes first, not mid-line.
+			Eval     -> seq (eval (renderFull one!)) one!,
+			Peek     -> seq (write (eval (renderPeek one!))) one!,
+			Show     -> seq (write (eval (renderFull one!))) one!,
+			Write    -> seq (write (textOf one!)) one!,
+			Bwrite   -> seq (bwrite (textOf one!)) one!,
+			ToString -> fromText (renderFull one!),
+			Hash     -> number (hash (renderFull one!)),
+			Unreachable -> unreachable (textOf one!)
+		},
+
+	numberOf : Value -> Number,
+	numberOf = { VNumber n -> n, _ -> abort "expected a number" },
+
+	-- textOf: a list value of code points, as host text, for `write`.
+	textOf : Value -> String,
+	textOf = listItems *> map numberOf

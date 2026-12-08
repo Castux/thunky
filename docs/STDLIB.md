@@ -25,7 +25,7 @@ supported and will not change shape without notice. Each binding's type is its
 signature in the module's source, where every public binding has one.
 
 A module's internals are not importable ([§8](LANGUAGE.md#internal-declarations)):
-the helpers in its `internal` section (`bigint`'s limb arithmetic, `json`'s
+the helpers in its `where` section (`bigint`'s limb arithmetic, `json`'s
 parser, …) are visible only inside it. The container and number types
 (`Heap`, `HashMap`, `Set`, `TreeMap`, `TreeSet`, `Queue`, `BigInt`, `BigFloat`,
 `linsys.System`), `random.Gen` and `parser.Parser` are **abstract**: a program names the type in its signatures, but builds and takes

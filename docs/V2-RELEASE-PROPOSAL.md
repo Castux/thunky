@@ -13,7 +13,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Module interfaces: private bindings, abstract types | **done**: an `internal` section |
+| 1 | Module interfaces: private bindings, abstract types | **done**: a `where` section (was `internal`) |
 | 2 | String escapes, negative / exponent / hex / binary literals | **done** (b241a8a) |
 | 3 | I/O model | **deferred** (out of scope for now) |
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
@@ -51,20 +51,23 @@ module became one scope, with the interface first:
 import list in
 module
 
-empty : Stack a,
-empty = wrap [],
+  empty : Stack a,
+  empty = wrap [],
 
-push : a -> Stack a -> Stack a,
-push = x -> { Stack l -> wrap (List x l) }
+  push : a -> Stack a -> Stack a,
+  push = x -> { Stack l -> wrap (List x l) }
 
-internal
+where
 
-type Stack a = Stack (List a),       -- named by the interface: exported abstract
-wrap = Stack
+  type Stack a = Stack (List a),       -- named by the interface: exported abstract
+  wrap = Stack
 ```
 
-- `internal` is a keyword. Both sections are one scope; a name declared in
-  both is an error. An import sees only the declarations before `internal`.
+- `where` is a keyword (it replaced `internal`, which stood out; a `where`
+  clause conventionally sees what it is attached to). Module-only: there is no
+  expression `where`, which would be a second `let … in`. Both sections are
+  one scope, indented one level; a name declared in both is an error. An
+  import sees only the declarations before `where`.
 - An internal type or alias the interface names is exported abstract (by
   name, without constructors); one it never names is not exported.
 - A qualified use of an internal name: "x is internal to module m".

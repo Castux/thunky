@@ -7,6 +7,14 @@ interface is the language, the standard library, and the command line.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** a module's internal declarations follow `where` instead of
+  `internal`: `module <interface> where <internal declarations>`. `where` is a
+  keyword, `internal` no longer is. By convention, and in `thunky fmt`, the
+  declarations of both sections are indented one level; the library and the
+  examples are reindented.
+
 ## [2.0.0-rc5] — 2026-12-08
 
 ### Added

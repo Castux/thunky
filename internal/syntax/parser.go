@@ -86,7 +86,7 @@ func (p *Parser) ParseModule() *Module {
 	p.Expect("module")
 	decls := p.parseDecls()
 	var internal Decls
-	if p.Accept("internal") {
+	if p.Accept("where") {
 		internal = p.parseDecls()
 	}
 	end := p.PrevPos()

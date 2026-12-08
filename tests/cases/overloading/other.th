@@ -1,2 +1,2 @@
 module
-type Stack = Stack
+	type Stack = Stack
