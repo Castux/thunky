@@ -33,6 +33,10 @@ type Machine struct {
 	// without threading them through every helper.
 	builtinPos   source.SourcePos
 	builtinStack []StackFrame
+
+	// Suspended activations no longer referenced, reused by suspend: a
+	// suspension is resumed exactly once, and resume copies out what it needs.
+	freeConts []*contState
 }
 
 // StackFrameKind distinguishes the five entries the reduction stack can hold.
@@ -537,6 +541,12 @@ func (m *Machine) finishBuiltin(op value.PrimOp, args []value.Value, pos source.
 		m.builtinPos, m.builtinStack = savedPos, savedStack
 		return result
 	}
+	return m.numericPrim(op, args, pos, stack)
+}
+
+// numericPrim runs an arithmetic or comparison kernel on operands already in
+// WHNF. It never re-enters the machine, so args may alias the operand buffer.
+func (m *Machine) numericPrim(op value.PrimOp, args []value.Value, pos source.SourcePos, stack []StackFrame) value.Value {
 	for i := range args {
 		if args[i].Tag != value.NumberTag {
 			m.raiseRuntimeError("argument to "+value.PrimNames[op]+" is not a number", pos, stack)
@@ -560,12 +570,22 @@ func (m *Machine) finishBuiltin(op value.PrimOp, args []value.Value, pos source.
 	return value.EvalPrim(op, args)
 }
 
-// snapshotOperands copies the live operand buffer, which is scratch reused by the
-// forcing a suspension triggers, into a slice the contState owns.
-func snapshotOperands(operands []value.Value) []value.Value {
-	s := make([]value.Value, len(operands))
-	copy(s, operands)
-	return s
+// suspend records a body activation that must wait for a value to be forced.
+// The live operand buffer is scratch, reused by the forcing, so it is copied
+// into a slice the contState owns. contStates and their operand slices are
+// recycled (see resume).
+func (m *Machine) suspend(pc PC, locals, upvalues, operands, subjects []value.Value, arg value.Value, noMatch source.SourcePos, injectSubjects bool, injectIdx int) *contState {
+	var cs *contState
+	if n := len(m.freeConts); n > 0 {
+		cs = m.freeConts[n-1]
+		m.freeConts = m.freeConts[:n-1]
+	} else {
+		cs = &contState{}
+	}
+	cs.pc, cs.locals, cs.upvalues, cs.subjects, cs.arg, cs.noMatch = pc, locals, upvalues, subjects, arg, noMatch
+	cs.operands = append(cs.operands[:0], operands...)
+	cs.injectSubjects, cs.injectIdx = injectSubjects, injectIdx
+	return cs
 }
 
 // --- runCode: body execution (build + match), suspendable at strict points ---
@@ -579,9 +599,17 @@ func (m *Machine) runFrom(pc PC, locals, upvalues []value.Value, stack []StackFr
 // resume continues a suspended activation: it restores the snapshot operands into the
 // shared scratch buffer (free at this point — no other activation is running) and
 // re-enters runCode at the suspending instruction, whose strict slot is now in WHNF.
+//
+// Once its fields are read, the contState is released for reuse: it was popped
+// with its runFrame, and nothing else refers to it. Its references are cleared
+// so that a free contState keeps nothing alive.
 func (m *Machine) resume(cs *contState, stack []StackFrame) (value.Value, []StackFrame, bool) {
 	operands := append(m.opstack[:0], cs.operands...)
-	return m.runCode(cs.pc, cs.locals, cs.upvalues, operands, cs.subjects, cs.arg, cs.noMatch, stack)
+	pc, locals, upvalues, subjects, arg, noMatch := cs.pc, cs.locals, cs.upvalues, cs.subjects, cs.arg, cs.noMatch
+	clear(cs.operands)
+	cs.locals, cs.upvalues, cs.subjects, cs.arg = nil, nil, nil, value.Value{}
+	m.freeConts = append(m.freeConts, cs)
+	return m.runCode(pc, locals, upvalues, operands, subjects, arg, noMatch, stack)
 }
 
 // runCode executes a contiguous body span — the match instructions of a closure case
@@ -611,9 +639,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-					injectSubjects: true, injectIdx: n - 1}
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -630,9 +656,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-					injectSubjects: true, injectIdx: n - 1}
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -648,9 +672,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-					injectSubjects: true, injectIdx: n - 1}
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -664,9 +686,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-					injectSubjects: true, injectIdx: n - 1}
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -684,9 +704,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			subject := subjects[n-1]
 			fv, ok := shallowWHNF(subject)
 			if !ok {
-				cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-					operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-					injectSubjects: true, injectIdx: n - 1}
+				cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, true, n - 1)
 				stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 				return subject, stack, true
 			}
@@ -727,6 +745,12 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			// back to the first call's argument, which nothing forces until the end:
 			// one retained thunk per iteration.
 			subject = skipIndirections(subject)
+			if subject.Tag == value.NumberTag {
+				// A number is never reduced and cannot be part of a cycle, so
+				// its name would never show: bind it directly.
+				locals[in.A] = subject
+				break
+			}
 			name := ""
 			if in.B >= 0 {
 				name = m.Prog.Names[in.B]
@@ -845,9 +869,7 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 				if fv, ok := shallowWHNF(a); ok {
 					operands[base] = fv
 				} else {
-					cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-						operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-						injectSubjects: false, injectIdx: base}
+					cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, false, base)
 					stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 					return a, stack, true
 				}
@@ -864,16 +886,19 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			for j := base; j < len(operands); j++ {
 				fv, ok := shallowWHNF(operands[j])
 				if !ok {
-					cs := &contState{pc: pc - 1, locals: locals, upvalues: upvalues,
-						operands: snapshotOperands(operands), subjects: subjects, arg: arg, noMatch: noMatch,
-						injectSubjects: false, injectIdx: j}
+					cs := m.suspend(pc-1, locals, upvalues, operands, subjects, arg, noMatch, false, j)
 					stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
 					return operands[j], stack, true
 				}
 				operands[j] = fv
 			}
-			// Copy the (now forced) arguments out and pop them before running the
-			// kernel: a structural kernel may re-enter the reducer, which reuses the
+			if !isStructural(op) {
+				r := m.numericPrim(op, operands[base:], m.Prog.Posns[in.B], stack)
+				operands = append(operands[:base], r)
+				break
+			}
+			// Copy the (now forced) arguments out and pop them before running a
+			// structural kernel: it may re-enter the reducer, which reuses the
 			// shared operand buffer this slice aliases.
 			args := make([]value.Value, arity)
 			copy(args, operands[base:])

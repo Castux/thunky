@@ -211,11 +211,7 @@ func (c *compiler) compileBody(expr core.Expr) {
 		c.compileBody(e.Head) // the head extends the same spine
 
 	case core.Prim:
-		posIdx := c.internPos(e.Pos)
-		for _, arg := range e.Args {
-			c.compileValue(arg)
-		}
-		c.emitAB(Prim, int32(e.Op), posIdx)
+		c.compilePrim(e)
 
 	case core.Let:
 		c.compileLetBindings(e.Binds)
@@ -224,6 +220,41 @@ func (c *compiler) compileBody(expr core.Expr) {
 	default:
 		c.compileValue(expr)
 	}
+}
+
+// compilePrim emits a saturated primitive call. The Prim instruction forces
+// every operand to WHNF (all but seq's second), so an operand that is a thunk
+// around another primitive call would be built only to be forced at once: it
+// is compiled in place instead, its result left on the operand stack, with no
+// thunk allocated and no update frame. A suspension inside it snapshots the
+// whole operand stack, the outer call's earlier operands included.
+//
+// Only the order of evaluation changes, and only between operands: an inlined
+// operand is computed when it is pushed, before the outer instruction forces
+// the operands that are still thunks.
+func (c *compiler) compilePrim(e core.Prim) {
+	posIdx := c.internPos(e.Pos)
+	for k, arg := range e.Args {
+		if e.Op == value.PrimSeq && k == 1 {
+			c.compileValue(arg)
+			continue
+		}
+		c.compileStrict(arg)
+	}
+	c.emitAB(Prim, int32(e.Op), posIdx)
+}
+
+// compileStrict leaves the value of an expression whose WHNF the next
+// instruction demands: a primitive call in a thunk runs in place, anything else
+// is built as compileValue builds it.
+func (c *compiler) compileStrict(expr core.Expr) {
+	if t, ok := expr.(core.Thunk); ok {
+		if p, ok := t.Body.(core.Prim); ok {
+			c.compilePrim(p)
+			return
+		}
+	}
+	c.compileValue(expr)
 }
 
 // --- value compilation (leaves one operand, never forces) ---
@@ -287,8 +318,14 @@ func (c *compiler) compileValue(expr core.Expr) {
 		c.emit(MakeClosure, c.declareLambda(e))
 
 	case core.Thunk:
-		// A thunk in value position is a lazy argument or field; like every thunk
-		// it memoises, so the deferred computation runs at most once.
+		// An argument the callee certainly forces, if it is a primitive call,
+		// is computed in place, as a Prim operand is (compileStrict).
+		if p, ok := e.Body.(core.Prim); ok && e.Strict {
+			c.compilePrim(p)
+			return
+		}
+		// Otherwise a thunk in value position is a lazy argument or field; like
+		// every thunk it memoises, so the deferred computation runs at most once.
 		c.emit(MakeThunk, c.declareThunk(e))
 
 	case core.Let:

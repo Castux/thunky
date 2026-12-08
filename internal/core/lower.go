@@ -34,6 +34,7 @@ type Lowerer struct {
 	current  *FrameBuilder
 	conInfos map[*syntax.Ctor]*value.ConInfo
 	owner    string // the innermost named binding being lowered
+	strict   *strictness
 }
 
 type localDef struct {
@@ -111,6 +112,7 @@ func Lower(program *syntax.Program, modules map[string]*syntax.Module, res *synt
 		locals:   make(map[syntax.Node]localDef),
 		modSlots: make(map[*syntax.Binding]int),
 		conInfos: make(map[*syntax.Ctor]*value.ConInfo),
+		strict:   analyzeStrictness(program, modules, res),
 	}
 
 	// Only module bindings reachable from the program body are compiled. The rest
@@ -330,7 +332,19 @@ func (l *Lowerer) lowerApp(op *syntax.Operation) Expr {
 	for k := 1; k < len(op.Operands); k++ {
 		args = append(args, l.lowerArg(op.Operands[k]))
 	}
+	l.markStrict(op.Operands[0], args)
 	return App{Head: head, Args: args, Pos: pos}
+}
+
+// markStrict marks the arguments of a call to head that the callee certainly
+// forces (see strict.go), so that the compiler may evaluate them in place.
+func (l *Lowerer) markStrict(head syntax.Expression, args []Expr) {
+	for i, ok := range l.strict.strictArgs(head, len(args)) {
+		if t, isThunk := args[i].(Thunk); ok && isThunk {
+			t.Strict = true
+			args[i] = t
+		}
+	}
 }
 
 // lowerPipe lowers `>` / `<` chains to nested single-argument applications:
@@ -356,7 +370,60 @@ func (l *Lowerer) lowerPipe(operator string, operands []syntax.Expression, pos s
 	} else {
 		arg = Thunk{Body: l.lowerPipe(operator, rest, pos)}
 	}
-	return App{Head: l.lowerTail(head), Args: []Expr{arg}, Pos: pos}
+	if prim, ok := l.pipePrim(head, arg, pos); ok {
+		return prim
+	}
+	coreHead := l.lowerTail(head)
+	if op, ok := unannotate(head).(*syntax.Operation); ok && op.Operator == "" {
+		// `x > f a` calls f with a and x: the stage's own application and the
+		// piped argument together decide saturation.
+		if app, ok := coreHead.(App); ok {
+			all := append(append([]Expr(nil), app.Args...), arg)
+			l.markStrict(op.Operands[0], all)
+			copy(app.Args, all)
+			arg = all[len(all)-1]
+		}
+	} else {
+		args := []Expr{arg}
+		l.markStrict(head, args)
+		arg = args[0]
+	}
+	return App{Head: coreHead, Args: []Expr{arg}, Pos: pos}
+}
+
+// pipePrim lowers a pipe stage that saturates a builtin, `x > add 1` or
+// `add 1 < x`, to the Prim that `add 1 x` lowers to, rather than to an
+// application of the partial builtin `add 1`.
+func (l *Lowerer) pipePrim(head syntax.Expression, arg Expr, pos source.SourcePos) (Expr, bool) {
+	var name *syntax.Name
+	var given []syntax.Expression
+	switch h := unannotate(head).(type) {
+	case *syntax.Name:
+		name = h
+	case *syntax.Operation:
+		if h.Operator != "" {
+			return nil, false
+		}
+		n, ok := h.Operands[0].(*syntax.Name)
+		if !ok {
+			return nil, false
+		}
+		name, given = n, h.Operands[1:]
+	default:
+		return nil, false
+	}
+	if l.res.Uses[name].Kind != syntax.ResolveBuiltin {
+		return nil, false
+	}
+	b := value.InitialBuiltins[name.Value]
+	if b == nil || len(given)+1 != b.Arity {
+		return nil, false
+	}
+	args := make([]Expr, 0, b.Arity)
+	for _, g := range given {
+		args = append(args, l.lowerArg(g))
+	}
+	return Prim{Op: b.Prim, Args: append(args, arg), Pos: pos}, true
 }
 
 // lowerCompose builds a Compose. Operands are functions applied lazily when

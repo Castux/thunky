@@ -83,6 +83,10 @@ type Thunk struct {
 	Frame int
 	Name  string
 	Pos   source.SourcePos // debug: definition site, for the bytecode dump
+
+	// Strict marks an argument the callee certainly forces (see strict.go):
+	// the compiler may evaluate it in place rather than build the thunk.
+	Strict bool
 }
 
 type AddrKind uint8
