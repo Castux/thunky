@@ -776,3 +776,59 @@ helper 13 "Number" @3:3-3
 		t.Errorf("workspace symbols for ar: %v", names)
 	}
 }
+
+func TestSignatureHelp(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+	good := "import list, maybe in\nlet\n  -- the sum of three\n  add3 = a -> b -> c -> add a (add b c)\nin\n  show (add3 1 2 3)\n"
+	c.open(prog, good)
+	help := func(text string) (string, int) {
+		t.Helper()
+		c.change(prog, text)
+		lines := strings.Split(text, "\n")
+		var h *SignatureHelp
+		c.request("textDocument/signatureHelp", at(prog, len(lines)-1, utf16Len(lines[len(lines)-1])), &h)
+		if h == nil || len(h.Signatures) == 0 {
+			return "", -1
+		}
+		sig := h.Signatures[0]
+		r := sig.Parameters[h.ActiveParameter].Label
+		return sig.Label, r[0]*1000 + r[1] - r[0]
+	}
+	prefix := "import list, maybe in\nlet\n  -- the sum of three\n  add3 = a -> b -> c -> add a (add b c)\nin\n  show "
+	for _, tc := range []struct {
+		text, label string
+		param       string // the active parameter's text
+	}{
+		{"(add3 ", "add3 : Number -> Number -> Number -> Number", "Number"},
+		{"(add3 1 2", "add3 : Number -> Number -> Number -> Number", "Number"},
+		{"(map ", "list.map : (a -> b) -> List a -> List b", "(a -> b)"},
+		{"(map (add 1) ", "list.map : (a -> b) -> List a -> List b", "List a"},
+		{"(map (ad", "list.map : (a -> b) -> List a -> List b", "(a -> b)"},
+		{"(map (add ", "add : Number -> Number -> Number", "Number"},
+		{"(list.filter ", "list.filter : (a -> Bool) -> List a -> List a", "(a -> Bool)"},
+		{"[1, Some ", "maybe.Some : a -> Maybe a", "a"},
+	} {
+		label, at := help(prefix + tc.text)
+		if label != tc.label {
+			t.Errorf("%q: signature %q", tc.text, label)
+			continue
+		}
+		if got := label[at/1000 : at/1000+at%1000]; got != tc.param {
+			t.Errorf("%q: active parameter %q, want %q", tc.text, got, tc.param)
+		}
+	}
+	for _, text := range []string{prefix + "(add3 1 2 3 ", "import list in\nlet x = [1; ", "import list in\nlet x = ad", "import list in\nlet x = 1 -- map "} {
+		if label, _ := help(text); label != "" {
+			t.Errorf("%q: unexpected signature %q", text, label)
+		}
+	}
+	// The documentation comes with the signature.
+	c.change(prog, prefix+"(add3 ")
+	var h SignatureHelp
+	c.request("textDocument/signatureHelp", at(prog, 5, 13), &h)
+	if len(h.Signatures) != 1 || h.Signatures[0].Documentation == nil || !strings.Contains(h.Signatures[0].Documentation.Value, "the sum of three") {
+		t.Errorf("documentation: %+v", h.Signatures)
+	}
+}

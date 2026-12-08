@@ -149,6 +149,7 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				"documentHighlightProvider": true,
 				"renameProvider":            map[string]any{"prepareProvider": true},
 				"documentSymbolProvider":    true,
+				"signatureHelpProvider":     map[string]any{"triggerCharacters": []string{" ", "("}, "retriggerCharacters": []string{","}},
 				"workspaceSymbolProvider":   true,
 				"codeActionProvider":        map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
@@ -248,6 +249,16 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 		json.Unmarshal(m.Params, &p)
 		if a, path := s.lookup(p.TextDocument.URI); a != nil {
 			return s.rename(a, path, p.Position, p.NewName)
+		}
+	case "textDocument/signatureHelp":
+		var p TextDocumentPositionParams
+		json.Unmarshal(m.Params, &p)
+		if path := uriToPath(p.TextDocument.URI); path != "" {
+			if _, open := s.docs[path]; open {
+				if h := s.signatureHelp(path, p.Position); h != nil {
+					return h, nil
+				}
+			}
 		}
 	case "textDocument/documentSymbol":
 		var p struct {
