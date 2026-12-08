@@ -258,7 +258,8 @@ let-polymorphism:
   complete signature ([§5](#signatures)).
 - **Pattern variables are monomorphic** in their case's body.
 - One compiled body serves every type a binding is used at: values are uniform
-  at run time.
+  at run time. A polymorphic constant (`none = []`) is computed once, like
+  any other.
 
 ```
 let

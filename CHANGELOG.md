@@ -9,6 +9,9 @@ interface is the language, the standard library, and the command line.
 
 ### Removed
 
+- The transitional design documents V2-RELEASE-PROPOSAL.md,
+  TYPES-V2-DESIGN.md and LINEAR-DESIGN.md: what is still open moved to
+  docs/OPEN-QUESTIONS.md, the rest is in LANGUAGE.md, STDLIB.md and this file.
 - `examples/interpreter`, the Thunky interpreter written in Thunky, deprecated
   since 2.0.0-rc1 (it no longer parsed the library's modules).
 
@@ -258,8 +261,8 @@ interface is the language, the standard library, and the command line.
 Thunky 2: static types. A major version: most v1 programs need mechanical
 changes. Where v1 syntax
 changes meaning, a v1 program fails to type-check rather than misbehaving.
-The type system's design is recorded in
-[docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md); questions still open are in
+The type system's design was recorded in docs/TYPES-V2-DESIGN.md (removed
+before 2.0.0: LANGUAGE.md is the reference); questions still open are in
 [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md).
 
 ### Added
