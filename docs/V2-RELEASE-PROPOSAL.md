@@ -19,7 +19,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **done**; indexed sequence: 2.x if needed |
-| 7 | Language server completeness | **in progress**: completion done (no VS Code extension) |
+| 7 | Language server completeness | **in progress**: completion, add missing cases done (no VS Code extension) |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
@@ -477,10 +477,14 @@ cursor (lets, lambda variables, the unit's declarations, then the flat layer,
 which they hide), with types and documentation; a module's public names after
 `module.`; the modules an import clause can name; nothing in comments and
 strings. While the text does not type-check, the names come from its last
-version that did.
+version that did. **Add missing cases** (internal/lsp/cases.go): a code
+action on a match that is not exhaustive, adding one case per missing value
+(the witness search repeated, `types.Checker.MissingCases`) with the body
+`unreachable "TODO"`, after the last case, one per line or inline as the match
+is written; a lambda without braces gets them. Offered only if the file then
+has fewer errors.
 
-Next, in order: "add missing cases" (a code action, from the exhaustiveness
-witnesses); find references and rename; document and workspace symbols;
+Next, in order: find references and rename; document and workspace symbols;
 signature help; semantic tokens.
 
 Editors: Zed (full), nano and micro (highlighting). No VS Code extension. The

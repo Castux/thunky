@@ -555,3 +555,52 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("in a comment: %d items", len(items))
 	}
 }
+
+func TestMissingCasesAction(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+	c.open(prog, "show 1\n")
+	apply := func(text string, line, char int, title string) string {
+		t.Helper()
+		c.change(prog, text)
+		actions := actionsAt(c, prog, line, char)
+		a := find(actions, title)
+		if a == nil {
+			var titles []string
+			for _, x := range actions {
+				titles = append(titles, x.Title)
+			}
+			t.Fatalf("no %q in %q", title, titles)
+		}
+		return applyEdits(text, a.Edit.Changes[pathToURI(prog)])
+	}
+	for _, tc := range []struct {
+		name, src   string
+		line, char  int
+		title, want string
+	}{
+		{"multi-line, trailing comment",
+			"import maybe in\nlet f = {\n\tSome x -> x -- the value\n} in\nshow (f None)\n", 2, 2,
+			"Add missing case: None",
+			"import maybe in\nlet f = {\n\tSome x -> x, -- the value\n\tNone -> unreachable \"TODO\"\n} in\nshow (f None)\n"},
+		{"multi-line",
+			"type T = A | B | C,\nf : T -> Number,\nf = {\n  A -> 1\n}\nin show (f B)\n", 3, 3,
+			"Add missing cases: B, C",
+			"type T = A | B | C,\nf : T -> Number,\nf = {\n  A -> 1,\n  B -> unreachable \"TODO\",\n  C -> unreachable \"TODO\"\n}\nin show (f B)\n"},
+		{"inline",
+			"show ([True, False] > { [True, True] -> 1, [False, _] -> 2 })\n", 0, 30,
+			"Add missing case: [True, False]",
+			"show ([True, False] > { [True, True] -> 1, [False, _] -> 2, [True, False] -> unreachable \"TODO\" })\n"},
+		{"no braces",
+			"import maybe in\nshow (Some 1 > (Some x -> x))\n", 1, 18,
+			"Add missing case: None",
+			"import maybe in\nshow (Some 1 > ({ Some x -> x, None -> unreachable \"TODO\" }))\n"},
+	} {
+		src := strings.Replace(tc.src, "type T", "let type T", 1)
+		want := strings.Replace(tc.want, "type T", "let type T", 1)
+		if got := apply(src, tc.line, tc.char, tc.title); got != want {
+			t.Errorf("%s:\n got %q\nwant %q", tc.name, got, want)
+		}
+	}
+}

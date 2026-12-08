@@ -18,7 +18,9 @@ interface is the language, the standard library, and the command line.
   last version that did), inlay hints for bindings without a signature, go to
   definition (the
   standard library is copied to the user cache directory so it can be opened),
-  and code actions: add the inferred signature, qualify an ambiguous name,
+  and code actions: add the cases a match misses (one per missing value, from
+  the exhaustiveness check, with the body `unreachable "TODO"`), add the
+  inferred signature, qualify an ambiguous name,
   remove an unused import, fix the `!` of a local binding, unnest
   `f a (g b (h c))` into `f a < g b < h c` or `c > h > g b > f a` (never
   piping into `prepend`/`append`), and rewrite the

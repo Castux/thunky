@@ -16,6 +16,7 @@ import (
 //   - add or remove the `!` of a local binding whose mark is wrong, with its
 //     uses (a module binding's uses may be in other files, so it is left to
 //     the author);
+//   - add the cases a match misses (cases.go);
 //   - unnest an application chain into a pipe chain (unnest.go);
 //   - rewrite the innermost lambda point-free (pointfree.go).
 func (s *Server) codeActions(a *analysis, path, uri string, r Range) []CodeAction {
@@ -91,6 +92,9 @@ func (s *Server) codeActions(a *analysis, path, uri string, r Range) []CodeActio
 		actions = append(actions, CodeAction{Title: "Rename " + name + " to " + newName, Kind: "quickfix",
 			IsPreferred: true, Edit: edit(edits...)})
 	}
+
+	// Add the cases a match misses.
+	actions = append(actions, s.missingCasesActions(a, path, uri, from, to)...)
 
 	// Unnest an application chain into a pipe chain.
 	actions = append(actions, s.unnestActions(a, path, uri, from, to)...)

@@ -285,3 +285,25 @@ func (c *Checker) checkExhaustive(lam *syntax.Lambda) {
 		c.report(span, "this partial lambda covers every value: write { … }")
 	}
 }
+
+// MissingCases lists, as pattern text, values that the cases of lam do not
+// cover, one pattern per case to add so that they all are, in declaration
+// order of the constructors; at most max of them. It repeats the witness
+// search with each pattern found added as a case, so the list is complete
+// when it is shorter than max. Nil for an exhaustive match.
+func (c *Checker) MissingCases(lam *syntax.Lambda, max int) []string {
+	var rows [][]*pat
+	for _, lc := range lam.Cases {
+		rows = append(rows, []*pat{c.simplify(lc.Pattern)})
+	}
+	var out []string
+	for len(out) < max {
+		w, ok := witness(rows, 1)
+		if !ok {
+			break
+		}
+		out = append(out, patString(w[0], false))
+		rows = append(rows, []*pat{w[0]})
+	}
+	return out
+}
