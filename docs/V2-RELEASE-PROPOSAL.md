@@ -27,10 +27,10 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 12 | REPL / `-e` | **declined** |
 | 13 | Multi-directory projects | **deferred** |
 | 14 | Performance | **decided** (2.x, not blocking) |
-| 15 | Release engineering, stance, versioned docs | **decided** |
+| 15 | Release engineering | **done** (rc5; no 1.x site, no fuzzing) |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
-Order of work: §2, §1, §4, §6, §7 (done) → §15; §8 last (experimental); §14
+Order of work: §2, §1, §4, §6, §7, §15 (done); §8 last (experimental); §14
 alongside.
 
 2.0.0 is the first real release: no migration guide (MIGRATING.md is
