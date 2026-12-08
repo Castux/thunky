@@ -22,7 +22,12 @@ interface is the language, the standard library, and the command line.
   have more errors), document symbols (a module's declarations, or a
   program's top-level let bindings, with the lets nested in each binding and
   the constructors in each type, and their types), workspace symbols (the
-  declarations of every file, matched by subsequence), inlay hints for
+  declarations of every file, matched by subsequence), signature help (the
+  type of the function being applied, the argument being written
+  highlighted, found in the text before the cursor so that it works while
+  the call is unfinished), semantic tokens (functions and variables told
+  apart by type, parameters, constructors, types, type variables, modules;
+  declaration and defaultLibrary modifiers), inlay hints for
   bindings without a signature, go to
   definition (the
   standard library is copied to the user cache directory so it can be opened),

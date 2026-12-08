@@ -56,7 +56,8 @@ apart.
 
 The extension also starts the **language server**, `thunky --lsp`, for
 diagnostics as you type, hover, completion, inlay hints, go to definition,
-references, rename, symbols and code actions
+references, rename, symbols, signature help, semantic tokens and code
+actions
 (see the [README](../README.md#usage)). Its Rust part, `zed/src/lib.rs`, only
 finds `thunky` on the PATH of the project's shell and runs it with `--lsp`; the
 server is the compiler's (`internal/lsp`). A `thunky` without `--lsp`

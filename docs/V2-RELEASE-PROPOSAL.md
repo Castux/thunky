@@ -19,7 +19,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 4 | Standard library freeze audit | **done** (7d8775d, a8c2755) |
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **done**; indexed sequence: 2.x if needed |
-| 7 | Language server completeness | **in progress**: signature help, semantic tokens left (no VS Code extension) |
+| 7 | Language server completeness | **done** (no VS Code extension); formatting with §8 |
 | 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
@@ -470,7 +470,7 @@ program needs it, as a 2.x addition.
 
 ---
 
-## 7. Language server — in progress
+## 7. Language server — done
 
 Done: **completion** (internal/lsp/completion.go): the names in scope at the
 cursor (lets, lambda variables, the unit's declarations, then the flat layer,
@@ -493,8 +493,15 @@ renamed files are re-checked together. **Document and workspace symbols**
 (internal/lsp/symbols.go): the outline nests constructors in their type and
 the lets of a binding in it; a binding whose type is a function is a
 function, point-free or not (`types.IsFunction`, also used by completion).
-
-Next, in order: signature help; semantic tokens.
+**Signature help** (internal/lsp/signature.go): application is juxtaposition
+and unfinished calls do not parse, so the call is found in the tokens before
+the cursor (the innermost bracket level whose run of atoms starts with a name
+and has an argument begun; an unclosed bracket is an argument of the level
+around it), its type from completion's names, one signature per overload
+candidate. **Semantic tokens** (internal/lsp/semantic.go): functions and
+variables by type, parameters, constructors, types, type variables, modules;
+`declaration` and `defaultLibrary` modifiers; while the text does not
+resolve, the last good tokens where the text is unchanged.
 
 Editors: Zed (full), nano and micro (highlighting). No VS Code extension. The
 tree-sitter grammar also serves Neovim and Helix with a query file each.

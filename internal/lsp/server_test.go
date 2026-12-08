@@ -832,3 +832,54 @@ func TestSignatureHelp(t *testing.T) {
 		t.Errorf("documentation: %+v", h.Signatures)
 	}
 }
+
+func TestSemanticTokens(t *testing.T) {
+	dir := t.TempDir()
+	prog := filepath.Join(dir, "prog.þ")
+	c := start(t, dir)
+	text := "import list, maybe in\nlet\n  type Box a = Box a,\n  unbox : Box a -> a,\n  unbox = { Box x -> x },\n  total = list.sum *> add 1,\n  n = 3\nin show (total [unbox (Box n); maybe.valueOr 0 (Some n)])\n"
+	c.open(prog, text)
+	var res struct {
+		Data []int `json:"data"`
+	}
+	c.request("textDocument/semanticTokens/full", map[string]any{"textDocument": map[string]any{"uri": pathToURI(prog)}}, &res)
+	lines := strings.Split(text, "\n")
+	var got []string
+	line, char := 0, 0
+	for i := 0; i+4 < len(res.Data); i += 5 {
+		d := res.Data[i : i+5]
+		if d[0] != 0 {
+			char = 0
+		}
+		line += d[0]
+		char += d[1]
+		word := lines[line][char : char+d[2]]
+		mods := ""
+		for bit, name := range semanticTokenModifiers {
+			if d[4]&(1<<bit) != 0 {
+				mods += "+" + name
+			}
+		}
+		got = append(got, word+":"+semanticTokenTypes[d[3]]+mods)
+	}
+	want := "list:namespace maybe:namespace " +
+		"Box:type+declaration a:typeParameter+declaration Box:enumMember+declaration a:typeParameter " +
+		"unbox:function+declaration Box:type a:typeParameter a:typeParameter " +
+		"unbox:function+declaration Box:enumMember x:parameter+declaration x:parameter " +
+		"total:function+declaration list:namespace sum:function+defaultLibrary add:function+defaultLibrary " +
+		"n:variable+declaration " +
+		"show:function+defaultLibrary total:function unbox:function Box:enumMember n:variable " +
+		"maybe:namespace valueOr:function+defaultLibrary Some:enumMember+defaultLibrary n:variable"
+	if g := strings.Join(got, " "); g != want {
+		t.Errorf("tokens:\n got %s\nwant %s", g, want)
+	}
+
+	// While the text does not parse: the last good tokens, where the text is
+	// unchanged (here, all but the last line's).
+	before := len(res.Data)
+	c.change(prog, strings.Replace(text, "in show (total", "in show ((((", 1))
+	c.request("textDocument/semanticTokens/full", map[string]any{"textDocument": map[string]any{"uri": pathToURI(prog)}}, &res)
+	if len(res.Data)%5 != 0 || len(res.Data) == 0 || len(res.Data) >= before {
+		t.Errorf("tokens of a broken text: %d values, %d before", len(res.Data), before)
+	}
+}

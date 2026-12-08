@@ -1,8 +1,8 @@
 // Package lsp is Thunky's language server (`thunky --lsp`): it speaks the
 // Language Server Protocol on standard input and output, and gives an editor
 // the compiler's diagnostics as the code is typed, the type of a name on hover
-// and as inlay hints, completion, go to definition, references and rename,
-// and a few fixes (code actions).
+// and as inlay hints, completion, signature help, semantic tokens, go to
+// definition, references and rename, symbols, and a few fixes (code actions).
 //
 // Every change re-runs the front end (internal/driver) on each open document:
 // it is fast enough on files of the size Thunky programs have, and keeps the
@@ -149,9 +149,13 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				"documentHighlightProvider": true,
 				"renameProvider":            map[string]any{"prepareProvider": true},
 				"documentSymbolProvider":    true,
-				"signatureHelpProvider":     map[string]any{"triggerCharacters": []string{" ", "("}, "retriggerCharacters": []string{","}},
-				"workspaceSymbolProvider":   true,
-				"codeActionProvider":        map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
+				"semanticTokensProvider": map[string]any{
+					"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers},
+					"full":   true,
+				},
+				"signatureHelpProvider":   map[string]any{"triggerCharacters": []string{" ", "("}, "retriggerCharacters": []string{","}},
+				"workspaceSymbolProvider": true,
+				"codeActionProvider":      map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
 			"serverInfo": map[string]any{"name": "thunky"},
 		}, nil
@@ -260,6 +264,17 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 				}
 			}
 		}
+	case "textDocument/semanticTokens/full":
+		var p struct {
+			TextDocument TextDocumentIdentifier `json:"textDocument"`
+		}
+		json.Unmarshal(m.Params, &p)
+		if path := uriToPath(p.TextDocument.URI); path != "" {
+			if _, open := s.docs[path]; open {
+				return s.semanticTokens(path), nil
+			}
+		}
+		return map[string]any{"data": []int{}}, nil
 	case "textDocument/documentSymbol":
 		var p struct {
 			TextDocument TextDocumentIdentifier `json:"textDocument"`
