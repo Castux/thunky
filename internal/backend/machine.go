@@ -768,6 +768,17 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			}
 			m.raiseRuntimeError(msg, noMatch, stack)
 
+		case Subject:
+			arg = operands[len(operands)-1]
+			operands = operands[:len(operands)-1]
+
+		case NoMatchAt:
+			msg := "unhandled case: " + value.StringifyValue(arg)
+			if in.B >= 0 {
+				msg = m.Prog.Names[in.B] + ": " + msg
+			}
+			m.raiseRuntimeError(msg, m.Prog.Posns[in.A], stack)
+
 		// --- Build instructions ---
 		case PushConst:
 			operands = append(operands, m.Prog.Consts[in.A])
@@ -904,6 +915,18 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 			copy(args, operands[base:])
 			operands = operands[:base]
 			operands = append(operands, m.finishBuiltin(op, args, m.Prog.Posns[in.B], stack))
+
+		case Eval:
+			// Suspend this activation, resuming after Eval with the value in a
+			// fresh operand slot, then run the thunk body in its place: same
+			// frames, empty operand buffer. Its head is reduced by the caller
+			// (the reduce loop) down to the runFrame pushed here.
+			operands = append(operands, value.Value{})
+			cs := m.suspend(pc, locals, upvalues, operands, subjects, arg, noMatch, false, len(operands)-1)
+			stack = append(stack, StackFrame{Kind: runFrame, Cont: cs})
+			pc = m.Prog.Thunks[in.A].Code
+			operands = operands[:0]
+			subjects, arg, noMatch = nil, value.Value{}, source.SourcePos{}
 
 		case Enter:
 			head := operands[len(operands)-1]

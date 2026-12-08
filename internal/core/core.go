@@ -20,6 +20,7 @@ func (Prim) coreExpr()    {}
 func (Let) coreExpr()     {}
 func (Lambda) coreExpr()  {}
 func (Thunk) coreExpr()   {}
+func (Match) coreExpr()   {}
 
 type Num struct{ Val float64 }
 type Const struct{ Val value.Value }
@@ -76,6 +77,18 @@ type Lambda struct {
 	Frame     int
 	NoMatch   source.SourcePos // span of the whole pattern set, for the "unhandled case" error
 	Owner     string           // the innermost named binding the lambda is in, for that error
+}
+
+// Match is a lambda literal applied on the spot to one argument (`x > { … }`,
+// `{ … } x`): its cases run in the enclosing activation, their pattern
+// variables in slots of the enclosing frame, with no closure built. Subject is
+// lowered as an argument; it is marked Strict when the first case's pattern
+// forces it. It only occurs where an application may (lowerTail).
+type Match struct {
+	Subject Expr
+	Cases   []Case
+	NoMatch source.SourcePos
+	Owner   string
 }
 
 type Thunk struct {

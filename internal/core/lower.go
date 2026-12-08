@@ -327,6 +327,10 @@ func (l *Lowerer) lowerApp(op *syntax.Operation) Expr {
 		}
 	}
 
+	if lam, ok := unannotate(op.Operands[0]).(*syntax.Lambda); ok && len(op.Operands) == 2 {
+		return l.lowerMatch(lam, l.lowerArg(op.Operands[1]))
+	}
+
 	head := l.lowerTail(op.Operands[0])
 	var args []Expr
 	for k := 1; k < len(op.Operands); k++ {
@@ -372,6 +376,9 @@ func (l *Lowerer) lowerPipe(operator string, operands []syntax.Expression, pos s
 	}
 	if prim, ok := l.pipePrim(head, arg, pos); ok {
 		return prim
+	}
+	if lam, ok := unannotate(head).(*syntax.Lambda); ok {
+		return l.lowerMatch(lam, arg)
 	}
 	coreHead := l.lowerTail(head)
 	if op, ok := unannotate(head).(*syntax.Operation); ok && op.Operator == "" {
@@ -461,6 +468,22 @@ func (l *Lowerer) lowerLet(let *syntax.Let) Expr {
 	}
 	l.owner = saved
 	return Let{Binds: binds, Body: l.lowerTail(let.Expression)}
+}
+
+// lowerMatch lowers a lambda literal applied to one argument in place: its
+// cases' pattern variables take fresh slots of the current frame. Unlike a
+// closure's cases, those of a match do not share slots: a thunk elsewhere in
+// the same frame may run later and allocate after them.
+func (l *Lowerer) lowerMatch(lam *syntax.Lambda, subject Expr) Expr {
+	if t, ok := subject.(Thunk); ok && refutable(lam.Cases[0].Pattern) {
+		t.Strict = true
+		subject = t
+	}
+	cases := make([]Case, len(lam.Cases))
+	for i, c := range lam.Cases {
+		cases[i] = Case{Pattern: l.lowerPattern(c.Pattern), Body: l.lowerTail(c.Expression)}
+	}
+	return Match{Subject: subject, Cases: cases, NoMatch: noMatchPos(lam), Owner: l.owner}
 }
 
 // lowerLambda lowers a lambda into a Lambda node. Each case shares the closure

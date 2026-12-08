@@ -73,6 +73,19 @@ const (
 	// Saturated primitive call (the strict arithmetic/comparison builtins). The
 	// kernel forces and pops its operands and pushes the result; see prims.go.
 	Prim // run primitive PrimOp(A); B = Posns index for error location
+
+	// Eval runs the body of Thunks[A] in place, over the current frames, and
+	// pushes its WHNF: a value certainly forced right after it is built (a Prim
+	// operand, a strict argument), so no thunk and no update frame are needed.
+	// It suspends the activation like a strict point, resuming after itself.
+	Eval
+
+	// An inline match (core.Match): Subject pops the matched value into the
+	// activation's argument, which the following Case instructions match like
+	// a closure's; NoMatchAt is its failure, located at Posns[A], owned by the
+	// binding Names[B] (or none if B < 0).
+	Subject
+	NoMatchAt
 )
 
 // A ClosureTemplate is the compile-time description of a lambda. MakeClosure

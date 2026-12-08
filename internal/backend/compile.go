@@ -217,6 +217,26 @@ func (c *compiler) compileBody(expr core.Expr) {
 		c.compileLetBindings(e.Binds)
 		c.compileBody(e.Body)
 
+	case core.Match:
+		c.compileValue(e.Subject)
+		c.emit(Subject, 0)
+		// The cases as a closure's: each ends with its own Enter, which leaves
+		// whatever the enclosing code pushed (arguments of an application whose
+		// head this is) for the case's head to consume.
+		for i, cs := range e.Cases {
+			c.emit(Case, 0)
+			failSlots := c.compilePattern(cs.Pattern)
+			c.compileBody(cs.Body)
+			c.emit(Enter, 0)
+			failTarget := c.pc()
+			if i == len(e.Cases)-1 {
+				c.emitAB(NoMatchAt, c.internPos(e.NoMatch), c.nameOrNone(e.Owner))
+			}
+			for _, slot := range failSlots {
+				c.patchB(slot, failTarget)
+			}
+		}
+
 	default:
 		c.compileValue(expr)
 	}
@@ -244,15 +264,18 @@ func (c *compiler) compilePrim(e core.Prim) {
 	c.emitAB(Prim, int32(e.Op), posIdx)
 }
 
-// compileStrict leaves the value of an expression whose WHNF the next
-// instruction demands: a primitive call in a thunk runs in place, anything else
-// is built as compileValue builds it.
+// compileStrict leaves the value of an expression whose WHNF is certainly
+// demanded next: a thunk is not built but evaluated in place, a primitive call
+// directly, anything else through Eval. Other expressions are built as
+// compileValue builds them.
 func (c *compiler) compileStrict(expr core.Expr) {
 	if t, ok := expr.(core.Thunk); ok {
 		if p, ok := t.Body.(core.Prim); ok {
 			c.compilePrim(p)
 			return
 		}
+		c.emit(Eval, c.declareThunk(t))
+		return
 	}
 	c.compileValue(expr)
 }
@@ -318,10 +341,10 @@ func (c *compiler) compileValue(expr core.Expr) {
 		c.emit(MakeClosure, c.declareLambda(e))
 
 	case core.Thunk:
-		// An argument the callee certainly forces, if it is a primitive call,
-		// is computed in place, as a Prim operand is (compileStrict).
-		if p, ok := e.Body.(core.Prim); ok && e.Strict {
-			c.compilePrim(p)
+		// An argument the callee certainly forces is evaluated in place, as a
+		// Prim operand is.
+		if e.Strict {
+			c.compileStrict(e)
 			return
 		}
 		// Otherwise a thunk in value position is a lazy argument or field; like

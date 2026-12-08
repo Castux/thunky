@@ -179,7 +179,7 @@ func operandText(p *Program, in Instr, slotNames map[int]string, closureIdx int,
 	case MakeClosure:
 		return fmt.Sprintf("closure #%d", in.A)
 
-	case MakeThunk:
+	case MakeThunk, Eval:
 		tmpl := p.Thunks[in.A]
 		name := quotedName(p, int32(tmpl.Name))
 		if pos := posText(tmpl.Pos); pos != "" {
@@ -291,6 +291,9 @@ var opNames = [...]string{
 	Skip:        "Skip",
 	NoMatch:     "NoMatch",
 	Prim:        "Prim",
+	Eval:        "Eval",
+	Subject:     "Subject",
+	NoMatchAt:   "NoMatchAt",
 }
 
 func opName(op Op) string {
