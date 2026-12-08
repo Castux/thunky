@@ -58,6 +58,13 @@ lowercase `a`, `b` for type variables. Examples are
 complete programs unless marked otherwise; `-- 12` after an expression gives
 its value.
 
+**Conformance.** Two suites make up the conformance suite of Thunky 2:
+the golden tests in [`tests/cases`](../tests/README.md), each a program with
+its exact output and exit status, and every runnable example in this
+reference, [STDLIB.md](STDLIB.md), the [tutorial](tutorial/README.md) and
+the README, checked by `etc/check-docs.py`. A change that alters either,
+other than a bug fix, is a change to the language.
+
 ## 2. Lexical elements
 
 Source text is UTF-8. It is split into tokens from left to right, each the

@@ -1,5 +1,9 @@
 # Compiler regression tests
 
+Together with the runnable examples of the documentation (checked by
+`etc/check-docs.py`), this is the **conformance suite** of Thunky 2: see
+[LANGUAGE.md §1](../docs/LANGUAGE.md#1-introduction).
+
 These are **golden** tests of the single execution engine (the flat-bytecode
 G-machine): every program is run once and its combined stdout/stderr and exit
 code must be **byte-identical** to the recorded expectation. The golden files
