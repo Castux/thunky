@@ -11,7 +11,7 @@ repository = "https://github.com/Castux/thunky"
 # or Zed keeps building the old parser.
 [grammars.thunky]
 repository = "https://github.com/Castux/tree-sitter-thunky"
-commit = "9e9196280152e5c020386ca0b7ee252a44859e1b"
+commit = "e2d3a43a8c1516ebc10039fb0ce49d0c40fddded"
 
 # The language server is `thunky --lsp`, started by src/lib.rs with the thunky
 # found on the PATH.
