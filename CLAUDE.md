@@ -1,6 +1,6 @@
 Thunky (Þunky): a toy programming language and its compiler
 
-- Purely functional, statically typed (Hindley–Milner inference, types erased), lazily evaluated. Language definition in docs/LANGUAGE.md, standard library reference in docs/STDLIB.md (README.md is the short tour); v1→v2 changes in docs/MIGRATING.md; undecided design questions in docs/OPEN-QUESTIONS.md; the type system's design in docs/TYPES-V2-DESIGN.md.
+- Purely functional, statically typed (Hindley–Milner inference, types erased), lazily evaluated. Language definition in docs/LANGUAGE.md, standard library reference in docs/STDLIB.md (README.md is the short tour); undecided design questions in docs/OPEN-QUESTIONS.md; the type system's design in docs/TYPES-V2-DESIGN.md.
 - Compiler in Go. Architecture: `internal/{source,syntax,types,value,core,backend}` (`types` is the checker, between resolution and lowering); `internal/driver` loads a file and its modules and runs the front end, for `main.go` and the language server `internal/lsp` (`thunky --lsp`, used by the Zed extension in `etc/zed`). Demos/tests: `examples/`, `tests/`.
 - `pointfree` command (lambdas → `core` combinators, like pointfree.io): `cmd/pointfree` + `internal/pointfree`, documented in docs/POINTFREE.md, tested by `go test ./internal/pointfree/` (checks outputs on the real engine).
 - Browser build: `main_wasm.go` (js/wasm entry) + `web/` (docs site & playground, assembled by `web/build.sh`, deployed to GitHub Pages by `.github/workflows/pages.yml`, smoke-tested headlessly with `node web/smoke.mjs`).
@@ -56,4 +56,4 @@ Three-way comparators have `compare`'s shape, and every ordered type provides an
 
 ## Containers
 
-`list`, `set`, `hashmap`, `table` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `has`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. `table` is a declared type (`table.fromList [[k, v]; …]`), not a bare list of pairs.
+`list`, `set`, `hashmap` and `heap` share names (`empty`, `singleton`, `fromList`, `toList`, `isEmpty`, `size`, `get`, `getOr`, `has`, `hasKey`, `set`, `insert`, `remove`, `update`, `updateOr`, `keys`, `values`, `mapValues`, `union`), resolved by type. There is no association-list type: use `hashmap`, or `list.lookup` on a list of pairs.

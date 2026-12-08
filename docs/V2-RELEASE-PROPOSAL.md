@@ -20,7 +20,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 5 | Guards in lambda cases | **declined** |
 | 6 | Data structures: ordered map/set, deque, `random`, parser combinators | **decided**; indexed sequence: question answered below |
 | 7 | Language server completeness | **decided** (no VS Code extension) |
-| 8 | `thunky fmt` | proposal in [FMT-PROPOSAL.md](FMT-PROPOSAL.md), not decided |
+| 8 | `thunky fmt` | **experimental** (e062d60): layout to be tweaked before final; rollout pending |
 | 9 | `thunky test` | **declined** |
 | 10 | `thunky doc`, doc comments | **declined** |
 | 11 | Diagnostics: more warnings, suggestions | **deferred** |
@@ -30,8 +30,11 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 15 | Release engineering, stance, versioned docs | **decided** |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
-Order of work: §2, §1, §4 (done) → §6
-(needs §1 for abstract types) → §8 → §7 → §15; §14 alongside.
+Order of work: §2, §1, §4 (done) → §6 (needs §1 for abstract types) → §7 →
+§15; §8 last (experimental); §14 alongside.
+
+2.0.0 is the first real release: no migration guide (MIGRATING.md is
+removed); the CHANGELOG lists the changes.
 
 ---
 
@@ -66,11 +69,11 @@ wrap = Stack
   name, without constructors); one it never names is not exported.
 - A qualified use of an internal name: "x is internal to module m".
 - The library is converted: §4.6's helpers are internal; `Heap`, `HashMap`,
-  `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System` are abstract. New
-  public function it required: `bigint.bitLength` (`bigfloat` used
-  `bigint`'s `magBitLength`). `examples/pentomino.þ` stopped using
+  `Set`, `Table` (since removed, §4.9), `BigInt`, `BigFloat`,
+  `linsys.System` are abstract. New public function it required:
+  `bigint.bitLength` (`bigfloat` used `bigint`'s `magBitLength`). `examples/pentomino.þ` stopped using
   `bit.powerOfTwo`.
-- Open: `bigfloat.mantissa`/`exponent`/`precision` are still public (§4.6).
+- `bigfloat.mantissa`/`exponent`/`precision` stay public (§4.6, §4.9).
 
 ---
 
@@ -457,14 +460,33 @@ signature help; semantic tokens; formatting once §8 exists.
 Editors: Zed (full), nano and micro (highlighting). No VS Code extension. The
 tree-sitter grammar also serves Neovim and Helix with a query file each.
 
+Formatting (`textDocument/formatting`, whole document) comes last, with §8,
+once the layout is final.
+
 ---
 
-## 8. `thunky fmt` — proposal, not decided
+## 8. `thunky fmt` — experimental
 
-The full proposal is [FMT-PROPOSAL.md](FMT-PROPOSAL.md): command line and
-language-server formatting, the architecture (trivia-keeping lexer, comment
-attachment, a Wadler–Leijen layout engine, a parse-equivalence safety check),
-the layout of every construct, comments, rollout, and twelve open choices.
+Implemented in e062d60 (`internal/format`, `thunky fmt [--check]`), following
+[FMT-PROPOSAL.md](FMT-PROPOSAL.md): the command line, the architecture
+(comments re-attached by position, a parse-equivalence safety check), the
+layout of every construct, and the rollout. **Experimental**: the layout will
+be tweaked before it is final, and the open choices marked **Default** there
+are unconfirmed.
+
+Done: rollout step 1 (golden tests per construct; the whole repository
+formats, idempotently). `etc/fmt-preview.sh` formats the repository into
+`fmt-preview/` for review.
+
+Remaining:
+
+- Settle the layout from the preview; confirm the **Default** choices.
+- `--diff` (in FMT-PROPOSAL.md §2, not implemented).
+- Done last, after §6, §7 and §15: it is experimental.
+- Reformat `core/`, `examples/`, `bench/`, `tests/cases/` in one commit
+  (rollout step 3), with the position-only re-blessing of the error goldens.
+- `thunky fmt --check` on the corpus in `etc/check-docs.py` or CI (step 5).
+- Language server formatting (step 6, §7).
 
 ---
 
@@ -500,8 +522,9 @@ numbers per release.
   conformance suite, labelled as such.
 - **Fuzzing**: `go test -fuzz` on the lexer, parser and checker; no input
   yields exit status 70.
-- **Docs**: MIGRATING.md for rc→2.0 as well as 1→2; the tutorial rerun
-  against the final language; OPEN-QUESTIONS.md empty or deferred to 3.
+- **Docs**: the tutorial rerun against the final language;
+  OPEN-QUESTIONS.md empty or deferred to 3. No migration guide: 2.0.0 is the
+  first real release.
 
 ---
 
@@ -517,5 +540,6 @@ numbers per release.
 
 ## Decisions needed, in order
 
-1. `fmt`: the twelve choices of FMT-PROPOSAL.md §10.
-2. README stance wording (§15).
+1. README stance wording (§15).
+2. `fmt`, last: the layout tweaks from the preview, and the **Default**
+   choices of FMT-PROPOSAL.md, before the repository is reformatted.

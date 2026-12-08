@@ -1,6 +1,7 @@
 # `thunky fmt`: proposal
 
-Status: **decided, implemented** in `internal/format` (`thunky fmt`). One
+Status: **implemented, experimental** in `internal/format` (`thunky fmt`);
+the layout will be tweaked before it is final. One
 canonical layout for Thunky source. The choices are recorded as **Decided**;
 those marked **Default** were left open and take the recommended option, to be
 confirmed.

@@ -187,7 +187,7 @@ interface is the language, the standard library, and the command line.
 ## [2.0.0-rc1] — 2026-12-06
 
 Thunky 2: static types. A major version: most v1 programs need mechanical
-changes, listed in [docs/MIGRATING.md](docs/MIGRATING.md). Where v1 syntax
+changes. Where v1 syntax
 changes meaning, a v1 program fails to type-check rather than misbehaving.
 The type system's design is recorded in
 [docs/TYPES-V2-DESIGN.md](docs/TYPES-V2-DESIGN.md); questions still open are in
