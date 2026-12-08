@@ -30,8 +30,8 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 15 | Release engineering, stance, versioned docs | **decided** |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
-Order of work: §2, §1, §4 (done) → §6 (needs §1 for abstract types) → §7 →
-§15; §8 last (experimental); §14 alongside.
+Order of work: §2, §1, §4, §6, §7 (done) → §15; §8 last (experimental); §14
+alongside.
 
 2.0.0 is the first real release: no migration guide (MIGRATING.md is
 removed); the CHANGELOG lists the changes.
