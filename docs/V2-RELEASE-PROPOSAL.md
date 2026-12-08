@@ -566,8 +566,8 @@ numbers per release.
 - **Compatibility tests** (done): the golden suite and the docs snippets are
   the conformance suite, labelled in LANGUAGE.md §1 and tests/README.md.
 - **Fuzzing**: dropped for 2.0.0.
-- **Docs**: the tutorial rerun against the final language;
-  OPEN-QUESTIONS.md empty or deferred to 3. No migration guide: 2.0.0 is the
+- **Docs** (done): the tutorial rerun against the final language;
+  OPEN-QUESTIONS.md empty. No migration guide: 2.0.0 is the
   first real release.
 
 ---
