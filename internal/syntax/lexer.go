@@ -78,6 +78,9 @@ func (t Token) Number() float64 {
 	return v
 }
 
+// IsKeyword reports whether s is a reserved word.
+func IsKeyword(s string) bool { return keywords[s] }
+
 var keywords = map[string]bool{
 	"let":      true,
 	"in":       true,

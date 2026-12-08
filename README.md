@@ -100,7 +100,8 @@ See [docs/implementation/0.Overview.md](docs/implementation/0.Overview.md#inspec
 Language Server Protocol gets the compiler's errors and warnings as you type,
 the type of a binding on hover and as inlay hints, completion (the names in
 scope with their types, a module's after `module.`, the modules an import can
-name), go to definition (into the standard library too), and fixes: add the
+name), go to definition (into the standard library too), find references and
+highlight them, rename across the files of a project, and fixes: add the
 cases a match misses, add the inferred signature, qualify an
 ambiguous name, remove an unused import, fix a `!` mark, turn nested
 applications into a `<` or `>` chain, rewrite a lambda point-free. The Zed extension in

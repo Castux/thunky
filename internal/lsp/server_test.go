@@ -3,6 +3,7 @@ package lsp
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -57,6 +58,14 @@ func (c *client) notify(method string, params any) {
 // diagnostics published meanwhile.
 func (c *client) request(method string, params, result any) {
 	c.t.Helper()
+	if err := c.try(method, params, result); err != nil {
+		c.t.Fatalf("%s: %s", method, err.Message)
+	}
+}
+
+// try is request, returning an error response instead of failing the test.
+func (c *client) try(method string, params, result any) *responseError {
+	c.t.Helper()
 	c.nextID++
 	id := json.RawMessage([]byte(string(rune('0' + c.nextID%10))))
 	raw, _ := json.Marshal(params)
@@ -87,7 +96,7 @@ func (c *client) request(method string, params, result any) {
 			continue
 		}
 		if m.Error != nil {
-			c.t.Fatalf("%s: %s", method, m.Error.Message)
+			return m.Error
 		}
 		if result != nil {
 			raw, _ := json.Marshal(msg.Result)
@@ -95,7 +104,7 @@ func (c *client) request(method string, params, result any) {
 				c.t.Fatalf("%s: %v in %s", method, err, raw)
 			}
 		}
-		return
+		return nil
 	}
 }
 
@@ -602,5 +611,110 @@ func TestMissingCasesAction(t *testing.T) {
 		if got := apply(src, tc.line, tc.char, tc.title); got != want {
 			t.Errorf("%s:\n got %q\nwant %q", tc.name, got, want)
 		}
+	}
+}
+
+func TestReferencesRename(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper.þ")
+	prog := filepath.Join(dir, "prog.þ")
+	helperText := "module\n-- twice x\ntwice : Number -> Number,\ntwice = x -> add x x,\nquad = x -> twice (twice x)\n"
+	write(t, helper, helperText)
+	progText := "import helper in\nlet t = helper.twice 3 in\nshow (twice t)\n"
+	c := start(t, dir)
+	c.open(prog, progText)
+
+	type ref struct {
+		file      string
+		line, col int
+	}
+	refs := func(path string, line, char int, decl bool) []ref {
+		t.Helper()
+		var locs []Location
+		params := at(path, line, char)
+		params["context"] = map[string]any{"includeDeclaration": decl}
+		c.request("textDocument/references", params, &locs)
+		var out []ref
+		for _, l := range locs {
+			out = append(out, ref{filepath.Base(uriToPath(l.URI)), l.Range.Start.Line, l.Range.Start.Character})
+		}
+		return out
+	}
+	want := []ref{{"helper.þ", 2, 0}, {"helper.þ", 3, 0}, {"helper.þ", 4, 12}, {"helper.þ", 4, 19},
+		{"prog.þ", 1, 15}, {"prog.þ", 2, 6}}
+	if got := refs(prog, 2, 7, true); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("references to twice:\n got %v\nwant %v", got, want)
+	}
+	if got := refs(prog, 1, 17, false); len(got) != 5 {
+		t.Errorf("references to twice, without the declaration: %v", got)
+	}
+
+	var hl []DocumentHighlight
+	c.request("textDocument/documentHighlight", at(prog, 2, 12), &hl)
+	if len(hl) != 2 || hl[0].Range.Start != (Position{1, 4}) || hl[1].Range.Start != (Position{2, 12}) {
+		t.Errorf("highlights of t: %+v", hl)
+	}
+
+	// Rename across files, qualified uses included.
+	rename := func(path string, line, char int, name string) (*WorkspaceEdit, *responseError) {
+		t.Helper()
+		var edit WorkspaceEdit
+		params := at(path, line, char)
+		params["newName"] = name
+		err := c.try("textDocument/rename", params, &edit)
+		return &edit, err
+	}
+	edit, err := rename(prog, 2, 7, "double")
+	if err != nil {
+		t.Fatalf("rename: %s", err.Message)
+	}
+	if got := applyEdits(helperText, edit.Changes[pathToURI(helper)]); got != "module\n-- twice x\ndouble : Number -> Number,\ndouble = x -> add x x,\nquad = x -> double (double x)\n" {
+		t.Errorf("renamed helper: %q", got)
+	}
+	if got := applyEdits(progText, edit.Changes[pathToURI(prog)]); got != "import helper in\nlet t = helper.double 3 in\nshow (double t)\n" {
+		t.Errorf("renamed prog: %q", got)
+	}
+
+	// Refused: a ! the binding does not have, a name that captures, a
+	// library name, a keyword.
+	for _, tc := range []struct {
+		line, char int
+		name, why  string
+	}{
+		{2, 7, "double!", "not partial"},
+		{1, 4, "twice", "would make an error"},
+		{1, 4, "let", "not a value name"},
+		{1, 4, "T", "not a value name"},
+	} {
+		if _, err := rename(prog, tc.line, tc.char, tc.name); err == nil || !strings.Contains(err.Message, tc.why) {
+			t.Errorf("rename to %s: %v", tc.name, err)
+		}
+	}
+	c.change(prog, "import list in\nshow (map (add 1) [1])\n")
+	var prep any
+	if err := c.try("textDocument/prepareRename", at(prog, 1, 7), &prep); err == nil || !strings.Contains(err.Message, "outside the workspace") {
+		t.Errorf("prepareRename on list.map: %v %v", prep, err)
+	}
+
+	// Types and constructors.
+	src := "let\n  type Shape = Circle Number | Square Number,\n  area : Shape -> Number,\n  area = { Circle r -> r, Square s -> s }\nin show (area (Circle 1))\n"
+	c.change(prog, src)
+	if edit, err = rename(prog, 4, 15, "Disc"); err != nil {
+		t.Fatalf("rename Circle: %s", err.Message)
+	}
+	if got := applyEdits(src, edit.Changes[pathToURI(prog)]); got != strings.ReplaceAll(src, "Circle", "Disc") {
+		t.Errorf("renamed Circle: %q", got)
+	}
+	if edit, err = rename(prog, 3, 18, "radius"); err != nil {
+		t.Fatalf("rename r: %s", err.Message)
+	}
+	if got := applyEdits(src, edit.Changes[pathToURI(prog)]); got != strings.Replace(src, "Circle r -> r", "Circle radius -> radius", 1) {
+		t.Errorf("renamed r: %q", got)
+	}
+	if edit, err = rename(prog, 2, 10, "Form"); err != nil {
+		t.Fatalf("rename Shape: %s", err.Message)
+	}
+	if got := applyEdits(src, edit.Changes[pathToURI(prog)]); got != strings.ReplaceAll(src, "Shape", "Form") {
+		t.Errorf("renamed Shape: %q", got)
 	}
 }

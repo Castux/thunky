@@ -1,8 +1,8 @@
 // Package lsp is Thunky's language server (`thunky --lsp`): it speaks the
 // Language Server Protocol on standard input and output, and gives an editor
 // the compiler's diagnostics as the code is typed, the type of a name on hover
-// and as inlay hints, completion, go to definition, and a few fixes (code
-// actions).
+// and as inlay hints, completion, go to definition, references and rename,
+// and a few fixes (code actions).
 //
 // Every change re-runs the front end (internal/driver) on each open document:
 // it is fast enough on files of the size Thunky programs have, and keeps the
@@ -140,12 +140,15 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 		}
 		return map[string]any{
 			"capabilities": map[string]any{
-				"textDocumentSync":   map[string]any{"openClose": true, "change": 1, "save": true},
-				"hoverProvider":      true,
-				"definitionProvider": true,
-				"inlayHintProvider":  true,
-				"completionProvider": map[string]any{"triggerCharacters": []string{"."}},
-				"codeActionProvider": map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
+				"textDocumentSync":          map[string]any{"openClose": true, "change": 1, "save": true},
+				"hoverProvider":             true,
+				"definitionProvider":        true,
+				"inlayHintProvider":         true,
+				"completionProvider":        map[string]any{"triggerCharacters": []string{"."}},
+				"referencesProvider":        true,
+				"documentHighlightProvider": true,
+				"renameProvider":            map[string]any{"prepareProvider": true},
+				"codeActionProvider":        map[string]any{"codeActionKinds": []string{"quickfix", "refactor", "refactor.rewrite"}},
 			},
 			"serverInfo": map[string]any{"name": "thunky"},
 		}, nil
@@ -210,6 +213,40 @@ func (s *Server) dispatch(m *message) (any, *responseError) {
 			}
 		}
 		return []CompletionItem{}, nil
+	case "textDocument/references":
+		var p struct {
+			TextDocumentPositionParams
+			Context struct {
+				IncludeDeclaration bool `json:"includeDeclaration"`
+			} `json:"context"`
+		}
+		json.Unmarshal(m.Params, &p)
+		if a, path := s.lookup(p.TextDocument.URI); a != nil {
+			return s.references(a, path, p.Position, p.Context.IncludeDeclaration), nil
+		}
+		return []Location{}, nil
+	case "textDocument/documentHighlight":
+		var p TextDocumentPositionParams
+		json.Unmarshal(m.Params, &p)
+		if a, _ := s.lookup(p.TextDocument.URI); a != nil {
+			return s.highlights(a, p.Position), nil
+		}
+		return []DocumentHighlight{}, nil
+	case "textDocument/prepareRename":
+		var p TextDocumentPositionParams
+		json.Unmarshal(m.Params, &p)
+		if a, path := s.lookup(p.TextDocument.URI); a != nil {
+			return s.prepareRename(a, path, p.Position)
+		}
+	case "textDocument/rename":
+		var p struct {
+			TextDocumentPositionParams
+			NewName string `json:"newName"`
+		}
+		json.Unmarshal(m.Params, &p)
+		if a, path := s.lookup(p.TextDocument.URI); a != nil {
+			return s.rename(a, path, p.Position, p.NewName)
+		}
 	case "textDocument/inlayHint":
 		var p struct {
 			TextDocument TextDocumentIdentifier `json:"textDocument"`

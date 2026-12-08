@@ -15,7 +15,11 @@ interface is the language, the standard library, and the command line.
   comment, completion (the names in scope at the cursor with their types and
   documentation, a module's public names after `module.`, the modules an
   import clause can name; while the text does not parse or check, from its
-  last version that did), inlay hints for bindings without a signature, go to
+  last version that did), find references and document highlights, rename
+  (across the open documents and the source files of the document's
+  directory and the workspace folder; refused for library and builtin names,
+  for a name of the wrong case or `!` mark, and when the renamed files would
+  have more errors), inlay hints for bindings without a signature, go to
   definition (the
   standard library is copied to the user cache directory so it can be opened),
   and code actions: add the cases a match misses (one per missing value, from
