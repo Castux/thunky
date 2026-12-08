@@ -63,6 +63,7 @@ const usage = `thunky — the Thunky (Þunky) compiler and runtime
 Usage:
   thunky [flags] <path> [input]
   thunky fmt [--check] [files…]   (see thunky fmt --help)
+  thunky pointfree [flags] [expression…]   (see thunky pointfree --help)
 
 Runs the program at <path> on the G-machine. If [input] is given, stdin and
 bstdin read from that file instead of standard input. Modules are searched for beside
@@ -93,6 +94,9 @@ func main() {
 
 	if len(os.Args) > 1 && os.Args[1] == "fmt" {
 		os.Exit(runFmt(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "pointfree" {
+		os.Exit(runPointfree(os.Args[2:]))
 	}
 
 	var paths []string

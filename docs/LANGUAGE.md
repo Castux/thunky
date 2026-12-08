@@ -932,3 +932,8 @@ input, byte for byte. More than one is a command-line error.
 | `--to-file` | write each dump to a file beside the program instead of standard output |
 | `--lsp` | run the language server on standard input and output, for an editor; takes no path |
 | `--version`, `--help` | print the version, or the usage and flags |
+
+Two subcommands take the place of the path: `thunky fmt [--check] [files…]`
+lays source files out (experimental, see [FMT-PROPOSAL.md](FMT-PROPOSAL.md)), and
+`thunky pointfree [--math] [--raw] [expression…]` rewrites an expression into
+point-free form (see [POINTFREE.md](POINTFREE.md)).

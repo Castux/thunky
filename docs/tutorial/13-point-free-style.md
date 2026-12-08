@@ -291,7 +291,7 @@ A named lambda argument is documentation. `s -> equal s (reverse s)` is perfectl
 - In other languages: `ap` is the **S** combinator (Haskell's `ap`, or `<*>` on functions; Ramda's `R.ap`; J's *hook*), and `fork` is the **Φ** combinator (Haskell's `liftA2`; Ramda's `converge`; J's *fork*, which is where the name comes from).
 - Reach for a combinator when it names something. Keep the lambda when it does not.
 - A point-free definition is inferred and checked like any other: `thunky --dump-types` reports `mean = fork fdiv length sum` as `mean : List Number -> Number`, and a branch of the wrong type is a compile error at the `fork`, not a run-time surprise.
-- The [`pointfree`](../POINTFREE.md) command does the mechanical part: `pointfree "xs -> fdiv (length xs) (sum xs)"` prints `fork fdiv length sum`. Whether to keep the result is still your call.
+- The [`thunky pointfree`](../POINTFREE.md) subcommand does the mechanical part: `thunky pointfree "xs -> fdiv (length xs) (sum xs)"` prints `fork fdiv length sum`. Whether to keep the result is still your call.
 
 ---
 

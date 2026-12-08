@@ -89,6 +89,8 @@ interface is the language, the standard library, and the command line.
 
 ### Changed
 
+- **Breaking:** `pointfree` is a subcommand, `thunky pointfree`, like
+  `thunky fmt`; the separate `cmd/pointfree` command is removed.
 - `json.parse` is written with `parser`, and its errors say where by line and
   column: "invalid JSON at line 3, column 2: expected a value" (was an offset
   and a reason).

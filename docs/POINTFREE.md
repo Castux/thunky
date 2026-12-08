@@ -1,17 +1,11 @@
 # pointfree — lambdas to combinators
 
-`pointfree` is a separate command that rewrites a Thunky expression into
+`thunky pointfree` is a subcommand of `thunky` that rewrites a Thunky expression into
 point-free form, in the spirit of Haskell's [pointfree.io](http://pointfree.io).
 The output is built from the combinators of the `core` module (see
 [the standard library reference](STDLIB.md#core--combinators-tuple-accessors-and-boolean-logic))
 and printed with Thunky's composition and pipe operators. The source is in
-`cmd/pointfree` (the command line) and `internal/pointfree` (everything else).
-
-```sh
-go install github.com/Castux/thunky/v2/cmd/pointfree@latest
-# or, from a clone:
-go build -o pointfree ./cmd/pointfree
-```
+`pointfree.go` (the command line) and `internal/pointfree` (everything else).
 
 In an editor, the language server (`thunky --lsp`) offers the same
 transformation as a code action on the innermost lambda around the cursor, in
@@ -23,7 +17,7 @@ type-checks afterwards.
 ## Usage
 
 ```sh
-pointfree [--math] [--raw] [expression…]
+thunky pointfree [--math] [--raw] [expression…]
 ```
 
 The expression is the arguments joined by spaces, or standard input if there
@@ -37,25 +31,25 @@ bad command line exits with `2`.
 | `--raw` | print the bare bracket abstraction, with no rewrite rules applied |
 
 ```text
-$ pointfree "xs -> fdiv (length xs) (sum xs)"
+$ thunky pointfree "xs -> fdiv (length xs) (sum xs)"
 fork fdiv length sum
-$ pointfree "x -> y -> lt (second x) (second y)"
+$ thunky pointfree "x -> y -> lt (second x) (second y)"
 on lt second
-$ pointfree "x -> mul 2 (add 1 x)"
+$ thunky pointfree "x -> mul 2 (add 1 x)"
 add 1 *> mul 2
-$ pointfree --math "x -> mul 2 (add 1 x)"
+$ thunky pointfree --math "x -> mul 2 (add 1 x)"
 mul 2 <* add 1
-$ pointfree "f -> xs -> filter (x -> not (f x)) xs"
+$ thunky pointfree "f -> xs -> filter (x -> not (f x)) xs"
 compose not *> filter
-$ pointfree "f -> x -> f (f x)"
+$ thunky pointfree "f -> x -> f (f x)"
 dup compose
-$ pointfree "[a, b] -> add a b"
+$ thunky pointfree "[a, b] -> add a b"
 uncurry add
-$ pointfree "x -> [x; 2; 3]"
+$ thunky pointfree "x -> [x; 2; 3]"
 flip List [2; 3]
-$ pointfree "xs -> map (add 1) (map (mul 2) xs)"
+$ thunky pointfree "xs -> map (add 1) (map (mul 2) xs)"
 map (mul 2 *> add 1)
-$ pointfree "x -> {0 -> x, n -> n}"
+$ thunky pointfree "x -> {0 -> x, n -> n}"
 flip { 0 -> id, n -> const n }
 ```
 
@@ -198,7 +192,7 @@ The result is not unique, and it is not always more readable. Recursion through
 `fix` and nested tuple patterns give correct but opaque terms, for example:
 
 ```text
-$ pointfree "let fact = {1 -> 1, n -> mul n (fact (sub 1 n))} in fact"
+$ thunky pointfree "let fact = {1 -> 1, n -> mul n (fact (sub 1 n))} in fact"
 fix (flip { 1 -> const 1, n -> applyTo (sub 1 n) *> mul n })
 ```
 
