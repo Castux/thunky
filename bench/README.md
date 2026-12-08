@@ -60,13 +60,16 @@ used as the oracle, so outputs are checked identical.
 
 | Case | 2.0.0-rc5 | 2.0.0 (unreleased) | speedup |
 |------|----------:|-------------------:|--------:|
-| `ackermann` | 0.56 | 0.41 | 1.37× |
-| `collatz` | 2.58 | 1.41 | 1.83× |
-| `fib` | 2.41 | 0.78 | 3.10× |
-| `list-churn` | 1.94 | 1.56 | 1.25× |
-| `match-dispatch` | 2.16 | 1.29 | 1.68× |
-| `sort` | 0.39 | 0.23 | 1.66× |
-| **total** | 10.04 | 5.67 | 1.77× |
+| `ackermann` | 0.55 | 0.36 | 1.54× |
+| `collatz` | 2.55 | 1.16 | 2.20× |
+| `fib` | 2.38 | 0.77 | 3.08× |
+| `list-churn` | 1.93 | 1.26 | 1.53× |
+| `match-dispatch` | 2.15 | 1.05 | 2.05× |
+| `sort` | 0.40 | 0.16 | 2.50× |
+| **total** | 9.96 | 4.76 | 2.09× |
+
+On the examples (best of 2): `core_tests` 1.68×, `sudoku` 2.35×,
+`pentomino` 1.78×, `life` 2.15×, `countdown` 2.40×, `random-chisquare` 1.78×.
 
 What changed: [IMPROVEMENTS.md, *The 2.0 performance pass*](../docs/implementation/IMPROVEMENTS.md#the-20-performance-pass).
 The cases now run well under the 10–30 s the sizing below aimed at.

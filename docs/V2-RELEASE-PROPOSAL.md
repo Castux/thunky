@@ -26,7 +26,7 @@ must land before 2.0.0**; everything additive can ship in 2.x.
 | 11 | Diagnostics: more warnings, suggestions | **deferred** |
 | 12 | REPL / `-e` | **declined** |
 | 13 | Multi-directory projects | **deferred** |
-| 14 | Performance | **in progress**: 1.8× on the benchmarks; no native `BigInt` |
+| 14 | Performance | **in progress**: 2.1× on the benchmarks; no native `BigInt` |
 | 15 | Release engineering | **done** (rc5; no 1.x site, no fuzzing) |
 | — | Records, type classes, an integer type, FFI, packages | out of scope for 2 |
 
@@ -559,12 +559,13 @@ builtins' operands; a strictness analysis; a memory limit flag with a clean
 
 - **Done**: strict operands and arguments evaluated in place (`Eval`), a
   first-order strictness analysis (on the syntax, without types), inline
-  matches, recycled suspensions, shared subject buffer: 1.77× on `bench/`,
-  1.2–1.7× on the examples. The table is in bench/README.md; the account in
+  matches, recycled suspensions, shared subject buffer: 2.09× on `bench/`,
+  1.7–2.4× on the examples. The table is in bench/README.md; the account in
   IMPROVEMENTS.md, *The 2.0 performance pass*.
 - **Declined**: native `BigInt` (against the spirit: the library is Thunky).
-- **Open**: the pattern-variable indirection (1.2–1.3× more, at the cost of its
-  trace line); the memory limit flag.
+- **Done**: pattern variables bound without their named indirection (their
+  trace line goes: traces were never reliable enough to constrain this).
+- **Open**: inlining small library functions; the memory limit flag.
 
 ---
 

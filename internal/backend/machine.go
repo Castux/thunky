@@ -730,44 +730,17 @@ func (m *Machine) runCode(pc PC, locals, upvalues, operands, subjects []value.Va
 
 		case BindAs:
 			// Like Bind, but the subject stays for the inner pattern to match.
-			subject := skipIndirections(subjects[len(subjects)-1])
-			name := ""
-			if in.B >= 0 {
-				name = m.Prog.Names[in.B]
-			}
-			locals[in.A] = value.ThunkValue(&value.Thunk{
-				Code:  value.NoCode,
-				Value: subject,
-				Name:  name,
-			})
+			locals[in.A] = skipIndirections(subjects[len(subjects)-1])
 
 		case Bind:
+			// The subject is stored as it is: no indirection, no name. One that is
+			// itself an unforced indirection — typically a parameter passed on
+			// unchanged, like acc and f in foldr's `f h (foldr f acc t)` — is
+			// bound to what it stands for, so no chain of indirections back to the
+			// first call's argument builds up.
 			n := len(subjects)
-			subject := subjects[n-1]
+			locals[in.A] = skipIndirections(subjects[n-1])
 			subjects = subjects[:n-1]
-			// Bind the subject behind a named, memoising indirection thunk, so the
-			// bound name appears on traces and in show. A subject that is itself an
-			// indirection — typically a parameter passed on unchanged, like acc and f
-			// in foldr's `f h (foldr f acc t)` — is bound to what it stands for
-			// instead. Otherwise every call adds a link to a chain of indirections
-			// back to the first call's argument, which nothing forces until the end:
-			// one retained thunk per iteration.
-			subject = skipIndirections(subject)
-			if subject.Tag == value.NumberTag {
-				// A number is never reduced and cannot be part of a cycle, so
-				// its name would never show: bind it directly.
-				locals[in.A] = subject
-				break
-			}
-			name := ""
-			if in.B >= 0 {
-				name = m.Prog.Names[in.B]
-			}
-			locals[in.A] = value.ThunkValue(&value.Thunk{
-				Code:  value.NoCode,
-				Value: subject,
-				Name:  name,
-			})
 
 		case NoMatch:
 			msg := "unhandled case: " + value.StringifyValue(arg)

@@ -71,7 +71,7 @@ indirection on list-heavy code.
 
 ---
 
-## 4. Pattern-bind without the indirection thunk *(partly done)*
+## 4. Pattern-bind without the indirection thunk *(done)*
 
 **Problem:** A pattern binding wraps the matched subject in a named, memoising
 indirection thunk so the bound name appears on traces and in `show`. When the
@@ -81,11 +81,11 @@ subject is already a thunk, this is a redundant wrapper.
 wrapper when the subject is already a named thunk, or when the binding's name is
 never observed.
 
-**Status:** a subject that is a number is bound without the wrapper (its name can
-never show). Dropping the wrapper altogether was measured at a further 1.2–1.3×
-(random-chisquare 7.9 s → 6.1 s, life 5.1 s → 4.1 s, collatz 1.45 s → 1.20 s); it
-is the largest single allocation left in library-heavy code. The cost is the
-pattern variable's line in traces (`while reducing: x`): undecided.
+**Status:** done in 2.0, unconditionally: the wrapper is gone, and a pattern
+variable no longer has a line in traces (`while reducing: x`); `let` and module
+bindings keep theirs. Measured at 1.2–1.3× (random-chisquare 7.9 s → 6.1 s, life
+5.1 s → 4.1 s, collatz 1.45 s → 1.20 s): it was the largest single allocation
+left in library-heavy code.
 
 ---
 
@@ -220,7 +220,8 @@ against the 2.0.0-rc5 binary as oracle (outputs identical):
    forces it.
 6. **A shared subject buffer**, snapshotted on suspension like the operand
    buffer, instead of one allocated per activation.
-7. A pattern variable bound to a number is stored without an indirection.
+7. **Pattern variables bound directly**, without the named indirection thunk
+   that gave them a line in traces.
 
 Allocation profiling (`runtime/pprof`'s allocs profile around `backend.Run`) was
 the guide throughout: on macOS the CPU profile under-samples the main thread, and

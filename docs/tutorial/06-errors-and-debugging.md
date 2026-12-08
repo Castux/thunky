@@ -471,7 +471,7 @@ When a program is wrong rather than merely broken, work in this order.
 - `found eof` means an opener was never closed; the real mistake is above the reported position.
 - The analyzer reports every unresolved name; the type checker reports every type error and missed case, with what it expected and what it found.
 - A runtime error is an unhandled case (often a partial library function given the one value it rejects) or a division by zero. It is located where the value was **consumed**, not where it was created.
-- `while reducing: a → b → c` is the reduction trace: the named bindings that were being forced. Naming intermediates with `let` makes it informative.
+- `while reducing: a → b → c` is the reduction trace: the `let` and module bindings that were being forced (pattern variables do not appear). Naming intermediates with `let` makes it informative.
 - The usual suspects: a mixed list, `[x]` for `Some x`, `eq` instead of `equal`, `list.sort` on strings, two expressions juxtaposed, a missing case, and a missing `import`.
 - A `let` binding whose right-hand side mentions its own name hangs with no diagnostic at all.
 - `peek` prints bounded output and returns its argument, so it can be spliced anywhere without changing the result; `--dump-types` shows what the checker inferred.
