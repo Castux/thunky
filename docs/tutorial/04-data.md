@@ -70,7 +70,8 @@ show [1; "one"]
 ```text
 prog.th:1:10: type mismatch in list element (the elements before it decide the list's type)
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 ```
 
 For a group of values of different types, use a tuple.
@@ -219,8 +220,9 @@ decides it:
 
 ```text
 prog.th:1:14: type mismatch in list element (the elements before it decide the list's type)
-  expected: List Number
+  expected: String
   found:    Number
+  (String = List Number)
 ```
 
 `"Ada"` is a `String`, i.e. a `List Number`, so `36` cannot follow it. The three
@@ -256,7 +258,8 @@ let isPalindrome = xs -> equal xs (reverse xs) in
 ```
 
 Output: `[True, False, True]`. `isPalindrome` works on lists of any type:
-`thunky --dump-types` reports `isPalindrome : List a -> Bool`.
+`thunky --dump-types` reports, after the binding's location,
+`isPalindrome : List a -> Bool`.
 
 </details>
 

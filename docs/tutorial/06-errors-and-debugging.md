@@ -78,11 +78,12 @@ Analyzer found 1 error
 The analyzer collects *all* such errors before giving up, so the trailing count tells you how many places to fix. A misspelled member of a module gets a more specific message:
 
 ```thunky-static
+import list in
 show (list.lenght [1; 2])
 ```
 
 ```text
-prog.th:1:7: no definition for lenght in module list
+prog.th:2:7: no definition for lenght in module list
 show (list.lenght [1; 2])
       ^^^^
 ```
@@ -105,25 +106,28 @@ in
 ```text
 prog.th:2:18: type mismatch in argument 2 of mul
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
   scaled = mul 3 "12",
                  ^^^^
 Type checker found 1 error
 ```
 
-A type error names **what was being checked** (argument 2 of `mul`), **what that position expects** (`Number`), and **what it was given** (`List Number`, which is what a string is). It is located at the argument itself, and nothing ran: `taxed` and `report` were never computed.
+A type error names **what was being checked** (argument 2 of `mul`), **what that position expects** (`Number`), and **what it was given** (`String`, which is `List Number`, as the note line says). It is located at the argument itself, and nothing ran: `taxed` and `report` were never computed.
 
 When the clash is buried inside larger types, a last line in parentheses names the innermost pair that did not match:
 
 ```thunky-static
+import list in
 show (sort ["b"; "a"])
 ```
 
 ```text
-prog.th:1:12: type mismatch in argument 1 of sort
+prog.th:2:12: type mismatch in argument 1 of sort
   expected: List Number
-  found:    List (List Number)
-  (Number does not match List Number)
+  found:    List String
+  (Number does not match String)
+  (String = List Number)
 ```
 
 `sort` orders numbers; its argument is a list of strings. In the types, `a`, `b`, … stand for "any type": `expected: a -> b` means "some function".
@@ -198,8 +202,8 @@ Nearly every error a beginner hits is one of these.
 |---------|-------|-----|
 | `type mismatch in list element` | values of different types in one list | use a tuple `[a, b]` |
 | `expected: Maybe …, found: List …` | `[x]` written for an optional value | `Some x` (and `None` for `[]`) |
-| `expected: Number, found: List Number` in `eq` | `eq` is arithmetic | use `equal` |
-| `no sort fits here` on a list of strings | `list.sort` compares numbers | import `text`, whose `sort` (and `compare`) is for strings |
+| `expected: Number, found: String` in `eq` | `eq` is arithmetic | use `equal` |
+| `type mismatch in argument 1 of sort`, `found: List String` | `list.sort` compares numbers | import `text`: `sort` is then overloaded, and picks `text.sort` for strings |
 | `… is applied to too many arguments` | two expressions juxtaposed | combine them into one |
 | `this match does not cover every value` | a missing case | add it, or mark the lambda partial: `{! … }` |
 | `module X was not imported` | imports are not transitive | import `X` yourself |
@@ -212,13 +216,15 @@ The last one has no diagnostic and gets its own section below. The rest, in orde
 ### Mixed lists
 
 ```thunky-static
+import list in
 show (map (add 1) [1; "two"; 3])
 ```
 
 ```text
-prog.th:1:23: type mismatch in list element (the elements before it decide the list's type)
+prog.th:2:23: type mismatch in list element (the elements before it decide the list's type)
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 show (map (add 1) [1; "two"; 3])
                       ^^^^^
 ```
@@ -230,12 +236,13 @@ Every element of a list has the same type, and the first one decides it. When va
 `[x]` is a one-element list. An optional value is a `Maybe`: `Some x`, or `None`.
 
 ```thunky-static
+import maybe in
 let firstOr = def -> { None -> def, Some x -> x } in
   show (firstOr 0 [5])
 ```
 
 ```text
-prog.th:2:19: type mismatch in argument 2 of firstOr
+prog.th:3:19: type mismatch in argument 2 of firstOr
   expected: Maybe Number
   found:    List Number
 ```
@@ -249,7 +256,8 @@ show (eq "ab" "ab")
 ```text
 prog.th:1:10: type mismatch in argument 1 of eq
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 show (eq "ab" "ab")
          ^^^^
 ```
@@ -441,7 +449,7 @@ prog.th:2:3: double : Number -> Number
 prog.th:3:3: pairUp : a -> [a, a]
 ```
 
-A binding whose type is not what you meant is usually where the mistake is. Writing the intended type as a signature, `double : Number -> Number`, makes the checker report a disagreement at the definition instead of at a distant use (Chapter 7).
+A binding whose type is not what you meant is usually where the mistake is. Writing the intended type as a signature, `double : Number -> Number`, makes the checker report a disagreement at the definition instead of at a distant use (Chapter 14).
 
 ---
 
@@ -481,10 +489,12 @@ show (mul 2 (add 3 4)
 ```
 
 ```thunky-static
+import list in
 show (list.lenght [1; 2])
 ```
 
 ```thunky-static
+import list in
 show (sum [1; 2; "3"])
 ```
 
@@ -509,7 +519,7 @@ prog.th:2:1: expected ), found eof instead
 The second is an **analyzer** error — `lenght` is not a member of `list`:
 
 ```text
-prog.th:1:7: no definition for lenght in module list
+prog.th:2:7: no definition for lenght in module list
 show (list.lenght [1; 2])
       ^^^^
 Analyzer found 1 error
@@ -518,9 +528,10 @@ Analyzer found 1 error
 The third is a **type** error, located at the string:
 
 ```text
-prog.th:1:18: type mismatch in list element (the elements before it decide the list's type)
+prog.th:2:18: type mismatch in list element (the elements before it decide the list's type)
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
 show (sum [1; 2; "3"])
                  ^^^
 ```
@@ -617,6 +628,7 @@ The type checker could not help here: `lt 3` and `gt 3` have the same type.
 This program is supposed to report whether the first fruit is `"fig"`, and print the fruits in alphabetical order. Both halves are broken. Predict the errors, then repair it.
 
 ```thunky-static
+import list in
 let fruits = ["pear"; "fig"; "apple"] in
   show [eq "fig" (head fruits), sort fruits]
 ```
@@ -627,15 +639,17 @@ let fruits = ["pear"; "fig"; "apple"] in
 Both are type errors, and the checker reports both in one run:
 
 ```text
-prog.th:2:12: type mismatch in argument 1 of eq
+prog.th:3:12: type mismatch in argument 1 of eq
   expected: Number
-  found:    List Number
+  found:    String
+  (String = List Number)
   show [eq "fig" (head fruits), sort fruits]
            ^^^^^
-prog.th:2:38: type mismatch in argument 1 of sort
+prog.th:3:38: type mismatch in argument 1 of sort
   expected: List Number
-  found:    List (List Number)
-  (Number does not match List Number)
+  found:    List String
+  (Number does not match String)
+  (String = List Number)
   show [eq "fig" (head fruits), sort fruits]
                                      ^^^^^^
 Type checker found 2 errors
@@ -701,6 +715,6 @@ let n = 10 in
 
 Output: `20`
 
-The general rule: reuse of a name is never shadowing in Thunky, it is redefinition, and a redefinition that mentions the old name is a loop.
+The general rule: an inner binding shadows the outer one in its own right-hand side too, so a redefinition that mentions the old name refers to itself, and loops.
 
 </details>

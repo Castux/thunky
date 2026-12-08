@@ -237,11 +237,11 @@ There is no three-branch `fork` in `core`, and adding one to serve a single call
 If the argument you want to vary is not in the position the function expects, the point-free form has to reorder it first:
 
 ```thunky-static
--- from examples/sokoban.þ
+-- adapted from examples/sokoban.þ
 onTarget = position -> and (has position boxes) (has position targets)
 
 -- point-free, and worse
-onTarget = fork and (flip contains boxes) (flip contains targets)
+onTarget = fork and (flip has boxes) (flip has targets)
 ```
 
 Every `flip` in a point-free expression is a small tax on the reader, who has to hold an argument order in their head that is not written down. One `flip` is usually the point where the lambda wins.

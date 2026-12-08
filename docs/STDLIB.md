@@ -6,7 +6,7 @@ language they are written in is described in the
 
 The standard library is a collection of Thunky modules **embedded in the
 Thunky binary** — no separate installation is needed. Modules are written in
-Thunky itself and are split by concern across twenty-one files in `core/`, plus
+Thunky itself and are split by concern across twenty-six files in `core/`, plus
 `builtin.þ`, which declares `Bool`, `List`, `String` and the builtins' types
 ([§8](LANGUAGE.md#8-modules-and-programs), [§10](LANGUAGE.md#10-built-in-functions)).
 
@@ -26,9 +26,9 @@ signature in the module's source, where every public binding has one.
 
 A module's internals are not importable ([§8](LANGUAGE.md#internal-declarations)):
 the helpers in its `internal` section (`bigint`'s limb arithmetic, `json`'s
-parser, …) are visible only inside it. The container and number types (`Heap`,
-`HashMap`, `Set`, `Table`, `BigInt`, `BigFloat`, `linsys.System`) are
-**abstract**: a program names the type in its signatures, but builds and takes
+parser, …) are visible only inside it. The container and number types
+(`Heap`, `HashMap`, `Set`, `TreeMap`, `TreeSet`, `Queue`, `BigInt`, `BigFloat`,
+`linsys.System`), `random.Gen` and `parser.Parser` are **abstract**: a program names the type in its signatures, but builds and takes
 values apart only through the functions below. The representations described
 in this document are for understanding costs, not for use.
 

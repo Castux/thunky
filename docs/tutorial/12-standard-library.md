@@ -11,9 +11,9 @@ import core, list, maybe, math, text in
 
 Only the builtin module is imported implicitly: it declares `Bool`, `List` and `String` and the builtins' types.
 
-A module's bindings, types and constructors are available unqualified (`map`, `sort`, `Some`) and also qualified (`list.map`, `maybe.Some`). When two modules export the same name, the later import wins for unqualified access; use qualified names to disambiguate.
+A module's bindings, types and constructors are available unqualified (`map`, `sort`, `Some`) and also qualified (`list.map`, `maybe.Some`). When two modules export the same name, neither hides the other: the name is overloaded, and each unqualified use is resolved by type. A use the types do not decide is an "ambiguous" error, fixed by qualifying the name or adding a signature (Chapter 14).
 
-Every binding below has a type, listed in the Type column of [the language reference](../STDLIB.md); `thunky --dump-types` prints the inferred types of your own program's bindings in the same form.
+Every binding below has a type, listed in the Type column of [the standard library reference](../STDLIB.md); `thunky --dump-types` prints the inferred types of your own program's bindings in the same form.
 
 ---
 
@@ -606,7 +606,7 @@ in
   ]
 ```
 
-`set.singleton`, `set.isEmpty` and `set.remove` share their names with `list`'s, so the module reads best qualified, as here. `toList` gives the elements in hash order, which is no order in particular: sort them when the order matters.
+`set.singleton`, `set.isEmpty` and `set.remove` share their names with `list`'s; unqualified uses are resolved by type, but the module often reads best qualified, as here. `toList` gives the elements in hash order, which is no order in particular: sort them when the order matters.
 
 `set.fromList *> set.toList` is the fast way to the distinct elements of a finite list: O(n log n), against `list.nub`'s O(n²). `list.nub` is lazy and keeps the original order, so it still has its uses — an infinite list, or a short one whose order matters.
 
@@ -788,7 +788,7 @@ in
 ```
 
 The full interface of all of them is in
-[the language reference](../STDLIB.md).
+[the standard library reference](../STDLIB.md).
 
 ---
 
@@ -860,7 +860,7 @@ in
   show (list.sortBy (core.flip (core.on core.compare core.second)) pairs)
 ```
 
-Output: something like `[["the", 3]; ["cat", 2]; ["sat", 2]; ["on", 1]; ["mat", 1]]`
+Output: something like `[["the", 3]; ["cat", 2]; ["sat", 2]; ["on", 1]; ["mat", 1]]`, with the strings shown as text for readability (`show` prints them as lists of code points)
 
 Note: `on compare second` compares pairs by their second element (the count); `flip` makes the order descending.
 
@@ -1007,9 +1007,9 @@ in
   top5 > show
 ```
 
-Output: `[["the", 5]; ["cat", 3]; ["mat", 2]; ["on", 2]; ["sat", 2]]` (ties come out in hash order)
+Output: `[["the", 5]; ["cat", 3]; ["mat", 2]; ["on", 2]; ["sat", 2]]`, strings shown as text (ties come out in hash order)
 
-`hashmap.updateOr w (add 1) 1 m` increments `w`'s count if present, inserts 1 if not. `core.on gt core.second` compares pairs by their second element (the count) in descending order.
+`hashmap.updateOr w (add 1) 1 m` increments `w`'s count if present, inserts 1 if not. `core.on core.compare core.second` compares pairs by their second element (the count), and `core.flip` makes the order descending.
 
 </details>
 

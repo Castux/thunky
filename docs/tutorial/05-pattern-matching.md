@@ -189,11 +189,12 @@ Braces are necessary when there are multiple cases.
 **Every match must be total.** A lambda that does not cover every value of its argument type is a compile-time error, and the message names a case it misses:
 
 ```thunky-static
+import maybe in
 let get = { Some x -> x } in show (get (Some 1))
 ```
 
 ```text
-prog.th:1:13: this match does not cover every value
+prog.th:2:13: this match does not cover every value
   missing: None
   (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 ```
@@ -432,6 +433,7 @@ Without the `Red -> Green` case:
 ```text
 prog.th:3:12: this match does not cover every value
   missing: Red
+  (add a case for it, or leave it unhandled on purpose with a partial lambda: {! … })
 ```
 
 The compiler knows every constructor of `Light`, so it can name the one you forgot — which is the main reason to declare a type rather than encode the states as numbers.

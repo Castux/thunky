@@ -73,7 +73,7 @@ Output: `[[8], [5], [7; 99]]`
 
 Three things are worth slowing down for.
 
-**The operators are a table.** `operators` is an association list from operator string to function — a list of `[String, Number -> Number -> Number]` pairs — and `lookup tok operators` finds the function for a token: `Some f`, or `None` for a token it does not know. `operator` takes the function out with `maybe.orAbort`, which stops the program with `unknown operator: …` on a `None`. Patterns cannot be strings, so a string is dispatched on by comparing it, and `lookup` does the comparing (with `equal`) for you. There is no `if` chain and no equality test written by hand. Adding an operator means adding an entry.
+**The operators are a table.** `operators` is an association list from operator string to function — a list of `[String, Number -> Number -> Number]` pairs — and `lookup tok operators` finds the function for a token: `Some f`, or `None` for a token it does not know. `operator` takes the function out with `maybe.orAbort`, which stops the program with `unknown operator: …` on a `None`. A match on string literals would work too (Chapter 5): `{ "+" -> add, "-" -> flip sub, …, tok -> abort (prepend "unknown operator: " tok) }`. The table has one advantage: it is data, so other code can ask it questions — Exercise 15.2 uses `lookup tok operators` to tell whether a token is known, without applying anything. Adding an operator means adding an entry.
 
 **The subtraction and division entries are the ones to get right.** Thunky's arithmetic is threshold-first: `sub a b` is `b - a`, and `fdiv a b` is `b / a`. The operands come off the stack in reverse — for `10 2 -` the pattern binds `b = 2` (pushed last, on top) and `a = 10` — and the operator is called as `f a b`. We want `a - b = 8`, and `sub a b` would be `2 - 10`. `flip sub a b` is `sub b a`, which reads as "subtract `b`, from `a`" and evaluates to `10 - 2 = 8`. Likewise `20 4 /` wants `a / b = 5`, which is `flip fdiv a b`. The two reversals — stack order *and* threshold-first order — cancel only through the `flip`. `add` and `mul` are commutative so they hide the issue; `-` and `/` do not. Test them.
 
@@ -236,7 +236,7 @@ printf 'the cat sat\non the mat\n' | thunky wc.þ
 [23, 2, 6]
 ```
 
-`[text.lf]` is the one-element string containing a line feed — Thunky has no escape sequences, so `text.lf` (the code point `10`) wrapped in a one-element list is how you write `"\n"`.
+`[text.lf]` is the one-element string containing a line feed (the code point `10`), the same as `"\n"`.
 
 Because `stdin` is a single shared stream, referring to it twice — as `chars` above does, once for lines and once for words — does not read the input twice. The cons cells are memoized like any other lazy list (Chapter 10), so the second traversal walks cells the first one already produced.
 
@@ -351,13 +351,11 @@ printf '3 4 +\n3 4 + 2 *\n10 2 -\n20 4 /\n' | thunky main.þ
 20 4 / = 5
 ```
 
-Five things about this split are worth noting.
+Four things about this split are worth noting.
 
-**The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers.
+**The signatures are the module's interface.** None of them is needed — every type here is inferred — but they say in one place what `rpn` offers: `evalLine!` takes a `String` and returns a `Number`, and a `Stack` is a list of numbers. `thunky --dump-types main.þ` prints the same signatures for a module written without them.
 
-**The `!` says the module can fail.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` leaves a stack underflow unhandled, and an unknown operator too (through `maybe.value!`), `step!` calls it and `text.parseNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk. `thunky --dump-types main.þ` prints the same lines for a module written without them.
-
-**The entry point is named `evalLine!`, not `eval`.** `eval` is a builtin, and a module-level binding shadows it for every other binding in the module — exactly the trap Chapter 14 describes with `vec2.add`. Nothing in `rpn.þ` calls the builtin `eval` today, so it would work there; but `main.þ` imports `rpn` and calls `eval`, which would then be overloaded. `eval : a -> a` fits any use, so wherever `rpn.eval` fits too, the compiler would ask which one is meant. Pick a name that does not collide.
+**The `!` says the module can fail.** The single-file program refused bad input with `abort`. A module should not take that decision for every program that imports it — another caller may prefer to report the error and carry on — so `rpn.þ` leaves those cases unhandled, and says so: `apply!` leaves a stack underflow unhandled, and an unknown operator too (through `maybe.value!`), `step!` calls it and `text.parseNumber!`, and `evalLine!` calls `step!` and `head!`. The compiler requires the mark on each, and on every named binding that uses one: `render!` in `main.þ` carries it too, so the program cannot call `rpn.evalLine!` without showing that it may stop. Exercise 15.2 removes the risk.
 
 **`main.þ` imports `text` for itself.** `rpn.þ` imports it too, but transitive imports are not re-exported — `main.þ` uses `list.split` in its own body, so it needs its own import clause. It imports `list` for `map`, `filter` and `length` the same way.
 
@@ -576,7 +574,7 @@ mat: 1
 
 This is the whole chapter in six lines: `stdin` as a lazy list, a tokeniser that survives real whitespace, a strict fold into a `hashmap`, a comparator built with `on`, and `map write > eval` to emit the result.
 
-`on gt second` compares two `[word, count]` pairs by their counts, and since `gt a b` is `b > a` the sort comes out descending. Words tied on count come out in hash order, which is arbitrary but stable for a given input — `sat` and `on` also have count 1 here, and `mat` won the third slot only by where it landed in the map.
+`on compare second` compares two `[word, count]` pairs by their counts, and `flip` makes the order descending. The sort is stable, so words tied on count keep their hash order, which is arbitrary but fixed for a given input — `sat` and `on` also have count 1 here, and `mat` won the third slot only by where it landed in the map.
 
 There is no Run button on this one: with the empty standard input a documentation snippet gets, it correctly prints nothing at all. Save it and pipe something in.
 

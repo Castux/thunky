@@ -768,8 +768,8 @@ take 5 (upFrom 1)                          -- [1; 2; 3; 4; 5]
   are evaluated only as nested patterns require.
 - **Builtins** evaluate their arguments as [§10](#10-built-in-functions)
   states: arithmetic and comparisons their numbers; `seq` its first argument
-  to weak head normal form; `equal`, `hash`, `string`, `eval`, `show` and
-  `peek` their arguments fully; `write` and `bwrite` the list and its
+  to weak head normal form; `equal`, `hash`, `string`, `eval` and `show`
+  their arguments fully, `peek` to a bounded depth; `write` and `bwrite` the list and its
   elements.
 - **Running the program** evaluates its body to weak head normal form.
 

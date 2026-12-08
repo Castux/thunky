@@ -233,8 +233,8 @@ From this point forward, examples in this tutorial use pipes wherever they impro
 |----------|---------------------|---------|
 | `>`      | `c (b a)`           | forward pipelines on a value |
 | `<`      | `a (b c)`           | eliminating one pair of parens |
-| `*>`     | `\x -> c (b (a x))` | forward function composition |
-| `<*`     | `\x -> a (b (c x))` | backward function composition |
+| `*>`     | `x -> c (b (a x))`   | forward function composition |
+| `<*`     | `x -> a (b (c x))`   | backward function composition |
 
 - Operators cannot be mixed without parentheses.
 - Application binds tighter: `f x > g` is `(f x) > g`.

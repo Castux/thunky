@@ -72,7 +72,7 @@ let add3 = x -> y -> z -> add x (add y z) in
 
 `add3 10 20 30` is parsed as `((add3 10) 20) 30`. `add3 10` returns a function that expects `y`; that result applied to `20` returns a function that expects `z`; and so on.
 
-This pattern — a function returning a function — is called **currying**. All multi-argument functions in Thunky are curried, including the builtins. The inferred type says so: `thunky --dump-types` reports
+This pattern — a function returning a function — is called **currying**. All multi-argument functions in Thunky are curried, including the builtins. The inferred type says so: after the binding's location, `thunky --dump-types` reports
 
 ```text
 add3 : Number -> Number -> Number -> Number
@@ -166,7 +166,7 @@ in
 
 ## A note on naming
 
-Thunky identifiers can contain letters, digits, and underscores, and must start with a letter or underscore. An identifier with an uppercase initial names a type or a constructor (`Number`, `True`), so every value name starts lowercase; `_` alone is a wildcard that binds nothing. By convention, function names are `camelCase`.
+Thunky identifiers can contain letters, digits, and underscores, and must start with a letter or underscore; a value name may end with one `!`, which marks a partial function (Chapter 5). An identifier with an uppercase initial names a type or a constructor (`Number`, `True`), so every value name starts lowercase; `_` alone is a wildcard that binds nothing. By convention, function names are `camelCase`.
 
 ---
 

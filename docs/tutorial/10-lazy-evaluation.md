@@ -204,7 +204,7 @@ let someLongComputation = peek "never printed" > isEmpty in
 
 ### Watch out: `eval` and `show` force everything
 
-Calling `eval x` or `show x` on an infinite structure will loop forever (or exhaust memory). Only force as much as you need.
+Calling `eval x` or `show x` on an infinite structure that is not a cycle (a generated stream such as `upFrom 1`) will loop forever (or exhaust memory). Only force as much as you need.
 
 ### `peek`: the bounded counterpart of `show`
 
@@ -332,12 +332,7 @@ in
 
 Output: `[19999900000, 19999900000]`
 
-Measured on the reference build:
-
-```text
-two calls   2.8 s
-one binding 1.5 s
-```
+The version with two calls takes about twice as long as the one with a binding.
 
 Memoization is not a cache keyed on `slow` and its argument — there is no such cache. It is a per-thunk "already evaluated" flag. If you want a result shared, give it a name.
 
@@ -458,7 +453,7 @@ in
 
 ### Exercise 10.7 — Memoization in action
 
-Define the Fibonacci stream using the self-referential definition shown in this chapter. Then compute `list.nth 35 fibonacci` (the 36th Fibonacci number, zero-indexed). Compare the time to compute this vs. the naive recursive definition from Exercise 7.1.
+Define the Fibonacci stream using the self-referential definition shown in this chapter. Then compute `list.nth! 35 fibonacci` (the 36th Fibonacci number, zero-indexed). Compare the time to compute this vs. the naive recursive definition from Exercise 7.1.
 
 <details>
 <summary>Solution</summary>

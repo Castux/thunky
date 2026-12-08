@@ -321,11 +321,11 @@ A few guidelines:
 
 **Use qualified names at call sites.** When the module name provides context (`vec2.normalize`, `stats.mean`), qualified access is clearer than importing everything unqualified and losing track of where things come from.
 
-**Reuse names when the types differ.** An exported `length` on vectors overloads `list.length` in a program that imports both, and each use is resolved by type. A name with the *same* type as another module's is ambiguous at every use, so give it a different name. The library follows the same rule for types: `heap` names its empty case `Leaf`, not `Empty`.
+**Reuse names when the types differ.** An exported `length` on vectors overloads `list.length` in a program that imports both, and each use is resolved by type. A name with the *same* type as another module's is ambiguous at every use, so give it a different name.
 
 **Give the public bindings signatures.** They cost nothing at run time, document the interface where a reader looks for it, and turn a change in a binding's type into an error in the module rather than in some importer.
 
-**Import only what you need.** Thunky does not have selective imports (`import {take, drop} from list`), but you can use qualified access to limit what leaks into unqualified scope.
+**Import only what you need.** Thunky has no selective imports (`import {take, drop} from list`): an import brings a module's whole interface into scope, unqualified and qualified. Imports overload rather than shadow, so an extra import can make a use ambiguous but never silently change its meaning; an import the unit never uses draws a warning.
 
 ---
 
@@ -384,7 +384,7 @@ Output: `[[[19; 22]; [43; 50]], [[1; 3]; [2; 4]], [[1; 0]; [0; 1]]]`
 
 ## Summary
 
-- A module file starts with `module` and contains a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
+- A module file is an optional import clause, then `module` and a comma-separated list of declarations: bindings, signatures, `type` and `alias` declarations.
 - Declarations after `module` are public; those after `internal` are visible only inside the module. An internal type named by the public signatures is exported abstract.
 - Import with `import name1, name2, ... in`, standard library modules included. Only the builtin module (`Bool`, `List`, `String`, the builtins) is imported implicitly.
 - Names, types and constructors are available unqualified and as `module.name` / `module.Name`.
